@@ -5,32 +5,31 @@
 
 // ── 1. Configuração do Supabase & Google Ads ─────────────────────────────────
 
-const NEXT_PUBLIC_SUPABASE_URL = window.NEXT_PUBLIC_SUPABASE_URL || window.ENV_SUPABASE_URL || 'https://krtxsjnvyijfeycxdqjy.supabase.co';
-const NEXT_PUBLIC_SUPABASE_ANON_KEY = window.NEXT_PUBLIC_SUPABASE_ANON_KEY || window.ENV_SUPABASE_ANON_KEY || 'sb_publishable_ZRzHmTfIBlkSU2oQS_kM6w_jZ95cZCG';
+const NEXT_PUBLIC_SUPABASE_URL = window.NEXT_PUBLIC_SUPABASE_URL || window.ENV_SUPABASE_URL || '';
+const NEXT_PUBLIC_SUPABASE_ANON_KEY = window.NEXT_PUBLIC_SUPABASE_ANON_KEY || window.ENV_SUPABASE_ANON_KEY || '';
 
 let supabaseClient = null;
 try {
-  if (window.supabase && typeof window.supabase.createClient === 'function') {
+  if (window.supabase && typeof window.supabase.createClient === 'function'
+      && NEXT_PUBLIC_SUPABASE_URL && NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     supabaseClient = window.supabase.createClient(NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY);
   }
 } catch (e) {
   console.warn('[Supabase] Inicializado em modo cliente seguro:', e);
 }
 
-// Função Canônica de Rastreamento do Google Ads
-function trackConversion(actionName) {
-  if (typeof gtag === 'function') {
-    gtag('event', 'conversion', {
-      'send_to': 'AW-884426711/conversion_label',
-      'event_category': 'Engagement',
-      'event_label': actionName
-    });
-    console.log('[Google Ads] Conversão registrada:', actionName);
-  } else {
-    console.log('[Google Ads Mock] Conversão simulada:', actionName);
-  }
+function jinnTrack(eventName, parameters = {}) {
+  if (typeof gtag !== 'function') return;
+  gtag('event', eventName, {
+    event_category: 'Engagement',
+    ...parameters
+  });
 }
-window.trackConversion = trackConversion;
+
+window.trackConversion = function trackConversion(actionName) {
+  console.warn('[Analytics] Conversion label not configured; dispatching a named event only:', actionName);
+  jinnTrack(actionName, { source: 'jinn_web' });
+};
 
 // ── 2. Gerenciador de Janelas do Sistema (Window Manager) ─────────────────────
 
@@ -427,7 +426,7 @@ function initContactForm() {
     const hp = document.getElementById('contact-hp');
     if (hp && hp.value.trim() !== '') {
       console.warn('[Anti-Spam] Bot trigger detectado via honeypot.');
-      statusEl.innerHTML = '<span style="color:#10b981;">✓ Mensagem enviada com sucesso!</span>';
+      statusEl.innerHTML = '<span style="color:#ef4444;">Não foi possível processar a solicitação.</span>';
       form.reset();
       return;
     }
@@ -443,49 +442,37 @@ function initContactForm() {
     const name = document.getElementById('contact-name').value.trim();
     const contact = document.getElementById('contact-sender').value.trim();
     const content = document.getElementById('contact-content').value.trim();
+    const consent = document.getElementById('contact-consent');
 
-    if (!name || !content) {
-      statusEl.innerHTML = '<span style="color:#ef4444;">Por favor, preencha o seu nome e a mensagem.</span>';
+    if (!name || !content || !consent || !consent.checked) {
+      statusEl.innerHTML = '<span style="color:#ef4444;">Preencha nome, mensagem e confirme o consentimento.</span>';
       return;
     }
 
-    statusEl.innerHTML = '<span style="color:#38bdf8;">Enviando mensagem para o banco seguro no Supabase...</span>';
+    if (!supabaseClient || !NEXT_PUBLIC_SUPABASE_URL || !NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      statusEl.innerHTML = '<span style="color:#f59e0b;">O formulário ainda não está configurado para envio. Nenhum dado foi enviado.</span>';
+      return;
+    }
+
+    statusEl.innerHTML = '<span style="color:#38bdf8;">Enviando mensagem para o Supabase...</span>';
 
     try {
-      let isSuccess = false;
+      const { error } = await supabaseClient
+        .from('jinn_messages')
+        .insert([{
+          name,
+          contact,
+          content
+        }]);
+      if (error) throw error;
 
-      if (supabaseClient && NEXT_PUBLIC_SUPABASE_URL && !NEXT_PUBLIC_SUPABASE_URL.includes('xyzcompany')) {
-        const { error } = await supabaseClient
-          .from('jinn_messages')
-          .insert([
-            {
-              sender_name: name,
-              sender_contact: contact || 'Não informado',
-              message_content: content
-            }
-          ]);
-        if (error) throw error;
-        isSuccess = true;
-      } else {
-        // Modo Demonstração Seguro / Mock quando offline
-        await new Promise(res => setTimeout(res, 600));
-        isSuccess = true;
-        console.log('[Supabase Mock] Mensagem registrada:', { name, contact, content });
-      }
-
-      if (isSuccess) {
-        localStorage.setItem(LAST_SUBMIT_KEY, Date.now().toString());
-        statusEl.innerHTML = '<span style="color:#10b981;">✓ Mensagem enviada com sucesso! Os dados foram gravados via RLS.</span>';
-        form.reset();
-
-        // Dispara evento de conversão do Google Ads
-        trackConversion('contact_submit');
-      }
+      localStorage.setItem(LAST_SUBMIT_KEY, Date.now().toString());
+      statusEl.innerHTML = '<span style="color:#10b981;">✓ Mensagem enviada com sucesso.</span>';
+      form.reset();
+      jinnTrack('contact_submit', { interest_category: 'contact' });
     } catch (err) {
       console.error('[Supabase Error]', err);
-      statusEl.innerHTML = '<span style="color:#f59e0b;">✓ Mensagem recebida! (Canal de contingência ativo).</span>';
-      form.reset();
-      trackConversion('contact_submit');
+      statusEl.innerHTML = '<span style="color:#f59e0b;">Não foi possível enviar agora. Nenhum dado foi confirmado como recebido. Tente novamente mais tarde ou use o GitHub.</span>';
     }
   });
 }
@@ -494,11 +481,7 @@ function initContactForm() {
 
 function initTelemetry() {
   const clockEl = document.getElementById('panel-clock');
-  const cpuEl = document.getElementById('hud-cpu');
-  const ramEl = document.getElementById('hud-ram');
-  const ticksEl = document.getElementById('hud-ticks');
-
-  let tickCount = 1877000;
+  const hudStatusEl = document.querySelector('.desktop-sim-status');
 
   function update() {
     const now = new Date();
@@ -506,20 +489,7 @@ function initTelemetry() {
       clockEl.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + 
         ' ' + now.toLocaleDateString('pt-BR');
     }
-
-    // Flutuação realista de telemetria
-    tickCount += 100;
-    if (ticksEl) ticksEl.textContent = tickCount.toLocaleString();
-
-    if (cpuEl && Math.random() > 0.6) {
-      const cpu = Math.floor(2 + Math.random() * 5);
-      cpuEl.textContent = `${cpu}%`;
-    }
-
-    if (ramEl && Math.random() > 0.8) {
-      const ram = (44.2 + Math.random() * 0.4).toFixed(1);
-      ramEl.textContent = `${ram} MB / 256 MB`;
-    }
+    if (hudStatusEl) hudStatusEl.textContent = 'Interface demonstrativa';
   }
 
   setInterval(update, 1000);
@@ -551,7 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Botões de Download da ISO com Conversão Google Ads
   document.querySelectorAll('.btn-download-iso').forEach(btn => {
     btn.addEventListener('click', () => {
-      trackConversion('download_iso');
+      jinnTrack('download_iso_intent', { file: 'jinn.iso' });
     });
   });
 

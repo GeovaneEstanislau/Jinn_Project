@@ -10,6 +10,9 @@
   <meta name="keywords"
     content="Jinn OS, Microkernel, Rust, no_std, x86_64, Aladdin Desktop, Geovane da Conceicao Estanislau, Sistema Operacional">
   <meta name="author" content="Geovane da Conceição Estanislau">
+  <link rel="canonical" href="https://jinn-os.dev.br/">
+  <link rel="alternate" hreflang="pt-BR" href="https://jinn-os.dev.br/">
+  <link rel="alternate" hreflang="x-default" href="https://jinn-os.dev.br/">
 
   <!-- Open Graph / Meta Compartilhamento -->
   <meta property="og:type" content="website">
@@ -18,46 +21,30 @@
   <meta property="og:description"
     content="Computação de fundação soberana: microkernel em Rust bare-metal com arquitetura sem concessões a legados de 40 anos.">
   <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta property="og:locale" content="pt_BR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jinn OS — Experimental Rust Microkernel">
+  <meta name="twitter:description" content="Explore Jinn OS engineering, architecture, technical reports and experimental systems work.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
 
   <!-- RSS / Atom Feed de Engenharia -->
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog de Engenharia" href="https://jinn-os.dev.br/feed.xml">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
 
-  <!-- Google tag (gtag.js) - Google Ads -->
-  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <!-- Google Ads: load preserved only as consent-aware configuration -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-884426711"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { dataLayer.push(arguments); }
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
     gtag('js', new Date());
     gtag('config', 'AW-884426711');
-  </script>
-  <!-- Google tag 2(gtag.js) - Google Ads 2 -->
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NXCRM86K"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>
-
-  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
-  <script async type="application/javascript"
-          src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
-  <script>
-    (self.SWG_BASIC = self.SWG_BASIC || []).push( basicSubscriptions => {
-      basicSubscriptions.init({
-        type: "NewsArticle",
-        isPartOfType: ["Product"],
-        isPartOfProductId: "CAowhb3iCw:openaccess",
-        autoPromptType: "none",
-        clientOptions: { theme: "light", lang: "pt-BR" },
-      });
-    });
-  </script>
-
-  <!-- Supabase Public Configuration -->
-  <script>
-    window.NEXT_PUBLIC_SUPABASE_URL = "https://krtxsjnvyijfeycxdqjy.supabase.co";
-    window.NEXT_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_ZRzHmTfIBlkSU2oQS_kM6w_jZ95cZCG";
   </script>
 
   <!-- Tailwind CSS & Lucide Icons -->
@@ -103,6 +90,8 @@
             <span>Observatory (6 Labs)</span>
           </a>
           <span class="text-slate-600">|</span>
+          <a href="/engineering/" class="hover:text-cyan-300 transition-colors text-cyan-300">Engineering</a>
+          <span class="text-slate-600">|</span>
           <a href="/artigos/?lab=compute-lab" class="hover:text-purple-300 transition-colors text-purple-300">Compute Lab</a>
           <span class="text-slate-600">|</span>
           <a href="/artigos/?lab=efficiency-lab" class="hover:text-emerald-300 transition-colors text-emerald-300">Efficiency Lab</a>
@@ -122,11 +111,11 @@
       <div class="flex items-center gap-4 text-xs">
         <div
           class="hidden sm:flex items-center gap-2 text-slate-300 font-mono bg-slate-900/60 px-2 py-0.5 rounded border border-white/5">
-          <span class="text-emerald-400">CPU: <span id="hud-cpu">4%</span></span>
+          <span class="text-emerald-400 desktop-sim-status">Interface demonstrativa</span>
           <span class="text-slate-600">|</span>
-          <span class="text-cyan-400">RAM: <span id="hud-ram">44.3 MB / 256 MB</span></span>
+          <span class="text-cyan-400">Simulador web</span>
           <span class="text-slate-600">|</span>
-          <span class="text-amber-400">4 Cores SMP</span>
+          <span class="text-amber-400">Demo UI</span>
         </div>
         <div class="flex items-center gap-2 text-slate-200">
           <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400" title="JinnWall SPI Ativo"></i>
@@ -144,10 +133,10 @@
       </div>
       <div>Arquitetura : <span class="text-white">x86_64 no_std</span></div>
       <div>Bootloader : <span class="text-white">Limine Protocol v2</span></div>
-      <div>Preempcao : <span class="text-white">PIT 100 Hz (10ms)</span></div>
-      <div>Ticks APIC : <span class="text-white" id="hud-ticks">1,877,379</span></div>
-      <div>SMP Cores : <span class="text-white">4 Online (LAPIC 0..3)</span></div>
-      <div>Mem Usavel : <span class="text-white">44.4 MB / 256 MB</span></div>
+      <div>Preempcao : <span class="text-white">Dados nos relatórios</span></div>
+      <div>Estado : <span class="text-white">Interface demonstrativa</span></div>
+      <div>SMP Cores : <span class="text-white">Experimentos documentados</span></div>
+      <div>Mem Usavel : <span class="text-white">Consulte evidências</span></div>
       <div>Paginacao : <span class="text-white">4-Level PML4 Estrito</span></div>
       <div>VFS Storage : <span class="text-white">FAT32 (/disk) + Ext2</span></div>
       <div>Segurança : <span class="text-emerald-400">Ring 0 / Ring 3 W^X</span></div>
@@ -979,11 +968,11 @@
       </div>
       <div class="os-window-content space-y-4">
         <div>
-          <h2 class="text-lg font-bold text-white">Canal de Comunicação Direto</h2>
+          <h2 class="text-lg font-bold text-white">Technical &amp; Strategic Collaboration</h2>
           <p class="text-xs text-slate-400 leading-relaxed">
-            As mensagens enviadas através deste formulário são gravadas diretamente no banco de dados seguro do
-            <strong>Supabase</strong>, protegidas por Row Level Security (RLS) sem expor e-mails pessoais a bots e
-            spammers.
+            Use este canal para pesquisa, contribuição técnica, pilotos industriais ou parceria estratégica.
+            Os dados são enviados a um backend Supabase quando configurado e validado. Não use o formulário para
+            informações sensíveis.
           </p>
         </div>
 
@@ -1015,6 +1004,11 @@
               required></textarea>
           </div>
 
+          <label class="flex items-start gap-2 text-slate-400 leading-relaxed">
+            <input type="checkbox" id="contact-consent" aria-required="true" class="mt-0.5 accent-violet-500">
+            <span>Autorizo o uso destas informações apenas para responder à minha solicitação. Não inclua dados sensíveis.</span>
+          </label>
+
           <button type="submit"
             class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold tracking-wide transition-all shadow-lg shadow-violet-950/50 flex items-center justify-center gap-2">
             <i data-lucide="send" class="w-4 h-4"></i>
@@ -1022,7 +1016,7 @@
           </button>
         </form>
 
-        <div id="contact-status" class="text-xs text-center min-h-[20px]"></div>
+        <div id="contact-status" class="text-xs text-center min-h-[20px]" role="status" aria-live="polite"></div>
       </div>
     </div>
 

@@ -1061,6 +1061,8 @@ def build_artigos_index(articles):
   <title>Artigos Técnicos &amp; Devlogs — Jinn Engineering Observatory</title>
   <meta name="description" content="Arquivo central de artigos técnicos, TechArticle Schema.org, post-mortems, arquitetura de sistemas e auditorias de engenharia do microkernel Jinn OS, JHCS e Aladdin.">
   <link rel="canonical" href="https://jinn-os.dev.br/artigos/">
+  <link rel="alternate" hreflang="pt-BR" href="https://jinn-os.dev.br/artigos/">
+  <link rel="alternate" hreflang="x-default" href="https://jinn-os.dev.br/artigos/">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
 
@@ -1070,6 +1072,10 @@ def build_artigos_index(articles):
   <meta property="og:title" content="Artigos Técnicos &amp; Devlogs — Jinn Engineering Observatory">
   <meta property="og:description" content="Engenharia de sistemas operacionais em Rust bare-metal: post-mortems, microkernels, eficiência Zero-Idle, criptografia e computação heterogênea.">
   <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Artigos Técnicos &amp; Devlogs — Jinn Engineering Observatory">
+  <meta name="twitter:description" content="Relatórios técnicos, post-mortems e experiências do Jinn OS, JHCS e Aladdin.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
 
   <!-- Google tag (gtag.js) - Google Ads -->
   <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
@@ -1597,6 +1603,13 @@ def build_sitemap(articles):
     ET.SubElement(url_home, "{http://www.sitemaps.org/schemas/sitemap/0.9}changefreq").text = "daily"
     ET.SubElement(url_home, "{http://www.sitemaps.org/schemas/sitemap/0.9}priority").text = "1.0"
 
+    # Engineering landing page
+    url_engineering = ET.SubElement(urlset, "{http://www.sitemaps.org/schemas/sitemap/0.9}url")
+    ET.SubElement(url_engineering, "{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text = f"{SITE_URL}/engineering/"
+    ET.SubElement(url_engineering, "{http://www.sitemaps.org/schemas/sitemap/0.9}lastmod").text = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+    ET.SubElement(url_engineering, "{http://www.sitemaps.org/schemas/sitemap/0.9}changefreq").text = "weekly"
+    ET.SubElement(url_engineering, "{http://www.sitemaps.org/schemas/sitemap/0.9}priority").text = "0.9"
+
     # Índice de Artigos
     url_artigos = ET.SubElement(urlset, "{http://www.sitemaps.org/schemas/sitemap/0.9}url")
     ET.SubElement(url_artigos, "{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text = f"{SITE_URL}/artigos/"
@@ -1634,7 +1647,7 @@ def build_sitemap(articles):
     tree = ET.ElementTree(urlset)
     ET.indent(tree, space="  ")
     tree.write(SITEMAP_PATH, encoding="utf-8", xml_declaration=True)
-    print(f"  [PASS] {len(articles) + 2 + sol_count} URLs catalogadas com sucesso em sitemap.xml!")
+    print(f"  [PASS] {len(articles) + 3 + sol_count} URLs catalogadas com sucesso em sitemap.xml!")
 
 
 def main():
