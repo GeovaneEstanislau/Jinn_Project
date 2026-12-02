@@ -91,6 +91,7 @@ const CMD_READ_SECTORS:  u8 = 0x20;
 const CMD_WRITE_SECTORS: u8 = 0x30;
 const CMD_IDENTIFY:      u8 = 0xEC;
 const CMD_IDENTIFY_PACKET: u8 = 0xA1; // ATAPI (CD-ROM)
+pub const ERR_NO_DEVICE: &str = "Nenhum dispositivo presente na porta IDE";
 
 // ── Funções de I/O de Baixo Nível ─────────────────────────────────────────────
 
@@ -213,7 +214,7 @@ pub fn identify(drive: u8) -> Result<DriveInfo, &'static str> {
 
         let status = inb(base + REG_STATUS_CMD);
         if status == 0 || status == 0xFF {
-            return Err("Nenhum dispositivo presente na porta IDE");
+            return Err(ERR_NO_DEVICE);
         }
 
         // Aguarda BSY=0

@@ -788,8 +788,28 @@ pub fn run_posix_permission_selftests() -> (usize, usize) {
     (passed, total)
 }
 
-/// Suíte de testes de validação funcional e persistência de mkdir e escrita no FAT32 (/disk)
-pub fn run_fat32_mkdir_persistence_selftests() -> (usize, usize) {
+/// Suíte de testes FAT32; retorna `None` quando nenhum disco ATA está presente.
+pub fn run_fat32_mkdir_persistence_selftests() -> Option<(usize, usize)> {
+    let mut disk_present = false;
+    for drive in 0..4u8 {
+        match crate::drivers::ide::identify(drive) {
+            Ok(info) if !info.is_atapi && info.sectors_lba28 > 0 => {
+                disk_present = true;
+                break;
+            }
+            Ok(info) if info.is_atapi => {}
+            Err(crate::drivers::ide::ERR_NO_DEVICE) => {}
+            Ok(_) | Err(_) => {
+                disk_present = true;
+                break;
+            }
+        }
+    }
+
+    if !disk_present {
+        return None;
+    }
+
     let mut passed = 0;
     let mut total = 0;
 
@@ -845,5 +865,5 @@ pub fn run_fat32_mkdir_persistence_selftests() -> (usize, usize) {
         passed += 1;
     }
 
-    (passed, total)
+    Some((passed, total))
 }
