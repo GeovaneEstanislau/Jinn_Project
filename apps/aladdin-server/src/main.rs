@@ -1056,6 +1056,45 @@ impl VfsHost for UserVfs {
 
 // ── Adaptador de Processos em Ring 3 ──────────────────────────────────────────
 
+fn emit_uptime(result: Result<u64, isize>, output: &mut dyn FnMut(&str, u32)) {
+    let seconds = match result {
+        Ok(seconds) => seconds,
+        Err(_) => {
+            output("Erro: uptime indisponivel (syscall 88).", 0x00EF_4444);
+            return;
+        }
+    };
+
+    let mut digits = [0u8; 20];
+    let mut digit_count = 0usize;
+    let mut remaining = seconds;
+    loop {
+        digits[digit_count] = b'0' + (remaining % 10) as u8;
+        digit_count += 1;
+        remaining /= 10;
+        if remaining == 0 {
+            break;
+        }
+    }
+
+    let mut line = [0u8; 32];
+    let prefix = b"Uptime: ";
+    line[..prefix.len()].copy_from_slice(prefix);
+    let mut len = prefix.len();
+    while digit_count > 0 {
+        digit_count -= 1;
+        line[len] = digits[digit_count];
+        len += 1;
+    }
+    line[len..len + 2].copy_from_slice(b" s");
+    len += 2;
+
+    match core::str::from_utf8(&line[..len]) {
+        Ok(text) => output(text, 0x0093_C5FD),
+        Err(_) => output("Erro: falha ao formatar uptime.", 0x00EF_4444),
+    }
+}
+
 pub struct UserProcess;
 
 impl ProcessHost for UserProcess {
@@ -1083,6 +1122,20 @@ impl ProcessHost for UserProcess {
             match self.spawn_app(app) {
                 Ok(_) => output("Processo iniciado com sucesso!", 0x0010_B981),
                 Err(()) => output("Erro ao iniciar processo.", 0x00EF_4444),
+            }
+        } else if trimmed.eq_ignore_ascii_case("uptime") {
+            let mut stats = aladdin_sdk::syscall::SystemStatsUser::default();
+            // SAFETY: `stats` is a valid writable stack object for the syscall duration.
+            let ret = unsafe {
+                aladdin_sdk::syscall::syscall1(
+                    aladdin_sdk::syscall::SYS_GET_SYSTEM_STATS,
+                    &mut stats as *mut _ as u64,
+                )
+            };
+            if ret == 0 {
+                emit_uptime(Ok(stats.uptime_secs), output);
+            } else {
+                emit_uptime(Err(ret as isize), output);
             }
         } else if trimmed.eq_ignore_ascii_case("stats") || trimmed.eq_ignore_ascii_case("jhcs") {
             if let Some(pc) = dump_stats_telemetry() {
@@ -1337,7 +1390,11 @@ impl ProcessHost for UserProcess {
                 output("Cold-Reboot DNS Cache/Hosts: FAIL", 0x00EF_4444);
             }
         } else if trimmed.eq_ignore_ascii_case("help") {
-            output("Comandos: browser, spawn <path>, stats, dnstest, dnsreboot, reboot, clear", 0x0093_C5FD);
+            output("Comandos Ring 3:", 0x0093_C5FD);
+            output("help, clear, reboot, uptime", 0x0093_C5FD);
+            output("browser, spawn <path>", 0x0093_C5FD);
+            output("stats/jhcs, hotroutes, hottest", 0x0093_C5FD);
+            output("sync, dnstest, dnsreboot", 0x0093_C5FD);
         } else if trimmed.eq_ignore_ascii_case("reboot") {
             output("Reiniciando o sistema...", 0x00EF_4444);
             unsafe { aladdin_sdk::syscall::syscall0(aladdin_sdk::syscall::SYS_REBOOT); }
@@ -1440,6 +1497,36 @@ impl ProcessHost for UserProcess {
                 Err(())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod uptime_tests {
+    extern crate std;
+
+    use super::emit_uptime;
+    use std::string::String;
+    use std::vec::Vec;
+
+    #[test]
+    fn uptime_formats_boundary_values() {
+        let mut lines: Vec<String> = Vec::new();
+        for (seconds, expected) in [
+            (0, "Uptime: 0 s"),
+            (3_661, "Uptime: 3661 s"),
+            (u64::MAX, "Uptime: 18446744073709551615 s"),
+        ] {
+            lines.clear();
+            emit_uptime(Ok(seconds), &mut |line, _| lines.push(String::from(line)));
+            assert_eq!(lines, [expected]);
+        }
+    }
+
+    #[test]
+    fn uptime_reports_syscall_failure() {
+        let mut lines: Vec<String> = Vec::new();
+        emit_uptime(Err(-5), &mut |line, _| lines.push(String::from(line)));
+        assert_eq!(lines, ["Erro: uptime indisponivel (syscall 88)."]);
     }
 }
 
@@ -1881,6 +1968,7 @@ pub extern "C" fn _start() -> ! {
     loop {}
 }
 
+#[cfg(not(test))]
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
     aladdin_sdk::console::print("[ALADDIN PANIC] ");
