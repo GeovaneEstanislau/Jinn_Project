@@ -133,10 +133,10 @@ def main() -> int:
     failure_lines = [line for line in text.splitlines() if "FALHA" in line]
 
     fat32_status = "not observed"
-    if FAT32_OK in text:
-        fat32_status = FAT32_OK
-    elif FAT32_SKIP in text:
+    if FAT32_SKIP in text:
         fat32_status = FAT32_SKIP
+    elif FAT32_OK in text:
+        fat32_status = FAT32_OK
 
     boot_complete = READY_MARKER in text
     if result == "timeout":
