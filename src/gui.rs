@@ -1524,13 +1524,6 @@ pub fn launch_ring3_desktop() {
     let mut restart_attempts = 0usize;
     loop {
         crate::ipc::register(pid);
-        if restart_attempts == 0 {
-            if crate::scheduler::audit_user_task_uids_for_ps() {
-                crate::serial_write(b"[PS-UID-AUDIT] OK: todas as tarefas Ring 3 visiveis ao ps.\n");
-            } else {
-                crate::serial_write(b"[PS-UID-AUDIT] FALHA: tarefa Ring 3 invisivel ao ps!\n");
-            }
-        }
         crate::serial_write(b"[GUI] Aguardando execucao do compositor Ring 3 (Zero-Idle wait_on)...\n");
         let waiter_pid = crate::scheduler::current_pid();
         loop {
