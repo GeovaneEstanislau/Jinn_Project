@@ -71,11 +71,32 @@ jobs:
             build.log
           retention-days: 14
 
-  discover:
-    name: Capture full serial output (no marker assertions)
+  boot:
+    name: Boot ${{ matrix.scenario }} (${{ matrix.memory }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    continue-on-error: ${{ matrix.continue_on_error }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: A
+            memory: 512M
+            disk: false
+            continue_on_error: false
+          - scenario: B
+            memory: 512M
+            disk: true
+            continue_on_error: false
+          - scenario: C
+            memory: 128M
+            disk: true
+            continue_on_error: false
+          - scenario: D
+            memory: 64M
+            disk: true
+            continue_on_error: true
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -91,44 +112,84 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 imagemagick
 
-      - name: Capture discovery boot
+      - name: Run boot scenario
         run: |
-          python3 scripts/ci_discover_boot.py \
-            --iso build/jinn.iso --disk build/disk.img \
-            --serial serial-discovery.log --monitor qemu-monitor.sock \
-            --screenshot discovery.ppm
-
-      - name: Print complete serial log
-        if: always()
-        run: |
-          if [ -f serial-discovery.log ]; then
-            printf '%s\n' '----- FULL SERIAL LOG BEGIN -----'
-            cat serial-discovery.log
-            printf '%s\n' '----- FULL SERIAL LOG END -----'
-          else
-            echo "Serial log was not created."
+          args=(--scenario "${{ matrix.scenario }}" --memory "${{ matrix.memory }}"
+            --iso build/jinn.iso --commit "${{ github.sha }}"
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")
+          if [ "${{ matrix.disk }}" = "true" ]; then
+            args+=(--disk build/disk.img)
           fi
-          if [ -f qemu-discovery.stderr.log ]; then
-            printf '%s\n' '----- QEMU STDERR BEGIN -----'
-            cat qemu-discovery.stderr.log
-            printf '%s\n' '----- QEMU STDERR END -----'
-          fi
+          python3 scripts/ci_qemu_boot.py "${args[@]}"
 
       - name: Convert screenshot to PNG
         if: always()
         run: |
-          if [ -f discovery.ppm ]; then
-            convert discovery.ppm discovery.png
+          if [ -f screenshot-${{ matrix.scenario }}.ppm ]; then
+            convert screenshot-${{ matrix.scenario }}.ppm screenshot-${{ matrix.scenario }}.png
+          else
+            echo "Screenshot was not created."
           fi
 
-      - name: Upload discovery evidence
+      - name: Print serial and QEMU stderr
+        if: always()
+        run: |
+          echo "----- SERIAL SCENARIO ${{ matrix.scenario }} BEGIN -----"
+          cat serial-${{ matrix.scenario }}.log
+          echo "----- SERIAL SCENARIO ${{ matrix.scenario }} END -----"
+          echo "----- QEMU STDERR BEGIN -----"
+          cat qemu-${{ matrix.scenario }}.stderr.log
+          echo "----- QEMU STDERR END -----"
+
+      - name: Upload boot evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: qemu-discovery-evidence
+          name: boot-evidence-${{ matrix.scenario }}
           path: |
-            serial-discovery.log
-            qemu-discovery.stderr.log
-            discovery.png
+            serial-${{ matrix.scenario }}.log
+            qemu-${{ matrix.scenario }}.stderr.log
+            screenshot-${{ matrix.scenario }}.png
+            boot-validation-${{ matrix.scenario }}.json
           if-no-files-found: warn
+          retention-days: 14
+
+  evidence:
+    name: Aggregate boot validation evidence
+    needs: boot
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Download all boot evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: boot-evidence-*
+          merge-multiple: true
+          path: evidence
+
+      - name: Build boot-validation.json
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          from pathlib import Path
+
+          records = []
+          for name in sorted(glob.glob("evidence/boot-validation-*.json")):
+              records.append(json.loads(Path(name).read_text(encoding="utf-8")))
+          Path("boot-validation.json").write_text(
+              json.dumps(records, ensure_ascii=False, indent=2),
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload boot-validation.json
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: boot-validation
+          path: boot-validation.json
           retention-days: 14
