@@ -219,7 +219,12 @@ fn cmd_gui(w: &mut Writer) {
 /// `uname` — Nome e versão do kernel.
 fn cmd_uname(w: &mut Writer) {
     w.set_color(Color::LightCyan, Color::Black);
-    w.write_string("Jinn Microkernel v0.0.3-userspace ");
+    w.write_string(crate::KERNEL_NAME);
+    w.write_string(" v");
+    w.write_string(crate::KERNEL_VERSION);
+    w.write_string("-");
+    w.write_string(crate::KERNEL_CODENAME);
+    w.write_string(" ");
     w.set_color(Color::DarkGray, Color::Black);
     w.write_line("(x86_64, no_std, bare-metal, Ring 0/3)");
     w.set_color(Color::LightGray, Color::Black);
@@ -3237,7 +3242,13 @@ where
             output("  reboot     - reinicia o computador", 0x0094_A3B8);
         }
         "uname" => {
-            output("Jinn Microkernel v0.0.3-userspace (x86_64, Ring 0/3)", 0x0038_BDF8);
+            let banner = alloc::format!(
+                "{} v{}-{} (x86_64, Ring 0/3)",
+                crate::KERNEL_NAME,
+                crate::KERNEL_VERSION,
+                crate::KERNEL_CODENAME
+            );
+            output(&banner, 0x0038_BDF8);
         }
         "mem" | "meminfo" => {
             output("=== Memoria RAM ===", 0x00F5_9E0B);

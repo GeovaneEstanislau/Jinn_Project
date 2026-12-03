@@ -1,6 +1,6 @@
 [package]
 name = "jinn"
-version = "0.0.1"
+version = "0.0.3-alpha"
 edition = "2021"
 license-file = "LICENSE"
 description = "Minimalist and preemptive x86_64 microkernel in Rust"

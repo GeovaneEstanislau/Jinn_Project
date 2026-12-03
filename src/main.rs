@@ -44,8 +44,9 @@ pub mod vga;
 
 use vga::{Color, Writer};
 
-const KERNEL_NAME:    &str = "Jinn Microkernel";
-const KERNEL_VERSION: &str = "0.0.3-userspace";
+pub const KERNEL_NAME: &str = "Jinn Microkernel";
+pub const KERNEL_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const KERNEL_CODENAME: &str = "userspace";
 
 pub fn serial_write_byte(byte: u8) {
     unsafe {
@@ -112,7 +113,9 @@ pub extern "C" fn _start() -> ! {
     w.write_string("  ");
     w.write_string(KERNEL_NAME);
     w.write_string(" v");
-    w.write_line(KERNEL_VERSION);
+    w.write_string(KERNEL_VERSION);
+    w.write_string("-");
+    w.write_line(KERNEL_CODENAME);
     w.set_color(Color::Yellow, Color::Black);
     w.write_line("================================================================================");
     w.set_color(Color::LightGray, Color::Black);
