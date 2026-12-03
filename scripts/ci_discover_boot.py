@@ -69,7 +69,12 @@ def main() -> int:
             while time.monotonic() - started < args.timeout:
                 status = process.poll()
                 if status is not None:
-                    raise RuntimeError(f"QEMU exited before discovery ended (exit code {status})")
+                    stderr.flush()
+                    details = Path("qemu-discovery.stderr.log").read_text(encoding="utf-8")
+                    raise RuntimeError(
+                        f"QEMU exited before discovery ended (exit code {status}).\n"
+                        f"QEMU stderr:\n{details}"
+                    )
 
                 size = args.serial.stat().st_size
                 now = time.monotonic()

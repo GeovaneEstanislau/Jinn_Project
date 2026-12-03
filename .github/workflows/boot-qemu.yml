@@ -108,6 +108,11 @@ jobs:
           else
             echo "Serial log was not created."
           fi
+          if [ -f qemu-discovery.stderr.log ]; then
+            printf '%s\n' '----- QEMU STDERR BEGIN -----'
+            cat qemu-discovery.stderr.log
+            printf '%s\n' '----- QEMU STDERR END -----'
+          fi
 
       - name: Convert screenshot to PNG
         if: always()
