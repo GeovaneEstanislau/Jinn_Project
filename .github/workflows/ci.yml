@@ -2,7 +2,7 @@ name: CI / Build & ISO Generation
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "wip/**" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
