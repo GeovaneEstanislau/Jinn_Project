@@ -1,4 +1,4 @@
-name: QEMU boot discovery
+name: Jinn OS QEMU Boot Gate
 
 on:
   push:

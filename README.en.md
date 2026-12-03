@@ -1,5 +1,7 @@
 # Jinn OS — Experimental Microkernel Architecture for Efficient, Isolated & Heterogeneous Computing
 
+[![Jinn OS QEMU Boot Gate](https://github.com/GeovaneEstanislau/Jinn_Project/actions/workflows/boot-qemu.yml/badge.svg)](https://github.com/GeovaneEstanislau/Jinn_Project/actions/workflows/boot-qemu.yml)
+
 > **PT-BR:** [README.md](README.md) | **Observatory:** [jinn-os.dev.br](https://jinn-os.dev.br)  
 > **Modular Ecosystem:** [`Jinn_Project`](https://github.com/GeovaneEstanislau/Jinn_Project) · [`Aladdin`](https://github.com/GeovaneEstanislau/Aladdin) · [`jhcs-rs`](https://github.com/GeovaneEstanislau/jhcs-rs)
 
