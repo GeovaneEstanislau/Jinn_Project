@@ -6,19 +6,60 @@
   <title>Jinn OS: automação de publicação de artigos — Jinn OS</title>
   <meta name="description" content="Registro técnico da automação de publicação de artigos em Discord, Telegram, Mastodon e Bluesky, com gate de honestidade e modo dry-run.">
   <link rel="canonical" href="https://jinn-os.dev.br/artigos/automacao-publicacao-artigos-multiplataforma-jinn.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/automacao-publicacao-artigos-multiplataforma-jinn.html">
+  <meta property="og:title" content="Jinn OS: automação de publicação de artigos">
+  <meta property="og:description" content="O Jinn OS ganhou um fluxo GitHub Actions para validar e publicar artigos em vários canais, com envio real protegido por dry-run.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jinn OS: automação de publicação de artigos">
+  <meta name="twitter:description" content="O Jinn OS ganhou um fluxo GitHub Actions para validar e publicar artigos em vários canais, com envio real protegido por dry-run.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
   <meta name="article:tag" content="AUTOMAÇÃO, PUBLICAÇÃO, CI/CD, WEB">
   <meta name="article:published_time" content="2026-12-02T23:59:32-03:00">
   <meta name="status" content="parcial">
   <meta name="publish" content="true">
   <meta name="summary_short" content="O Jinn OS ganhou um fluxo GitHub Actions para validar e publicar artigos em vários canais, com envio real protegido por dry-run.">
   <meta name="evidence" content=".github/workflows/broadcast.yml,scripts/syndicate_broadcast.py,scripts/check_claims.py,tests/test_broadcast_automation.py,docs/devlog/2026-12-02.md">
-
   <!-- broadcast:
   publish: true
   summary_short: "O Jinn OS ganhou um fluxo GitHub Actions para validar e publicar artigos em vários canais, com envio real protegido por dry-run."
   evidence: [.github/workflows/broadcast.yml, scripts/syndicate_broadcast.py, scripts/check_claims.py, tests/test_broadcast_automation.py, docs/devlog/2026-12-02.md]
   status: parcial
   -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
   <script type="application/ld+json" id="jinn-techarticle-jsonld">
 {
@@ -137,33 +178,63 @@
   </script>
   <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
 </head>
-<body>
-  <main>
-    <article>
-      <h1>Jinn OS: automação de publicação de artigos</h1>
 
-      <section>
-        <h2>O que era a tarefa e por que existe</h2>
-        <p>O objetivo foi transformar a sindicação técnica dos artigos em um fluxo automático acionado por merge na <code>main</code>. A publicação deveria alcançar Discord, Telegram, Mastodon e Bluesky, além de notificar feeds via WebSub.</p>
-        <p>O fluxo atende um ponto operacional do projeto: reduzir trabalho manual e impedir que um artigo seja anunciado sem passar pelas verificações locais de conteúdo e feeds.</p>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=architecture-rfcs" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">AUTOMAÇÃO • WEB</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">CI/CD • BROADCAST • DRY-RUN</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-02">2 Dez 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Jinn OS: automação de publicação de artigos
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          Registro técnico da automação de publicação de artigos em Discord, Telegram, Mastodon e Bluesky, com gate de honestidade e modo dry-run.
+        </p>
+      </div>
+
+            <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">1. O que era a tarefa e por que existe</h2>
+        <p class="text-slate-300 leading-relaxed">O objetivo foi transformar a sindicação técnica dos artigos em um fluxo automático acionado por merge na <code>main</code>. A publicação deveria alcançar Discord, Telegram, Mastodon e Bluesky, além de notificar feeds via WebSub.</p>
+        <p class="text-slate-300 leading-relaxed">O fluxo atende um ponto operacional do projeto: reduzir trabalho manual e impedir que um artigo seja anunciado sem passar pelas verificações locais de conteúdo e feeds.</p>
       </section>
 
-      <section>
-        <h2>Expectativa</h2>
-        <p>Esperava-se que um artigo novo marcado com <code>publish: true</code> fosse detectado, validado e distribuído apenas depois de o conteúdo público responder com HTTP 200.</p>
-        <p>Também era esperado que credenciais permanecessem fora do código e que uma falha em uma plataforma não impedisse o envio nas demais.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">2. Expectativa</h2>
+        <p class="text-slate-300 leading-relaxed">Esperava-se que um artigo novo marcado com <code>publish: true</code> fosse detectado, validado e distribuído apenas depois de o conteúdo público responder com HTTP 200.</p>
+        <p class="text-slate-300 leading-relaxed">Também era esperado que credenciais permanecessem fora do código e que uma falha em uma plataforma não impedisse o envio nas demais.</p>
       </section>
 
-      <section>
-        <h2>Como foi feito</h2>
-        <p>O fluxo existente em <code>.github/workflows/broadcast.yml</code> foi substituído por um workflow com gatilho de push e reenvio manual. O envio usa <code>github.run_attempt == 1</code> para evitar repostas em re-execuções, sem commits de volta.</p>
-        <p>O script <code>scripts/syndicate_broadcast.py</code> passou a ler título, resumo curto, URL e publicação dos metadados HTML. O texto é montado localmente a partir desses dados e truncado por limites específicos.</p>
-        <p>O gate em <code>scripts/check_claims.py</code> verifica termos de validação, superlativos no título, links internos e afirmações de privacidade. Os XML são parseados pelo workflow e a URL é testada com retries antes do dispatch.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">3. Como foi feito</h2>
+        <p class="text-slate-300 leading-relaxed">O fluxo existente em <code>.github/workflows/broadcast.yml</code> foi substituído por um workflow com gatilho de push e reenvio manual. O envio usa <code>github.run_attempt == 1</code> para evitar repostas em re-execuções, sem commits de volta.</p>
+        <p class="text-slate-300 leading-relaxed">O script <code>scripts/syndicate_broadcast.py</code> passou a ler título, resumo curto, URL e publicação dos metadados HTML. O texto é montado localmente a partir desses dados e truncado por limites específicos.</p>
+        <p class="text-slate-300 leading-relaxed">O gate em <code>scripts/check_claims.py</code> verifica termos de validação, superlativos no título, links internos e afirmações de privacidade. Os XML são parseados pelo workflow e a URL é testada com retries antes do dispatch.</p>
       </section>
 
-      <section>
-        <h2>O que aconteceu</h2>
-        <ul>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">4. O que aconteceu</h2>
+        <ul class="text-slate-300 space-y-2 list-disc list-inside">
           <li>O cargo check do kernel terminou com <code>Finished release profile</code> e 115 avisos.</li>
           <li>Sete testes unitários de texto, gate e deteção de artigos foram aprovados.</li>
           <li>Três testes do gerador de evidências foram aprovados.</li>
@@ -172,29 +243,28 @@
         </ul>
       </section>
 
-      <section>
-        <h2>Onde deu errado</h2>
-        <p>Não foi possível iniciar QEMU nesta execução e não houve credenciais configuradas no repositório remoto. Por isso, o resultado é parcial: a implementação e os testes locais existem, mas o deploy público e cada plataforma não foram executados.</p>
-        <p>A ferramenta WSL também não ficou disponível neste ambiente. Essa falha não bloqueia os testes Python, mas limita a reprodução completa das ferramentas Linux.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">5. Onde deu errado</h2>
+        <p class="text-slate-300 leading-relaxed">Não foi possível iniciar QEMU nesta execução e não houve credenciais configuradas no repositório remoto. Por isso, o resultado é parcial: a implementação e os testes locais existem, mas o deploy público e cada plataforma não foram executados.</p>
+        <p class="text-slate-300 leading-relaxed">A ferramenta WSL também não ficou disponível neste ambiente. Essa falha não bloqueia os testes Python, mas limita a reprodução completa das ferramentas Linux.</p>
       </section>
 
-      <section>
-        <h2>Onde pode dar certo</h2>
-        <p>Após configurar os secrets e deixar <code>BROADCAST_DRY_RUN=true</code>, o workflow pode fazer uma estreia segura. Ao trocar a variável para outro valor, o mesmo fluxo pode executar o dispatch real sem alterar o código.</p>
-        <p>Os próximos passos são configurar as contas das plataformas, confirmar HTTPS público, executar o workflow em dry-run e depois habilitar uma plataforma por vez.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">6. Onde pode dar certo</h2>
+        <p class="text-slate-300 leading-relaxed">Após configurar os secrets e deixar <code>BROADCAST_DRY_RUN=true</code>, o workflow pode fazer uma estreia segura. Ao trocar a variável para outro valor, o mesmo fluxo pode executar o dispatch real sem alterar o código.</p>
+        <p class="text-slate-300 leading-relaxed">Os próximos passos são configurar as contas das plataformas, confirmar HTTPS público, executar o workflow em dry-run e depois habilitar uma plataforma por vez.</p>
       </section>
 
-      <section>
-        <h2>Quem pode se beneficiar</h2>
-        <p>O fluxo pode ajudar mantenedores de projetos técnicos e equipes pequenas que precisam publicar notas de engenharia em canais públicos sem copiar manualmente o mesmo texto.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">7. Quem pode se beneficiar e como participar</h2>
+        <p class="text-slate-300 leading-relaxed">O fluxo pode ajudar mantenedores de projetos técnicos e equipes pequenas que precisam publicar notas de engenharia em canais públicos sem copiar manualmente o mesmo texto.</p>
+        <p class="text-slate-300 leading-relaxed">As alterações estão em <code>.github/workflows/broadcast.yml</code>, <code>scripts/syndicate_broadcast.py</code>, <code>scripts/check_claims.py</code> e <code>tests/test_broadcast_automation.py</code>. Para reproduzir os testes, use:</p>
+        <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 font-mono text-xs overflow-x-auto text-cyan-200">
+          <pre>python -m unittest discover -s tests -p "test_*broadcast*.py"</pre>
+        </div>
       </section>
+    </article>
 
-      <section>
-        <h2>Como participar</h2>
-        <p>As alterações estão em <code>.github/workflows/broadcast.yml</code>, <code>scripts/syndicate_broadcast.py</code>, <code>scripts/check_claims.py</code> e <code>tests/test_broadcast_automation.py</code>. Para reproduzir os testes, use:</p>
-        <pre>python -m unittest discover -s tests -p "test_*broadcast*.py"
-python scripts/syndicate_broadcast.py --dry-run --article web/artigos/automacao-publicacao-artigos-multiplataforma-jinn.html --platforms discord,telegram,mastodon,bluesky,websub</pre>
-      </section>
           <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
       <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
         <div class="space-y-2">
@@ -277,7 +347,31 @@ python scripts/syndicate_broadcast.py --dry-run --article web/artigos/automacao-
         </div>
       </section>
       <!-- /Jinn Ecosystem & Open Collaboration Block -->
-    </article>
+
+      <!-- Google News Reader Revenue Manager (CTA Inline Final) -->
+    <div class="my-8 not-prose">
+      <div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div>
+    </div>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a>
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-slate-300 hover:text-white">Portal Principal</a>
+      </div>
+    </div>
   </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
 </body>
 </html>

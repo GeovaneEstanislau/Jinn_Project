@@ -83,6 +83,9 @@ pub struct Ext2Fs {
     pub inodes_per_group: u32,
     pub inode_size: u16,
     pub is_mounted: bool,
+    /// Escrita em Ext2 é EXPERIMENTAL (somente blocos diretos 0..11) e desabilitada por padrão.
+    /// Habilitação requer opt-in explícito via `set_write_enabled(true)`.
+    pub write_enabled: bool,
     open_files: [OpenExt2File; MAX_OPEN_FILES],
 }
 
@@ -105,8 +108,14 @@ impl Ext2Fs {
             inodes_per_group: 0,
             inode_size: 128,
             is_mounted: false,
+            write_enabled: false,
             open_files: [EMPTY_OPEN; MAX_OPEN_FILES],
         }
+    }
+
+    /// Habilita ou desabilita explicitamente a escrita experimental em Ext2 (blocos diretos 0..11).
+    pub fn set_write_enabled(&mut self, enabled: bool) {
+        self.write_enabled = enabled;
     }
 
     #[inline]
@@ -898,6 +907,7 @@ impl FileSystem for Ext2Fs {
 
     fn write(&self, handle: u64, offset: u64, buf: &[u8]) -> VfsResult<usize> {
         if !self.is_mounted { return Err(VfsError::NotSupported); }
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         if buf.is_empty() { return Ok(0); }
 
         let (mut inode, inode_num) = unsafe {
@@ -959,6 +969,7 @@ impl FileSystem for Ext2Fs {
 
     fn create(&self, path: &str) -> VfsResult<()> {
         if !self.is_mounted { return Err(VfsError::NotSupported); }
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
 
@@ -997,6 +1008,7 @@ impl FileSystem for Ext2Fs {
 
     fn mkdir(&self, path: &str) -> VfsResult<()> {
         if !self.is_mounted { return Err(VfsError::NotSupported); }
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
 
@@ -1064,6 +1076,7 @@ impl FileSystem for Ext2Fs {
 
     fn remove(&self, path: &str) -> VfsResult<()> {
         if !self.is_mounted { return Err(VfsError::NotSupported); }
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
 
@@ -1182,15 +1195,15 @@ impl FileSystem for Ext2Fs {
 
     fn capabilities(&self) -> FsCapabilities {
         FsCapabilities {
-            read_only: false,
-            supports_create: true,
-            supports_remove: true,
-            supports_write: true,
+            read_only: !self.write_enabled,
+            supports_create: self.write_enabled,
+            supports_remove: self.write_enabled,
+            supports_write: self.write_enabled,
             supports_directories: true,
             supports_journaling: false,
             supports_permissions: true,
-            max_file_size: 2 * 1024 * 1024 * 1024 * 1024,
-            name: "Ext2 (Read/Write)",
+            max_file_size: if self.write_enabled { 12 * self.block_size as u64 } else { 2 * 1024 * 1024 * 1024 * 1024 },
+            name: if self.write_enabled { "Ext2 (Experimental R/W)" } else { "Ext2 (Read-Only)" },
         }
     }
     fn statvfs(&self) -> VfsResult<crate::vfs::FsStat> {
@@ -1208,7 +1221,7 @@ impl FileSystem for Ext2Fs {
             total_inodes: self.inodes_count as u64,
             free_inodes: self.inodes_count.saturating_sub(20) as u64,
             fs_type: "Ext2",
-            is_read_only: false,
+            is_read_only: !self.write_enabled,
         })
     }
 

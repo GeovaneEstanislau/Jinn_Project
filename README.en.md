@@ -50,7 +50,7 @@ Jinn_Project/
 │   ├── interrupts/           # IDT, 8259A PIC (unconditional EOI) & LAPIC
 │   ├── scheduler.rs, smp.rs  # Per-CPU preemptive scheduler enforcing Zero-Idle HLT gating
 │   ├── net/                  # IPv4/TCP/UDP, 3-tier dns.rs, hot_routes.rs, tls13.rs, jinnwall
-│   ├── vfs/                  # FAT32 (/disk, LFN, .TMP->.BAK transactional writes) & Ext2
+│   ├── vfs/                  # FAT32 (/disk, LFN, .TMP->.BAK transactional writes) & Ext2 (/ext2, read-only by default; experimental opt-in write)
 │   └── syscall.rs            # Canonical syscall ABI (syscall/sysret + int 0x80)
 ├── apps/
 │   ├── aladdin-server/       # Ring 3 graphics display service wrapping Aladdin

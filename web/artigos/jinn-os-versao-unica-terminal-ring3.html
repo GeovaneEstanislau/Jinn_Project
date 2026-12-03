@@ -67,7 +67,8 @@
   "dateModified": "2026-12-02T22:01:09-03:00",
   "inLanguage": "pt-BR",
   "articleSection": [
-    "Security Lab"
+    "Security Lab",
+    "Architecture & RFCs"
   ],
   "author": {
     "@type": "Person",
@@ -99,6 +100,10 @@
     {
       "@type": "Thing",
       "name": "Zero-GPU 2D Compositing"
+    },
+    {
+      "@type": "Thing",
+      "name": "Fault-Tolerant VFS Persistence"
     },
     {
       "@type": "Thing",
@@ -155,7 +160,7 @@
       "name": "Sovereign Public Infrastructure"
     }
   ],
-  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, RING 3, TERMINAL, VERSIONAMENTO, Microkernel Architecture, W^X Memory Enforcement, Zero-GPU 2D Compositing, Ring 3 Driver Isolation, Supply-Chain Integrity, Ring 3 Drivers, W^X, Zero-Trust Syscalls, JAHA 1.2, JinnWall SPI, TLS 1.3 Cryptography"
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, RING 3, TERMINAL, VERSIONAMENTO, Microkernel Architecture, W^X Memory Enforcement, Zero-GPU 2D Compositing, Fault-Tolerant VFS Persistence, Ring 3 Driver Isolation, Ring 3 Drivers, W^X, Zero-Trust Syscalls, JAHA 1.2, JinnWall SPI, Supply-Chain Integrity"
 }
   </script>
   <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
@@ -199,6 +204,13 @@
         <div class="font-bold text-amber-300 mb-1">Estado da versão</div>
         <p class="text-slate-300 m-0">
           O título descreve uma meta de consistência, não uma implementação concluída. O <code>Cargo.toml</code> raiz ainda declara <code>0.0.1</code>, enquanto o banner do kernel usa <code>0.0.3-userspace</code>. Não há uso de <code>env!("CARGO_PKG_VERSION")</code> nos pontos examinados; a unificação permanece pendente.
+        </p>
+      </div>
+
+      <div class="bg-slate-900/80 border-l-4 border-emerald-500 p-5 rounded-r-lg my-8 text-sm">
+        <div class="font-bold text-emerald-300 mb-1">Atualização (2026-12-03)</div>
+        <p class="text-slate-300 m-0">
+          A unificação da versão foi aplicada no Item 1 do sprint de 2026-12-03 (commit <code>d7f814a</code>): o <code>Cargo.toml</code> raiz passou a declarar <code>0.0.3-alpha</code> e <code>src/main.rs</code> / <code>src/shell.rs</code> consomem <code>env!("CARGO_PKG_VERSION")</code> com <code>KERNEL_CODENAME = "userspace"</code>. Consulte os detalhes e o estado do comando <code>ps</code> em <a class="text-cyan-400 underline" href="/artigos/sprint-layout-versao-unica-ps-ext2-jinn-os.html">Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps</a>.
         </p>
       </div>
 
@@ -289,6 +301,7 @@ if ret == 0 {
 
         <div class="flex flex-wrap gap-2">
           <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
+          <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
           <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
         </div>
 

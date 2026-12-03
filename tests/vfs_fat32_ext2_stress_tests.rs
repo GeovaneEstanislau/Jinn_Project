@@ -48,6 +48,7 @@ pub enum VfsError {
     NoSpace,
     InvalidPath,
     NotSupported,
+    ReadOnlyFilesystem,
     Busy,
 }
 
@@ -63,6 +64,7 @@ pub fn vfs_error_to_errno(err: VfsError) -> i64 {
         VfsError::Busy => EBUSY,
         VfsError::IoError => -5, // EIO
         VfsError::NotSupported => -38, // ENOSYS
+        VfsError::ReadOnlyFilesystem => -30, // EROFS
     }
 }
 
@@ -869,6 +871,7 @@ pub struct SimulatedExt2 {
     pub blocks_per_group: u32,
     pub inodes_per_group: u32,
     pub inode_size: usize,
+    pub write_enabled: bool,
     pub open_files: Vec<Option<(u32, Ext2SimInode)>>,
 }
 
@@ -893,6 +896,7 @@ impl SimulatedExt2 {
             blocks_per_group: total_blocks,
             inodes_per_group: 64,
             inode_size: 128,
+            write_enabled: false,
             open_files: vec![None; 32],
         };
 
@@ -1212,7 +1216,12 @@ impl SimulatedExt2 {
         Ok((cur_ino, cur_inode))
     }
 
+    pub fn set_write_enabled(&mut self, enabled: bool) {
+        self.write_enabled = enabled;
+    }
+
     pub fn create(&mut self, path: &str) -> Result<(), VfsError> {
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
         if self.resolve_path(clean).is_ok() { return Err(VfsError::AlreadyExists); }
@@ -1246,6 +1255,7 @@ impl SimulatedExt2 {
     }
 
     pub fn mkdir(&mut self, path: &str) -> Result<(), VfsError> {
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
         if self.resolve_path(clean).is_ok() { return Err(VfsError::AlreadyExists); }
@@ -1301,6 +1311,9 @@ impl SimulatedExt2 {
     }
 
     pub fn open(&mut self, path: &str, flags: u32) -> Result<u64, VfsError> {
+        if !self.write_enabled && (flags & (O_CREAT | O_TRUNC | O_WRONLY | O_RDWR)) != 0 {
+            return Err(VfsError::ReadOnlyFilesystem);
+        }
         let (ino, mut inode) = match self.resolve_path(path) {
             Ok(r) => r,
             Err(VfsError::NotFound) if (flags & O_CREAT) != 0 => {
@@ -1346,6 +1359,7 @@ impl SimulatedExt2 {
     }
 
     pub fn write(&mut self, handle: u64, offset: u64, buf: &[u8]) -> Result<usize, VfsError> {
+        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         if buf.is_empty() { return Ok(0); }
         let idx = handle as usize;
         let (ino, mut inode) = self.open_files.get(idx).and_then(|s| *s).ok_or(VfsError::NotFound)?;
@@ -1624,6 +1638,7 @@ mod tests {
     #[test]
     fn test_08_ext2_sys_creat_sys_write_and_direct_block_allocation() {
         let mut ext2 = SimulatedExt2::new(256);
+        ext2.set_write_enabled(true);
 
         // Cria arquivo novo no Ext2
         ext2.create("/kernel_log.txt").expect("ext2 create");
@@ -1657,6 +1672,7 @@ mod tests {
     #[test]
     fn test_09_ext2_mkdir_and_subdirectories() {
         let mut ext2 = SimulatedExt2::new(256);
+        ext2.set_write_enabled(true);
 
         ext2.mkdir("/etc").expect("mkdir /etc");
         ext2.mkdir("/etc/jinn").expect("mkdir /etc/jinn");
@@ -1680,6 +1696,7 @@ mod tests {
     #[test]
     fn test_10_ext2_truncation_and_block_freeing() {
         let mut ext2 = SimulatedExt2::new(256);
+        ext2.set_write_enabled(true);
 
         let fd = ext2.open("/truncate_me.bin", O_CREAT | O_WRONLY).expect("open");
         ext2.write(fd, 0, &[0x55; 2048]).expect("write 2 blocks");
@@ -1820,6 +1837,7 @@ mod tests {
     #[test]
     fn test_15_ext2_multi_block_directory_expansion_and_stress() {
         let mut ext2 = SimulatedExt2::new(512);
+        ext2.set_write_enabled(true);
 
         ext2.mkdir("/database").expect("mkdir /database");
 
@@ -1915,5 +1933,13 @@ mod tests {
         let inval_err = fs.create("").unwrap_err();
         assert_eq!(inval_err, VfsError::InvalidPath);
         assert_eq!(vfs_error_to_errno(inval_err), EINVAL);
+    }
+
+    #[test]
+    fn test_16_ext2_default_readonly_blocks_writes() {
+        let mut ext2 = SimulatedExt2::new(256);
+        assert_eq!(ext2.create("/ro.txt"), Err(VfsError::ReadOnlyFilesystem));
+        assert_eq!(ext2.mkdir("/ro_dir"), Err(VfsError::ReadOnlyFilesystem));
+        assert_eq!(ext2.open("/ro.txt", O_CREAT | O_WRONLY), Err(VfsError::ReadOnlyFilesystem));
     }
 }

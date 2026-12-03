@@ -16,6 +16,10 @@
   <meta property="og:description" content="Do socket TCP ao renderizador DOM: um browser moderno em Rust #![no_std] sobre o microkernel Jinn OS.">
   <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
 
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="JINN BROWSER, RING 3, REDE">
+  <meta name="article:published_time" content="2026-11-27T22:25:16-03:00">
+
   <!-- Google tag (gtag.js) - Google Ads -->
   <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
   <script>
@@ -60,7 +64,8 @@
   "dateModified": "2026-11-27T22:25:16-03:00",
   "inLanguage": "pt-BR",
   "articleSection": [
-    "Architecture & RFCs"
+    "Architecture & RFCs",
+    "Security Lab"
   ],
   "author": {
     "@type": "Person",
@@ -164,7 +169,7 @@
       "name": "Siemens"
     }
   ],
-  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, JINN BROWSER, Microkernel Architecture, W^X Memory Enforcement, Zero-GPU 2D Compositing, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, SPSC Ring Buffer, Zero-Copy IPC, io_uring, HotRouteTable, 3-Tier DNS, e1000, VirtIO-Net, TLS 1.3"
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, JINN BROWSER, RING 3, REDE, Microkernel Architecture, W^X Memory Enforcement, Zero-GPU 2D Compositing, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, SPSC Ring Buffer, Zero-Copy IPC, io_uring, HotRouteTable, 3-Tier DNS, e1000"
 }
   </script>
   <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
@@ -287,6 +292,7 @@ pub fn resolve_node(&amp;self, dom: &amp;DomArena, node_idx: usize, style: &amp;
 
         <div class="flex flex-wrap gap-2">
           <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
+          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
           <a href="/artigos/?eco=fastpath-ipc-net" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-cyan-950/80 border-cyan-700/70 text-cyan-300 hover:border-cyan-400"><span>IPC &amp; Redes Fast-Path</span><span class="opacity-70">&bull; Zero-Copy Ring Buffers &amp; L2/L3 Fast-Path Networking</span></a>
           <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
         </div>

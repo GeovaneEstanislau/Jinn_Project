@@ -93,7 +93,7 @@ O desktop Aladdin e qualquer outro SO da família (Simbad / Ifrit) interagem com
 
 ## 5. Limitações Conhecidas e Recomendações (0.2.0)
 
-1. **Suporte de Escrita em Ext2:** O driver Ext2 atualmente opera em modo estritamente Somente-Leitura (`read-only`), garantindo integridade absoluta para partições de serviço e rescue. Na versão 0.2.0, planeja-se a adição do alocador de blocos e criação de inodes para escrita segura em Ext2.
+1. **Suporte de Escrita em Ext2:** O driver Ext2 opera em modo **somente leitura por padrão** (`write_enabled: false`). Existe suporte experimental de escrita (restrito a blocos diretos `0..11`, sem blocos indiretos e sem journaling), mantido desabilitado por padrão e habilitável apenas por opt-in explícito (`Ext2Fs::set_write_enabled(true)`). Como não há journaling no driver, quedas de energia durante escritas experimentais podem exigir verificação de consistência.
 2. **Cache com Write-Back Coalescido:** O cache atual utiliza LRU com flush síncrono nas chamadas explícitas de sync e unmount. Uma thread de kernel flusher periódica (bdflush / kswapd) está recomendada para cargas intensas de I/O em servidores Simbad.
 3. **Paginação de Diretórios Grandes:** O cache do Aladdin File Manager aloca slots estáticos em buffer no stack para até 16 arquivos por diretório. Recomenda-se paginação com barra de rolagem dinâmica para diretórios com centenas de arquivos.
 
@@ -110,7 +110,7 @@ O desktop Aladdin e qualquer outro SO da família (Simbad / Ifrit) interagem com
 | **MBR** | Sim | Sim | Sim | Tabela MBR com 4 partições primárias em `src/drivers/partition.rs`; validado em disco dual-partition. |
 | **GPT** | Sim | Sim | Sim | Protective MBR, EFI PART, GUIDs, fallback de backup e `checked_add`; validado no JDA-Sim. |
 | **FAT32** | Sim | Sim | Sim | Leitura, escrita multi-cluster, LFN, subdiretórios (`mkdir`) e persistência física cold-reboot comprovada. |
-| **Ext2** | Sim | Sim | Sim | Superblock, Block Groups, Inodes e Inode Table (somente-leitura com proteção estrita de integridade). |
+| **Ext2** | Sim | Sim | Parcial | Superblock, Block Groups, Inodes e Inode Table; somente leitura por padrão (`write_enabled: false`). Escrita experimental limitada a blocos diretos `0..11` apenas via opt-in explícito. |
 | **VFS** | Sim | Sim | Sim | Camada de abstração VFS com `open`, `close`, `read`, `write`, `mkdir`, `remove`, `rename`, `copy`, `stat`, `statvfs`. |
 | **Ring 3 Storage API** | Sim | Sim | Sim | Syscalls 46..52 implementadas com validação de ponteiros, alinhamento ABI e contratos `VfsHost`/`StorageHost`. |
 | **Aladdin File Manager** | Sim | Sim | Sim | Aplicação Ring 3 completa com sidebar de volumes, toolbar, breadcrumbs, modal dialogs e live screenshot. |
