@@ -1,0 +1,129 @@
+name: QEMU boot discovery
+
+on:
+  push:
+    branches: [main, "wip/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boot-qemu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build kernel, apps, disk, and ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install nightly --profile minimal \
+            --component rust-src --component llvm-tools-preview \
+            --target x86_64-unknown-none
+          rustup default nightly
+
+      - name: Cache Cargo
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            apps/*/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install build and QEMU dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ make python3 xorriso mtools dosfstools \
+            qemu-system-x86 imagemagick
+
+      - name: Build kernel, Ring 3 app, disk, and ISO
+        run: |
+          set -o pipefail
+          bash scripts/ci_build.sh 2>&1 | tee build.log
+
+      - name: Record compiler warning count
+        if: always()
+        run: |
+          warnings="$(grep -c 'warning:' build.log || true)"
+          echo "Compiler warnings: ${warnings:-0}" >> "$GITHUB_STEP_SUMMARY"
+          echo "warning_count=${warnings:-0}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build inputs
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qemu-build-inputs
+          path: |
+            jinn.iso
+            disk.img
+            build.log
+          retention-days: 14
+
+  discover:
+    name: Capture full serial output (no marker assertions)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Download build inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: qemu-build-inputs
+          path: build
+
+      - name: Install QEMU and screenshot conversion tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 imagemagick
+
+      - name: Capture discovery boot
+        run: |
+          python3 scripts/ci_discover_boot.py \
+            --iso build/jinn.iso --disk build/disk.img \
+            --serial serial-discovery.log --monitor qemu-monitor.sock \
+            --screenshot discovery.ppm
+
+      - name: Print complete serial log
+        if: always()
+        run: |
+          if [ -f serial-discovery.log ]; then
+            printf '%s\n' '----- FULL SERIAL LOG BEGIN -----'
+            cat serial-discovery.log
+            printf '%s\n' '----- FULL SERIAL LOG END -----'
+          else
+            echo "Serial log was not created."
+          fi
+
+      - name: Convert screenshot to PNG
+        if: always()
+        run: |
+          if [ -f discovery.ppm ]; then
+            convert discovery.ppm discovery.png
+          fi
+
+      - name: Upload discovery evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qemu-discovery-evidence
+          path: |
+            serial-discovery.log
+            qemu-discovery.stderr.log
+            discovery.png
+          if-no-files-found: warn
+          retention-days: 14
