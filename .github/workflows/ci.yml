@@ -63,6 +63,15 @@ jobs:
         run: |
           python3 scripts/make_disk.py
 
+      - name: Run ELF & Disk Image Host Tests (tools/elf-tests)
+        run: |
+          cargo test --manifest-path tools/elf-tests/Cargo.toml
+
+      - name: Run VFS FAT32/Ext2 Host Stress Tests
+        run: |
+          rustc --edition 2021 --test tests/vfs_fat32_ext2_stress_tests.rs -o /tmp/vfs_stress_tests
+          /tmp/vfs_stress_tests
+
       - name: Setup Limine Bootloader
         run: |
           git clone https://github.com/limine-bootloader/limine.git --branch=v8.x-binary --depth=1
