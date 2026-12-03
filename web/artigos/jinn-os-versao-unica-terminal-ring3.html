@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jinn OS: versão única e terminal em Ring 3 — Jinn OS</title>
+  <meta name="description" content="Estado verificável da versão do Jinn OS e do terminal Ring 3: comando uptime via syscall 88, banner corrigido e pendências documentadas.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jinn-os-versao-unica-terminal-ring3.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jinn-os-versao-unica-terminal-ring3.html">
+  <meta property="og:title" content="Jinn OS: versão única e terminal em Ring 3">
+  <meta property="og:description" content="O comando uptime passou a consultar a syscall 88 no host Ring 3. A unificação da versão do sistema continua pendente no código.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jinn OS: versão única e terminal em Ring 3">
+  <meta name="twitter:description" content="O que os commits do terminal comprovam, o que foi validado e o que permanece pendente.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="MICROKERNEL, RING 3, TERMINAL, VERSIONAMENTO">
+  <meta name="article:published_time" content="2026-12-02T22:01:09-03:00">
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "Jinn OS: versão única e terminal em Ring 3",
+  "description": "Estado verificável da versão do Jinn OS e do terminal Ring 3: comando uptime via syscall 88, banner corrigido e pendências documentadas.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-02T22:01:09-03:00",
+  "dateModified": "2026-12-02T22:01:09-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Security Lab"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/jinn-os-versao-unica-terminal-ring3.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-GPU 2D Compositing"
+    },
+    {
+      "@type": "Thing",
+      "name": "Ring 3 Driver Isolation"
+    },
+    {
+      "@type": "Thing",
+      "name": "Supply-Chain Integrity"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
+    {
+      "@type": "Organization",
+      "name": "RISC-V International"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Canonical"
+    },
+    {
+      "@type": "Organization",
+      "name": "Google"
+    },
+    {
+      "@type": "Organization",
+      "name": "Siemens"
+    },
+    {
+      "@type": "Organization",
+      "name": "Bosch"
+    },
+    {
+      "@type": "Organization",
+      "name": "STMicroelectronics"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Thing",
+      "name": "Sovereign Public Infrastructure"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, RING 3, TERMINAL, VERSIONAMENTO, Microkernel Architecture, W^X Memory Enforcement, Zero-GPU 2D Compositing, Ring 3 Driver Isolation, Supply-Chain Integrity, Ring 3 Drivers, W^X, Zero-Trust Syscalls, JAHA 1.2, JinnWall SPI, TLS 1.3 Cryptography"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=architecture-rfcs" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">MICROKERNEL</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">TERMINAL • RING 3 • VERSIONAMENTO</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-02">2 Dez 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Jinn OS: versão única e terminal em Ring 3
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          Esta nota registra uma mudança concreta no terminal Ring 3 e esclarece o estado do versionamento. O comando <code>uptime</code> consulta a syscall 88; a substituição dos literais de versão por uma fonte única ainda não foi aplicada nos commits examinados.
+        </p>
+      </div>
+
+      <div class="bg-slate-900/80 border-l-4 border-amber-500 p-5 rounded-r-lg my-8 text-sm">
+        <div class="font-bold text-amber-300 mb-1">Estado da versão</div>
+        <p class="text-slate-300 m-0">
+          O título descreve uma meta de consistência, não uma implementação concluída. O <code>Cargo.toml</code> raiz ainda declara <code>0.0.1</code>, enquanto o banner do kernel usa <code>0.0.3-userspace</code>. Não há uso de <code>env!("CARGO_PKG_VERSION")</code> nos pontos examinados; a unificação permanece pendente.
+        </p>
+      </div>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          1. O problema: anúncios e capacidades divergentes
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          O terminal Aladdin mantinha uma lista estática que anunciava <code>spawn</code>, <code>ps</code>, <code>uptime</code>, <code>ls</code>, <code>cat</code> e <code>reboot</code>. A lista não refletia integralmente os comandos tratados pelo host Ring 3. Em paralelo, as identificações de versão do sistema apareciam em literais separados, sem uma fonte canônica consumida pelo kernel.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          A correção do terminal removeu a lista duplicada da interface. A ajuda exibida pelo host de processos tornou-se o lugar que informa os comandos Ring 3 disponíveis. Isso evita manter um segundo anúncio no componente visual.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          2. Fronteira de arquitetura: comandos fora do Ring 0
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          O princípio aplicado é manter o kernel responsável pelos mecanismos mínimos e executar a lógica de terminal em Ring 3. O comando <code>uptime</code> foi adicionado a <code>UserProcess</code> em <code>apps/aladdin-server/src/main.rs</code>; ele consulta a syscall 88, lê <code>SystemStatsUser.uptime_secs</code> e apresenta o valor em segundos.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          A syscall existente é suficiente para esse comando. Não foi criada uma syscall nova nem adicionada lógica de comandos ao shell Ring 0. A interface removeu o banner estático em <code>Aladdin/src/apps/terminal.rs</code>, deixando a ajuda do host como referência para o usuário.
+        </p>
+        <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 font-mono text-xs overflow-x-auto text-cyan-200">
+          <pre>let mut stats = SystemStatsUser::default();
+let ret = syscall1(SYS_GET_SYSTEM_STATS, &amp;mut stats as *mut _ as u64);
+if ret == 0 {
+    // Exibe stats.uptime_secs no terminal Ring 3.
+}</pre>
+        </div>
+        <p class="text-slate-300 leading-relaxed">
+          Os commits verificados adicionam <code>uptime</code> e removem a lista de comandos desatualizada. <code>ps</code>, <code>ls</code>, <code>cat</code> e <code>exit</code> continuam como próximos passos; não são apresentados aqui como funcionalidades concluídas.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          3. Evidências nos commits
+        </h2>
+        <ul class="text-slate-300 space-y-2 list-disc list-inside">
+          <li><a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/commit/0220ca14911358ea8c2284bbe929681567409d55">Commit <code>0220ca1</code></a>: adiciona <code>uptime</code> no host Ring 3, atualiza a ajuda e inclui testes de formatação e erro da syscall.</li>
+          <li><a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Aladdin/commit/67494fa4ba08530d7f5d5793546c2f469abbb771">Commit <code>67494fa</code></a>, no repositório Aladdin: remove o banner estático de comandos e deixa um TODO para comandos ainda pendentes.</li>
+        </ul>
+        <p class="text-slate-300 leading-relaxed">
+          O commit de <code>uptime</code> não unifica a versão. O código raiz ainda declara a versão do pacote como <code>0.0.1</code>, e o kernel e o shell mantêm <code>0.0.3-userspace</code> em literais. Usar <code>env!("CARGO_PKG_VERSION")</code> e separar o codinome de marco exigirá uma mudança posterior, seguida de validação própria.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          4. Validação: compilação não é boot
+        </h2>
+        <ul class="text-slate-300 space-y-2 list-disc list-inside">
+          <li>O check de release do kernel para <code>x86_64-unknown-none</code> passou com 114 avisos, a mesma contagem previamente observada.</li>
+          <li>Os checks do <code>aladdin-server</code> e do repositório Aladdin para o alvo bare-metal passaram; não houve avisos reportados nessas saídas.</li>
+          <li><code>cargo check --tests</code> do servidor passou como verificação de compilação dos testes. A execução de <code>cargo test</code> não chegou à fase de execução: o linker MinGW não encontrou componentes CRT do host, incluindo <code>crt2.o</code> e <code>crtbegin.o</code>.</li>
+          <li>Não foi feito boot em QEMU com esses commits. Portanto, o comportamento visual e os autotestes de boot não foram validados nesta alteração.</li>
+        </ul>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          5. Limitações e próximos passos
+        </h2>
+        <ul class="text-slate-300 space-y-2 list-disc list-inside">
+          <li>Centralizar a versão do Jinn no manifesto raiz e consumir esse valor no kernel; manter a versão própria do Aladdin e do Jinn Browser separadas quando aplicável.</li>
+          <li>Migrar gradualmente comandos de aplicação que ainda pertencem ao shell Ring 0 para hosts Ring 3, sem duplicar lógica no kernel.</li>
+          <li>Continuar a validação do AHCI. A documentação técnica do repositório o classifica como parcial/experimental em operações de escrita; esta mudança não altera o driver.</li>
+          <li>Integrar o carregamento remoto do Browser à rede do kernel como trabalho futuro. A syscall de uptime não valida DNS, TCP ou TLS do navegador.</li>
+        </ul>
+        <p class="text-sm text-slate-400 leading-relaxed">
+          O repositório contém metadados <code>TechArticle</code>/<code>NewsArticle</code>, feeds RSS e um sitemap com extensão Google News. Esses arquivos não comprovam cadastro de publisher nem garantem inclusão no Google News.
+        </p>
+      </section>
+      <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
+          <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
+          <a href="/artigos/?q=RISC-V+International" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">RISC-V International</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Canonical" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Canonical</a>
+          <a href="/artigos/?q=Google" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Google</a>
+          <a href="/artigos/?q=Siemens" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Siemens</a>
+          <a href="/artigos/?q=Bosch" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Bosch</a>
+          <a href="/artigos/?q=STMicroelectronics" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">STMicroelectronics</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Terminais críticos, PLCs e gateways auditáveis com isolamento Ring 3, W^X em PML4 e integridade offline SHA-256 (.jpkg).</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Navegação isolada, recuperação automática de sistema de arquivos FAT32/Ext2 e operação sem telemetria oculta.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Contenção de falhas de drivers em espaço de usuário, fronteira zero-trust de syscalls e redução de cadeia de suprimentos (0 crates.io no kernel).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+    </article>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-cyan-400 hover:underline">Voltar ao Desktop Virtual</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

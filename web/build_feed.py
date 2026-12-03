@@ -466,7 +466,29 @@ def strip_auto_blocks(content: str) -> str:
     return content
 
 
-def extract_measurable_gain(description: str, plain_text: str) -> str:
+def extract_validation_methods(article_html: str) -> list[str]:
+    """Lê declarações explícitas de validação QEMU/PCAP dos metadados do artigo."""
+    match = re.search(
+        r'<meta\s+name=["\']validation["\']\s+content=["\'](.*?)["\']',
+        article_html,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if not match:
+        return []
+
+    declared = {
+        token.upper()
+        for token in re.split(r"[\s,;/|]+", html_lib.unescape(match.group(1)))
+        if token
+    }
+    return [method for method in ("QEMU", "PCAP") if method in declared]
+
+
+def extract_measurable_gain(
+    description: str,
+    plain_text: str,
+    validation_methods: list[str] | None = None,
+) -> str:
     """Extrai métricas técnicas verificáveis presentes no texto/descrição para feeds e release notes."""
     text = f"{description} {plain_text[:2500]}"
     candidates = re.findall(
@@ -485,7 +507,10 @@ def extract_measurable_gain(description: str, plain_text: str) -> str:
             break
     if unique:
         return "Indicadores citados no relatório: " + ", ".join(unique)
-    return "Evidência empírica reproduzível via QEMU/PCAP e código-fonte auditável"
+    methods = [method for method in ("QEMU", "PCAP") if method in (validation_methods or [])]
+    if methods:
+        return f"Evidência empírica reproduzível via {'/'.join(methods)} e código-fonte auditável"
+    return ""
 
 
 def format_date_pt(date_iso: str) -> str:
@@ -860,7 +885,8 @@ def extract_article_meta(html_path: Path, enrich: bool = True):
     )
     visual_evidences = extract_visual_evidences(body_src, image_url, title)
     rrm_audit = audit_rrm_compliance(content)
-    measurable_gain = extract_measurable_gain(description, plain_text)
+    validation_methods = extract_validation_methods(content)
+    measurable_gain = extract_measurable_gain(description, plain_text, validation_methods)
     guid = f"jinn-os-artigo-{html_path.stem}"
 
     meta = {
@@ -1481,9 +1507,9 @@ def format_ecosystem_summary_text(
         cap = ev.get("caption") or "Evidência técnica"
         ev_parts.append(f"{cap} ({ev.get('url', DEFAULT_IMAGE_URL)})")
     ev_str = " ; ".join(ev_parts) if ev_parts else f"Captura Observatory ({DEFAULT_IMAGE_URL})"
+    gain_section = f" [Ganho técnico: {gain}]" if gain else ""
     return (
-        f"{base_summary} "
-        f"[Ganho técnico: {gain}] "
+        f"{base_summary}{gain_section} "
         f"[Ecossistemas & Menções: {mentions_str or eco_str}] "
         f"[Palavras-chave: {kw_str or eco_str}] "
         f"[Evidências visuais: {ev_str}] "
