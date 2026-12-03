@@ -517,12 +517,7 @@ impl SimulatedFat32 {
         Ok((new_lba, 0))
     }
 
-    pub fn set_write_enabled(&mut self, enabled: bool) {
-        self.write_enabled = enabled;
-    }
-
     pub fn create(&mut self, path: &str) -> Result<(), VfsError> {
-        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
         if self.find_file(clean).is_ok() { return Err(VfsError::AlreadyExists); }
@@ -542,7 +537,6 @@ impl SimulatedFat32 {
     }
 
     pub fn mkdir(&mut self, path: &str) -> Result<(), VfsError> {
-        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         let clean = path.trim_matches('/');
         if clean.is_empty() { return Err(VfsError::InvalidPath); }
         if self.find_file(clean).is_ok() { return Err(VfsError::AlreadyExists); }
@@ -631,7 +625,6 @@ impl SimulatedFat32 {
     }
 
     pub fn write(&mut self, handle: u64, offset: u64, buf: &[u8]) -> Result<usize, VfsError> {
-        if !self.write_enabled { return Err(VfsError::ReadOnlyFilesystem); }
         if buf.is_empty() { return Ok(0); }
         let idx = handle as usize;
         let mut entry = self.open_files.get(idx).and_then(|s| s.clone()).ok_or(VfsError::NotFound)?;
