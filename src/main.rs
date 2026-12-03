@@ -606,6 +606,13 @@ pub extern "C" fn _start() -> ! {
         serial_write(b"[KDM] Fases 1, 2 e 3 Selftests: FALHA\n");
     }
 
+    let (tl_passed, tl_total) = scheduler::run_task_list_selftests();
+    if tl_passed == tl_total {
+        serial_write(b"[TASK-LIST] SYS_TASK_LIST=100 Selftests: OK (5/5 aprovados)\n");
+    } else {
+        serial_write(b"[TASK-LIST] SYS_TASK_LIST=100 Selftests: FALHA\n");
+    }
+
     w.write_string("[+] Subsistema Grafico (Limine Framebuffer)...");
     if let Some(fb) = limine::framebuffer() {
         gui::init();

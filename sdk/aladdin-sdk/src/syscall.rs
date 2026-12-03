@@ -51,6 +51,44 @@ pub const SYS_NET_DNS_CONFIG:                u64 = 96;
 pub const SYS_NET_HOT_ROUTE_LIST:            u64 = 97;
 pub const SYS_NET_HOT_ROUTE_PIN:             u64 = 98;
 pub const SYS_NET_HOT_ROUTE_FLUSH:           u64 = 99;
+pub const SYS_TASK_LIST:                     u64 = 100;
+pub const SYS_GETUID:                        u64 = 102;
+
+pub const TASK_LIST_MAX_CAPACITY: usize = 64;
+
+/// Registro de tarefa retornado pela syscall 100 (`SYS_TASK_LIST`), 48 bytes `#[repr(C)]`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TaskInfoUser {
+    pub pid: u32,
+    pub state: u8,
+    pub name_len: u8,
+    pub _pad0: [u8; 2],
+    pub uid: u32,
+    pub _pad1: u32,
+    pub name: [u8; 32],
+}
+
+const _: () = assert!(core::mem::size_of::<TaskInfoUser>() == 48);
+
+impl TaskInfoUser {
+    pub const fn zeroed() -> Self {
+        Self {
+            pid: 0,
+            state: 0,
+            name_len: 0,
+            _pad0: [0; 2],
+            uid: 0,
+            _pad1: 0,
+            name: [0; 32],
+        }
+    }
+
+    pub fn name_str(&self) -> &str {
+        let len = (self.name_len as usize).min(self.name.len());
+        core::str::from_utf8(&self.name[..len]).unwrap_or("?")
+    }
+}
 
 pub const HOT_ROUTE_FLAG_PINNED_SEED:   u8 = 1 << 0;
 pub const HOT_ROUTE_FLAG_VALID:         u8 = 1 << 1;
@@ -402,5 +440,28 @@ pub unsafe fn sys_net_hot_route_pin(host: &[u8], explicit_ip: Option<&[u8; 4]>) 
 #[inline(always)]
 pub unsafe fn sys_net_hot_route_flush() -> i64 {
     syscall0(SYS_NET_HOT_ROUTE_FLUSH)
+}
+
+/// Lista tarefas visíveis ao UID corrente via `SYS_TASK_LIST` (Syscall 100).
+/// Retorna `>= 0` (número de registros escritos) ou errno negativo (`-EFAULT`, `-EINVAL`).
+#[inline(always)]
+pub unsafe fn sys_task_list(
+    out: &mut [TaskInfoUser],
+    offset: usize,
+    total_out: &mut usize,
+) -> i64 {
+    syscall4(
+        SYS_TASK_LIST,
+        out.as_mut_ptr() as u64,
+        out.len() as u64,
+        offset as u64,
+        total_out as *mut usize as u64,
+    )
+}
+
+/// Consulta o UID POSIX do processo corrente (Syscall 102).
+#[inline(always)]
+pub unsafe fn sys_getuid() -> i64 {
+    syscall0(SYS_GETUID)
 }
 
