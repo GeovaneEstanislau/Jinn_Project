@@ -34,7 +34,35 @@ checkout_pinned \
 
 make -C "$ROOT/limine"
 make -C "$ROOT" kernel
-make -C "$ROOT" app
+
+export RUSTFLAGS="-C link-arg=-no-pie -C link-arg=-Ttext=0x400000"
+
+build_app() {
+    local app="$1"
+    local output_name="$2"
+    local module_name="$3"
+    (cd "$ROOT/apps/$app" &&
+        cargo +nightly build --release --target x86_64-unknown-none)
+    local output="$ROOT/apps/$app/target/x86_64-unknown-none/release/$output_name"
+    if [[ ! -s "$output" ]]; then
+        output="$ROOT/apps/$app/target/x86_64-jinn-user/release/$output_name"
+    fi
+    test -s "$output"
+    cp "$output" "$ROOT/iso_root/apps/$module_name"
+}
+
+mkdir -p "$ROOT/iso_root/apps"
+build_app ola-mundo ola-mundo ola-mundo.elf
+cp "$ROOT/iso_root/apps/ola-mundo.elf" "$ROOT/iso_root/apps/browser.elf"
+build_app ola-grafico ola-grafico ola-grafico.elf
+build_app contador contador contador.elf
+build_app aladdin-server aladdin-server aladdin-server.elf
+cp "$ROOT/iso_root/apps/aladdin-server.elf" "$ROOT/iso_root/apps/aladdin.elf"
+build_app jhcs-daemon jhcs-daemon jhcs-daemon.elf
+cp "$ROOT/iso_root/apps/jhcs-daemon.elf" "$ROOT/iso_root/apps/jhcs.elf"
+build_app jhcs-test jhcs-test jhcs-test.elf
+
+unset RUSTFLAGS
 make -C "$ROOT" disk
 make -C "$ROOT" iso
 
