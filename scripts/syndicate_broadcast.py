@@ -22,6 +22,9 @@ import urllib.error
 import datetime
 import subprocess
 import re
+import time
+import urllib.parse
+import hashlib
 from pathlib import Path
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -43,10 +46,145 @@ from build_feed import (
 
 DEFAULT_PORTAL_URL = "https://jinn-os.dev.br"
 DEFAULT_REPO_URL = "https://github.com/GeovaneEstanislau/Jinn_Project"
+DEFAULT_HUB_URL = "https://pubsubhubbub.appspot.com/"
 ASSETS_DIR = WEB_DIR / "assets"
 ARTIGOS_DIR = WEB_DIR / "artigos"
 
-def get_git_info(commit_ref="HEAD"):
+FIXED_HASHTAGS = "#JinnOS #Microkernel #RustLang #Ring3"
+PLATFORM_LIMITS = {"discord": 2000, "telegram": 4096, "mastodon": 500, "bluesky": 300}
+
+
+def extract_article_metadata(article_path: Path) -> dict:
+    """Lê título, resumo, publicação e evidências apenas dos metadados do artigo."""
+    article_path = Path(article_path)
+    if not article_path.is_file():
+        raise ValueError(f"Artigo não encontrado: {article_path}")
+    text = article_path.read_text(encoding="utf-8")
+
+    def meta(name):
+        match = re.search(
+            rf'<meta\s+(?:name|property)=["\'](?:{re.escape(name)}|og:{re.escape(name)})["\']\s+content=["\']([^"\']*)["\']',
+            text,
+            re.I,
+        )
+        return html_lib.unescape(match.group(1).strip()) if match else ""
+
+    title_match = re.search(r"<title>(.*?)</title>", text, re.I | re.S)
+    title = html_lib.unescape(re.sub(r"\s*[—–-]\s*Jinn\s*OS\s*$", "", title_match.group(1)).strip()) if title_match else ""
+    og_title = meta("title")
+    title = og_title or title
+    summary = meta("summary_short") or meta("description")
+    canonical = re.search(r'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)["\']', text, re.I)
+    url = canonical.group(1).strip() if canonical else ""
+
+    publish = meta("publish").lower() == "true"
+    evidence_raw = meta("evidence")
+    evidence = [item.strip() for item in evidence_raw.split(",") if item.strip()]
+    if not evidence:
+        comment = re.search(r"<!--\s*broadcast:\s*(.*?)\s*-->", text, re.I | re.S)
+        if comment:
+            block = comment.group(1)
+            publish_match = re.search(r"(?:^|\n)\s*publish:\s*(true|false)\s*(?:$|\n)", block, re.I)
+            publish = publish or (publish_match.group(1).lower() == "true" if publish_match else False)
+            summary_match = re.search(r"summary_short:\s*[\"']?([^\"\n]+)", block, re.I)
+            evidence_match = re.search(r"evidence:\s*\[(.*?)\]", block, re.I | re.S)
+            if summary_match:
+                summary = summary_match.group(1).strip().strip("\"'")
+            if evidence_match:
+                evidence = [item.strip().strip("\"'") for item in evidence_match.group(1).split(",") if item.strip()]
+
+    if not title:
+        raise ValueError("Metadado title ausente")
+    if not url:
+        raise ValueError("Link canonical ausente")
+    return {
+        "title": title,
+        "summary": summary,
+        "url": url,
+        "publish": publish,
+        "evidence": evidence,
+    }
+
+
+def detect_added_articles(before: str, sha: str, repo_root: Path, articles_dir: Path) -> list[Path]:
+    """Lista artigos ADICIONADOS pelo push; before todo-zero usa diff vazio→SHA."""
+    zero_sha = set("0")
+    if before and set(before) != zero_sha:
+        diff_ref = before
+    else:
+        diff_ref = ""
+    try:
+        if diff_ref:
+            base_args = ["git", "-C", str(repo_root), "diff", "--name-only", "--diff-filter=A", diff_ref, sha]
+        else:
+            base_args = ["git", "-C", str(repo_root), "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "--diff-filter=A", sha]
+        names = subprocess.check_output(base_args, text=True, stderr=subprocess.DEVNULL).splitlines()
+    except Exception:
+        names = []
+    result = []
+    for name in names:
+        path = repo_root / name
+        if path.parent.resolve() == articles_dir.resolve() and path.name != "index.html" and path.suffix.lower() == ".html":
+            try:
+                meta = extract_article_metadata(path)
+                if meta["publish"]:
+                    result.append(path)
+            except ValueError:
+                pass
+    return result
+
+
+def truncate_utf8(text: str, limit: int, suffix: str = "…") -> str:
+    text = text.strip()
+    if len(text.encode("utf-8")) <= limit:
+        return text
+    suffix_bytes = suffix.encode("utf-8")
+    budget = limit - len(suffix_bytes)
+    out = bytearray()
+    for char in text:
+        encoded = char.encode("utf-8")
+        if len(out) + len(encoded) > budget:
+            break
+        out.extend(encoded)
+    return out.decode("utf-8", "ignore").rstrip() + suffix
+
+
+def format_broadcast_texts(title: str, summary: str, url: str) -> dict:
+    """Montagem determinística dos posts, sem texto gerado por modelo."""
+    summary = " ".join(summary.split())
+    base = f"{title}\n\n{summary}\n\n{FIXED_HASHTAGS}\n{url}"
+
+    def with_url(prefix: str, limit: int) -> str:
+        url_line = f"\n{url}"
+        available = limit - len(url_line.encode("utf-8"))
+        return truncate_utf8(prefix, available) + url_line
+
+    mastodon = with_url(f"{title}\n\n{summary}\n\n{FIXED_HASHTAGS}", PLATFORM_LIMITS["mastodon"])
+    bluesky = with_url(f"{title}\n\n{summary}", PLATFORM_LIMITS["bluesky"])
+    telegram = with_url(f"<b>{html_lib.escape(title)}</b>\n\n{html_lib.escape(summary)}\n\n{FIXED_HASHTAGS}", PLATFORM_LIMITS["telegram"])
+    discord = with_url(f"**{title}**\n\n{summary}\n\n{FIXED_HASHTAGS}", PLATFORM_LIMITS["discord"])
+    return {
+        "discord": discord,
+        "telegram": telegram,
+        "mastodon": mastodon,
+        "bluesky": bluesky,
+    }
+
+
+def bluesky_link_facets(text: str, url: str) -> list:
+    """Cria o facet de link usando byteStart/byteEnd UTF-8."""
+    start = len(text.encode("utf-8"))
+    if not text.endswith(url):
+        return []
+    prefix = text[:len(text) - len(url)]
+    byte_start = len(prefix.encode("utf-8"))
+    byte_end = start
+    return [{
+        "index": {"byteStart": byte_start, "byteEnd": byte_end},
+        "features": [{"$type": "app.bsky.richtext.facet#link", "uri": url}],
+    }]
+
+def get_git_info(commit_ref="HEAD", resolve_tag=True):
     """Obtém tag, hash do commit e mensagem completa do commit."""
     info = {
         "tag": "v0.0.3-alpha",
@@ -54,10 +192,11 @@ def get_git_info(commit_ref="HEAD"):
         "message": "Atualizacao de Engenharia do Jinn OS",
         "body": ""
     }
-    try:
-        tag = subprocess.check_output(["git", "describe", "--tags", "--always"], stderr=subprocess.DEVNULL).decode().strip()
-        if tag: info["tag"] = tag
-    except Exception: pass
+    if resolve_tag:
+        try:
+            tag = subprocess.check_output(["git", "describe", "--tags", "--always"], stderr=subprocess.DEVNULL).decode().strip()
+            if tag: info["tag"] = tag
+        except Exception: pass
 
     try:
         commit = subprocess.check_output(["git", "rev-parse", "--short", commit_ref], stderr=subprocess.DEVNULL).decode().strip()
@@ -360,6 +499,53 @@ def visual_ev_url(visual_evidences):
         return visual_evidences[0]["url"]
     return DEFAULT_IMAGE_URL
 
+
+def http_json_request(req, attempts=4):
+    """Executa HTTP com backoff; respeita Retry-After e aceita 429/5xx."""
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                body = resp.read()
+                return True, f"{resp.status} {resp.reason}"
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429,) and not 500 <= exc.code <= 599:
+                return False, f"{exc.code}"
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            if retry_after:
+                try:
+                    delay = float(retry_after)
+                except ValueError:
+                    delay = 2 ** attempt
+            else:
+                delay = 2 ** attempt
+            if attempt + 1 < attempts:
+                time.sleep(delay)
+        except urllib.error.URLError as exc:
+            if attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+            else:
+                return False, str(exc.reason)
+    return False, "retry limit reached"
+
+
+def http_json_response(req, attempts=4):
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return True, resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 and not 500 <= exc.code <= 599:
+                return False, exc.code, {}
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            delay = float(retry_after) if retry_after else 2 ** attempt
+            if attempt + 1 < attempts:
+                time.sleep(delay)
+        except urllib.error.URLError:
+            if attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+    return False, 0, {}
+
+
 def dispatch_discord(webhook_url, payload, dry_run=False):
     """Envia webhook para canal do Discord."""
     if not webhook_url:
@@ -374,11 +560,8 @@ def dispatch_discord(webhook_url, payload, dry_run=False):
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "User-Agent": "Jinn-Broadcast-Bot/1.0"}
     )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"  [PASS] Discord Webhook enviado com sucesso! Status: {resp.status}")
-    except Exception as e:
-        print(f"  [FAIL] Falha ao enviar Discord Webhook: {e}")
+    ok, status = http_json_request(req)
+    print(f"  [{'PASS' if ok else 'FAIL'}] Discord Webhook Status: {status}")
 
 def dispatch_telegram(bot_token, chat_id, text, dry_run=False):
     """Envia mensagem para canal ou grupo do Telegram."""
@@ -401,11 +584,8 @@ def dispatch_telegram(bot_token, chat_id, text, dry_run=False):
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"}
     )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"  [PASS] Mensagem Telegram enviada com sucesso! Status: {resp.status}")
-    except Exception as e:
-        print(f"  [FAIL] Falha ao enviar mensagem Telegram: {e}")
+    ok, status = http_json_request(req)
+    print(f"  [{'PASS' if ok else 'FAIL'}] Telegram Status: {status}")
 
 def dispatch_mastodon(instance_url, access_token, status_text, dry_run=False):
     """Publica status no Mastodon via ActivityPub REST API."""
@@ -417,6 +597,9 @@ def dispatch_mastodon(instance_url, access_token, status_text, dry_run=False):
         return
 
     endpoint = f"{instance_url.rstrip('/')}/api/v1/statuses"
+    url_match = re.findall(r"https://\S+", status_text)
+    article_url = url_match[-1].rstrip(")") if url_match else DEFAULT_PORTAL_URL
+    idempotency_key = hashlib.sha256(article_url.encode("utf-8")).hexdigest()
     payload = {"status": status_text, "visibility": "public"}
     req = urllib.request.Request(
         endpoint,
@@ -424,14 +607,12 @@ def dispatch_mastodon(instance_url, access_token, status_text, dry_run=False):
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {access_token}",
-            "User-Agent": "Jinn-Broadcast-Bot/1.0"
+            "User-Agent": "Jinn-Broadcast-Bot/1.0",
+            "Idempotency-Key": idempotency_key,
         }
     )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"  [PASS] Post no Mastodon publicado com sucesso! Status: {resp.status}")
-    except Exception as e:
-        print(f"  [FAIL] Falha ao publicar no Mastodon: {e}")
+    ok, status = http_json_request(req)
+    print(f"  [{'PASS' if ok else 'FAIL'}] Mastodon Status: {status}")
 
 def dispatch_bluesky(handle, app_password, text, dry_run=False):
     """Publica no Bluesky via AT Protocol (com.atproto.repo.createRecord)."""
@@ -451,10 +632,12 @@ def dispatch_bluesky(handle, app_password, text, dry_run=False):
             data=json.dumps(session_payload).encode("utf-8"),
             headers={"Content-Type": "application/json"}
         )
-        with urllib.request.urlopen(req_session, timeout=10) as resp:
-            session_data = json.loads(resp.read().decode())
-            access_jwt = session_data.get("accessJwt")
-            did = session_data.get("did")
+        session_ok, session_status, session_data = http_json_response(req_session)
+        if not session_ok:
+            print("  [FAIL] Não foi possível criar sessão no Bluesky.")
+            return
+        access_jwt = session_data.get("accessJwt")
+        did = session_data.get("did")
 
         if not access_jwt or not did:
             print("  [FAIL] Nao foi possivel autenticar no Bluesky.")
@@ -469,7 +652,9 @@ def dispatch_bluesky(handle, app_password, text, dry_run=False):
             "record": {
                 "$type": "app.bsky.feed.post",
                 "text": text,
-                "createdAt": now_iso
+                "createdAt": now_iso,
+                "langs": ["pt"],
+                "facets": bluesky_link_facets(text, text.rsplit("\n", 1)[-1].strip()),
             }
         }
         req_post = urllib.request.Request(
@@ -480,8 +665,8 @@ def dispatch_bluesky(handle, app_password, text, dry_run=False):
                 "Authorization": f"Bearer {access_jwt}"
             }
         )
-        with urllib.request.urlopen(req_post, timeout=10) as resp:
-            print(f"  [PASS] Post no Bluesky publicado com sucesso! Status: {resp.status}")
+        ok, status = http_json_request(req_post)
+        print(f"  [{'PASS' if ok else 'FAIL'}] Bluesky Status: {status}")
 
     except Exception as e:
         print(f"  [FAIL] Falha ao publicar no Bluesky: {e}")
@@ -496,7 +681,6 @@ def dispatch_websub(feed_urls=None, hub_url="https://pubsubhubbub.appspot.com/",
             print(f"  [DRY-RUN] WebSub ping para {feed_url} em {hub_url} preparado.")
             continue
         try:
-            import urllib.parse
             payload = urllib.parse.urlencode({"hub.mode": "publish", "hub.url": feed_url}).encode("utf-8")
             req = urllib.request.Request(
                 hub_url,
@@ -506,24 +690,45 @@ def dispatch_websub(feed_urls=None, hub_url="https://pubsubhubbub.appspot.com/",
                     "User-Agent": "Jinn-WebSub-Publisher/1.0"
                 }
             )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                print(f"  [PASS] WebSub Hub Ping ({feed_url}) -> Status: {resp.status} {resp.reason}")
+            ok, status = http_json_request(req)
+            print(f"  [{'PASS' if ok else 'FAIL'}] WebSub Hub Ping ({feed_url}) -> Status: {status}")
         except Exception as e:
             print(f"  [FAIL] Falha no WebSub Hub Ping ({feed_url}): {e}")
 
 def main():
     parser = argparse.ArgumentParser(description="Pipeline de Sindicação e Difusão de Engenharia do Jinn Engineering Observatory")
+    parser.add_argument("--article", type=str, help="Caminho do artigo HTML")
     parser.add_argument("--title", type=str, help="Titulo tecnico do release / devlog")
     parser.add_argument("--version", type=str, help="Versao do release (ex: v0.4.3-alpha)")
     parser.add_argument("--summary", type=str, help="Sumario executivo de engenharia")
     parser.add_argument("--gain", type=str, help="Ganho tecnico mensuravel (ex: 0.00%% CPU idle, 54 KB TLS 1.3)")
     parser.add_argument("--link", type=str, help="URL de destino para o post completo / release")
-    parser.add_argument("--commit", type=str, default="HEAD", help="Hash ou referencia do commit a inspecionar")
+    parser.add_argument("--platforms", type=str, default="discord,telegram,mastodon,bluesky,websub", help="Plataformas separadas por vírgula")
+    parser.add_argument("--commit", type=str, help="Hash ou referencia do commit a inspecionar (HEAD por padrão fora de --dry-run)")
     parser.add_argument("--update-feed", action="store_true", help="Atualiza web/feed.xml e web/rss.xml com a nova entrada")
-    parser.add_argument("--dry-run", action="store_true", help="Gera os formatos e simula o despacho sem efetuar chamadas de rede")
+    parser.add_argument("--dry-run", action="store_true", help="Exige dados explícitos, imprime destinos/payloads e não envia nem atualiza feeds")
 
     args = parser.parse_args()
-    git_info = get_git_info(args.commit)
+    article_meta = None
+    if args.article:
+        article_meta = extract_article_metadata(Path(args.article))
+        args.title = article_meta["title"]
+        args.summary = article_meta["summary"]
+        args.link = article_meta["url"]
+        if not article_meta["publish"] and not args.dry_run:
+            parser.error("--article exige publish: true para despacho real")
+
+    if args.dry_run:
+        required = ("title", "summary", "link")
+        missing = [name for name in required if not getattr(args, name)]
+        if missing:
+            parser.error("--dry-run requer argumentos explícitos: " + ", ".join("--" + name for name in missing))
+        if not args.article and args.commit and args.commit.upper() == "HEAD":
+            parser.error("--dry-run exige --commit explícito diferente de HEAD")
+        if args.update_feed:
+            parser.error("--update-feed não pode ser combinado com --dry-run")
+
+    git_info = get_git_info(args.commit or "HEAD", resolve_tag=not args.dry_run)
 
     if args.title:
         title = args.title
@@ -567,6 +772,7 @@ def main():
 
     # 1. Gerar Formatos
     microblog_text = format_microblog(title, version, summary, gain, eco_ids, lab_ids, link, search_keywords=search_keywords)
+    platform_texts = format_broadcast_texts(title, summary, link)
     discord_payload = format_discord_embed(
         title, version, summary, gain, eco_ids, link, git_info["commit"],
         search_keywords=search_keywords, visual_evidences=visual_evidences,
@@ -589,6 +795,33 @@ def main():
     print(release_notes)
     print("\n--------------------------------------------------------------------------------")
 
+    if args.dry_run:
+        feeds = [f"{DEFAULT_PORTAL_URL}/rss.xml", f"{DEFAULT_PORTAL_URL}/feed.xml"]
+        discord_configured = bool(os.environ.get("DISCORD_WEBHOOK_URL"))
+        telegram_configured = bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+        mastodon_instance = os.environ.get("MASTODON_INSTANCE_URL", "").rstrip("/")
+        mastodon_instance = os.environ.get("MASTODON_BASE_URL", mastodon_instance).rstrip("/")
+        mastodon_configured = bool(mastodon_instance and os.environ.get("MASTODON_ACCESS_TOKEN"))
+        bluesky_configured = bool(os.environ.get("BLUESKY_HANDLE") and os.environ.get("BLUESKY_APP_PASSWORD"))
+
+        print("\n--- Destinos e payloads simulados (credenciais omitidas) ---")
+        import urllib.parse
+        print(f"WebSub POST {DEFAULT_HUB_URL}:")
+        for feed in feeds:
+            body = urllib.parse.urlencode({"hub.mode": "publish", "hub.url": feed})
+            print(f"  body={body}")
+        print(f"Discord: {'configurado (webhook oculto)' if discord_configured else 'não configurado'}")
+        print(f"Telegram: {'configurado (token oculto)' if telegram_configured else 'não configurado'}; "
+              "endpoint=https://api.telegram.org/bot<token-oculto>/sendMessage")
+        print(f"Mastodon: {'configurado' if mastodon_configured else 'não configurado'}; "
+              f"endpoint={mastodon_instance + '/api/v1/statuses' if mastodon_instance else '<instância não configurada>'}")
+        print(f"Bluesky: {'configurado (credenciais ocultas)' if bluesky_configured else 'não configurado'}; "
+              "endpoints=https://bsky.social/xrpc/com.atproto.server.createSession, "
+              "https://bsky.social/xrpc/com.atproto.repo.createRecord")
+        print("Discord JSON: " + json.dumps(discord_payload, ensure_ascii=False, indent=2))
+        print("Telegram text: " + telegram_text)
+        print("Mastodon/Bluesky text: " + microblog_text)
+
     # 2. Atualizar Feed RSS se solicitado
     if args.update_feed:
         print("\n[+] Atualizando Feeds RSS estáticos...")
@@ -601,13 +834,26 @@ def main():
 
     # 3. Despacho Multicanal
     print("\n[+] Executando difusão nos canais configurados...")
-    dispatch_websub(dry_run=args.dry_run)
-    dispatch_discord(os.environ.get("DISCORD_WEBHOOK_URL"), discord_payload, args.dry_run)
-    dispatch_telegram(os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID"), telegram_text, args.dry_run)
-    dispatch_mastodon(os.environ.get("MASTODON_INSTANCE_URL"), os.environ.get("MASTODON_ACCESS_TOKEN"), microblog_text, args.dry_run)
-    dispatch_bluesky(os.environ.get("BLUESKY_HANDLE"), os.environ.get("BLUESKY_APP_PASSWORD"), microblog_text, args.dry_run)
+    platforms = {name.strip().lower() for name in args.platforms.split(",") if name.strip()}
+    mastodon_base = os.environ.get("MASTODON_BASE_URL") or os.environ.get("MASTODON_INSTANCE_URL")
+    if "websub" in platforms:
+        dispatch_websub(dry_run=args.dry_run)
+    if "discord" in platforms:
+        discord_article_payload = dict(discord_payload)
+        discord_article_payload["embeds"] = [dict(discord_payload["embeds"][0])]
+        discord_article_payload["embeds"][0]["description"] = platform_texts["discord"]
+        dispatch_discord(os.environ.get("DISCORD_WEBHOOK_URL"), discord_article_payload, args.dry_run)
+    if "telegram" in platforms:
+        dispatch_telegram(os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID"), platform_texts["telegram"], args.dry_run)
+    if "mastodon" in platforms:
+        dispatch_mastodon(mastodon_base, os.environ.get("MASTODON_ACCESS_TOKEN"), platform_texts["mastodon"], args.dry_run)
+    if "bluesky" in platforms:
+        dispatch_bluesky(os.environ.get("BLUESKY_HANDLE"), os.environ.get("BLUESKY_APP_PASSWORD"), platform_texts["bluesky"], args.dry_run)
 
-    print("\n[SUCCESS] Pipeline de sindicacao concluido com sucesso!")
+    if args.dry_run:
+        print("\n[DRY-RUN] Simulação concluída; nenhum despacho foi enviado.")
+    else:
+        print("\n[SUCCESS] Pipeline de sindicacao concluido com sucesso!")
 
 if __name__ == "__main__":
     main()

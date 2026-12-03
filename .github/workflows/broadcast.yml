@@ -1,126 +1,119 @@
-name: Engineering Broadcast & RSS Syndication
+name: Article Broadcast
 
 on:
-  release:
-    types: [published]
   push:
     branches:
       - main
-    tags:
-      - 'v*'
+    paths:
+      - "web/artigos/*.html"
   workflow_dispatch:
     inputs:
-      title:
-        description: 'Título do Devlog / Release'
+      article:
+        description: "Caminho do artigo (web/artigos/arquivo.html)"
+        required: true
+        type: string
+      platforms:
+        description: "Plataformas separadas por vírgula"
         required: false
-        default: ''
-      version:
-        description: 'Tag de Versão (ex: v0.4.3-alpha)'
-        required: false
-        default: ''
-      summary:
-        description: 'Sumário Executivo de Engenharia'
-        required: false
-        default: ''
-      link:
-        description: 'URL de destino (Devlog ou Release)'
-        required: false
-        default: 'https://jinn-os.dev.br'
-      dry_run:
-        description: 'Simulação (Dry-Run sem disparos de rede)'
-        type: boolean
-        required: false
-        default: false
-
-concurrency:
-  group: 'broadcast'
-  cancel-in-progress: false
+        default: "discord,telegram,mastodon,bluesky,websub"
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: "broadcast-${{ github.event_name == 'workflow_dispatch' && inputs.article || github.sha }}"
+  cancel-in-progress: false
 
 jobs:
-  syndicate:
-    # Dispara se for release publicada, tag v*, workflow_dispatch manual ou commit contendo [announce] ou prefixo release:
-    if: >-
-      github.event_name == 'release' ||
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.ref, 'refs/tags/v') ||
-      (github.event_name == 'push' && (
-        contains(github.event.head_commit.message, '[announce]') ||
-        startsWith(github.event.head_commit.message, 'release:') ||
-        startsWith(github.event.head_commit.message, 'release(')
-      ))
+  broadcast:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364cda9775
         with:
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Execute Syndicate Broadcast Pipeline
+      - name: Mask credentials
+        shell: bash
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MASTODON_INSTANCE_URL: ${{ secrets.MASTODON_INSTANCE_URL }}
+          MASTODON_BASE_URL: ${{ secrets.MASTODON_BASE_URL }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
         run: |
-          ARGS="--update-feed"
-          
-          # Parametrização condicional
+          for value in "$DISCORD_WEBHOOK_URL" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$MASTODON_BASE_URL" "$MASTODON_ACCESS_TOKEN" "$BLUESKY_HANDLE" "$BLUESKY_APP_PASSWORD"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+
+      - name: Detect added published articles
+        id: detect
+        shell: bash
+        run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ -n "${{ github.event.inputs.title }}" ]; then
-              ARGS="$ARGS --title \"${{ github.event.inputs.title }}\""
-            fi
-            if [ -n "${{ github.event.inputs.version }}" ]; then
-              ARGS="$ARGS --version \"${{ github.event.inputs.version }}\""
-            fi
-            if [ -n "${{ github.event.inputs.summary }}" ]; then
-              ARGS="$ARGS --summary \"${{ github.event.inputs.summary }}\""
-            fi
-            if [ -n "${{ github.event.inputs.link }}" ]; then
-              ARGS="$ARGS --link \"${{ github.event.inputs.link }}\""
-            fi
-            if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
-              ARGS="$ARGS --dry-run"
-            fi
-          elif [ "${{ github.event_name }}" = "release" ]; then
-            ARGS="$ARGS --title \"${{ github.event.release.name || github.event.release.tag_name }}\""
-            ARGS="$ARGS --version \"${{ github.event.release.tag_name }}\""
-            ARGS="$ARGS --link \"${{ github.event.release.html_url }}\""
-          fi
-
-          echo "Executando: python scripts/syndicate_broadcast.py $ARGS"
-          eval python scripts/syndicate_broadcast.py $ARGS
-
-      - name: Commit and Push Updated RSS Feeds
-        run: |
-          git config --local user.name "github-actions[bot]"
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git status
-          if ! git diff --quiet web/feed.xml web/rss.xml; then
-            git add web/feed.xml web/rss.xml
-            git commit -m "chore(feed): update RSS/Atom feeds via engineering broadcast [skip ci]"
-            git push origin main
+            printf '%s\n' "${{ inputs.article }}" > /tmp/articles.txt
           else
-            echo "Feeds RSS inalterados, nenhum commit necessario."
+            python -c 'from pathlib import Path; from scripts.syndicate_broadcast import detect_added_articles; root=Path.cwd(); before="${{ github.event.before }}"; sha="${{ github.sha }}"; [print(p.as_posix()) for p in detect_added_articles(before, sha, root, root/"web"/"artigos")]' > /tmp/articles.txt
           fi
+          echo "list<<EOF" >> "$GITHUB_OUTPUT"
+          cat /tmp/articles.txt >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
 
-      - name: Notify WebSub Hub
+      - name: Gate and validate feeds
+        if: steps.detect.outputs.list != ''
+        shell: bash
         run: |
-          echo "Disparando ping WebSub para o hub Google / PubSubHubbub..."
-          curl -s -o /dev/null -w "WebSub rss.xml HTTP %{http_code}\n" -X POST "https://pubsubhubbub.appspot.com/" \
-            -d "hub.mode=publish" \
-            -d "hub.url=https://jinn-os.dev.br/rss.xml"
-          curl -s -o /dev/null -w "WebSub feed.xml HTTP %{http_code}\n" -X POST "https://pubsubhubbub.appspot.com/" \
-            -d "hub.mode=publish" \
-            -d "hub.url=https://jinn-os.dev.br/feed.xml"
+          while IFS= read -r article; do
+            [ -n "$article" ] || continue
+            python scripts/check_claims.py "$article"
+          done < /tmp/articles.txt
+          python -c 'import xml.etree.ElementTree as ET; [print(f"XML OK: {p}") or ET.parse(p) for p in ("web/rss.xml","web/feed.xml","web/sitemap.xml")]'
 
+      - name: Validate sitemap and public URL
+        if: steps.detect.outputs.list != ''
+        shell: bash
+        run: |
+          while IFS= read -r article; do
+            [ -n "$article" ] || continue
+            python scripts/check_claims.py "$article" --validate-sitemap
+            url=$(python -c "import sys,re; from pathlib import Path; t=Path(sys.argv[1]).read_text(encoding='utf-8'); print(re.search(r'<link\\s+rel=[\"'\"']canonical[\"'\"']\\s+href=[\"'\"']([^\"'\"']+)[\"'\"']', t, re.I).group(1))" "$article")
+            ok=0
+            for attempt in 1 2 3 4 5 6; do
+              code=$(curl -L --retry 2 --retry-delay 2 --max-time 20 -s -o /dev/null -w "%{http_code}" "$url" || true)
+              if [ "$code" = "200" ]; then ok=1; break; fi
+              sleep $((attempt * 5))
+            done
+            [ "$ok" = "1" ] || { echo "URL indisponível após retries: $url"; exit 1; }
+            echo "PUBLIC URL 200: $url"
+          done < /tmp/articles.txt
+
+      - name: Broadcast
+        if: steps.detect.outputs.list != '' && github.run_attempt == 1
+        shell: bash
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MASTODON_BASE_URL: ${{ secrets.MASTODON_BASE_URL }}
+          MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          BROADCAST_DRY_RUN: ${{ vars.BROADCAST_DRY_RUN || 'true' }}
+        run: |
+          platforms="${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'discord,telegram,mastodon,bluesky,websub' }}"
+          dry=""
+          if [ "${BROADCAST_DRY_RUN}" = "true" ]; then dry="--dry-run"; fi
+          while IFS= read -r article; do
+            [ -n "$article" ] || continue
+            echo "## $article" >> "$GITHUB_STEP_SUMMARY"
+            python scripts/syndicate_broadcast.py --article "$article" --platforms "$platforms" $dry >> "$GITHUB_STEP_SUMMARY"
+          done < /tmp/articles.txt
