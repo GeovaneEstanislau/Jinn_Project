@@ -274,6 +274,11 @@ pub const USER_SPACE_MAX: usize = 0x0000_8000_0000_0000; // Limite canônico de 
 
 /// Verifica se a tarefa atual executa em modo de usuário (Ring 3).
 fn is_current_task_user() -> bool {
+    if scheduler::current_task_index() < 0
+        && crate::smp::get_current_pid(crate::smp::current_cpu_id()).is_none()
+    {
+        return false;
+    }
     let pid = scheduler::current_pid();
     if let Some(Some(task)) = scheduler::get().tasks.get(pid) {
         task.ring == scheduler::Ring::User

@@ -2250,8 +2250,9 @@ pub fn filter_task_list_slice(
 
 /// Registra via serial o UID de cada tarefa ativa e verifica se todas as tarefas
 /// de usuário (UID != 0) aparecem no `snapshot_task_list` do seu próprio UID.
+#[inline(never)]
 pub fn audit_user_task_uids_for_ps() -> bool {
-    let mut kbuf = [TaskInfoUser::zeroed(); TASK_LIST_MAX_CAPACITY];
+    let mut kbuf = [TaskInfoUser::zeroed(); 16];
     let (total_all, _) = snapshot_task_list(0, 0, &mut kbuf);
     let mut all_visible = true;
     for entry in &kbuf[..total_all] {
@@ -2292,7 +2293,7 @@ pub fn audit_user_task_uids_for_ps() -> bool {
         crate::serial_write(b"\n");
 
         if entry.uid != 0 {
-            let mut ubuf = [TaskInfoUser::zeroed(); TASK_LIST_MAX_CAPACITY];
+            let mut ubuf = [TaskInfoUser::zeroed(); 16];
             let (uw, _) = snapshot_task_list(entry.uid, 0, &mut ubuf);
             if !ubuf[..uw].iter().any(|x| x.pid == entry.pid) {
                 all_visible = false;
@@ -2302,6 +2303,7 @@ pub fn audit_user_task_uids_for_ps() -> bool {
     all_visible
 }
 
+#[inline(never)]
 pub fn run_task_list_selftests() -> (usize, usize) {
     let mut passed = 0usize;
     let total = 5usize;
