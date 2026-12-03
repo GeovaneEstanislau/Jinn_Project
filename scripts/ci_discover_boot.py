@@ -2,6 +2,7 @@
 """Capture a QEMU boot log without asserting unverified serial markers."""
 
 import argparse
+import os
 import socket
 import subprocess
 import time
@@ -22,6 +23,21 @@ def take_screenshot(monitor_path: Path, screenshot_path: Path) -> None:
         monitor.sendall(f"screendump {screenshot_path}\n".encode())
         time.sleep(0.5)
         monitor.sendall(b"quit\n")
+
+
+def kvm_accessible() -> bool:
+    device = Path("/dev/kvm")
+    if not device.exists():
+        print("Accelerator: TCG (/dev/kvm not present)")
+        return False
+    try:
+        descriptor = os.open(device, os.O_RDWR | os.O_NONBLOCK)
+    except OSError as error:
+        print(f"Accelerator: TCG (/dev/kvm unavailable: {error})")
+        return False
+    os.close(descriptor)
+    print("Accelerator: KVM")
+    return True
 
 
 def main() -> int:
@@ -56,7 +72,7 @@ def main() -> int:
         "-no-reboot",
         "-vga", "std",
     ]
-    qemu.extend(["-enable-kvm"] if Path("/dev/kvm").exists() else ["-accel", "tcg"])
+    qemu.extend(["-enable-kvm"] if kvm_accessible() else ["-accel", "tcg"])
 
     started = time.monotonic()
     last_size = 0
