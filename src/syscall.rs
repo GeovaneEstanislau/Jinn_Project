@@ -3328,7 +3328,7 @@ fn sys_task_list(
     }
 
     let caller_uid = crate::scheduler::current_uid_gid().0;
-    let mut kbuf = [crate::scheduler::TaskInfoUser::zeroed(); crate::scheduler::TASK_LIST_MAX_CAPACITY];
+    let mut kbuf = alloc::vec![crate::scheduler::TaskInfoUser::zeroed(); capacity];
     let (written, total_filtered) =
         crate::scheduler::snapshot_task_list(caller_uid, offset, &mut kbuf[..capacity]);
 
