@@ -50,7 +50,7 @@ Jinn_Project/
 │   ├── interrupts/           # IDT, PIC 8259A (EOI incondicional) e LAPIC
 │   ├── scheduler.rs, smp.rs  # Escalonamento SMP per-CPU com política Zero-Idle (HLT)
 │   ├── net/                  # IPv4/TCP/UDP, dns.rs (3 camadas), hot_routes.rs, tls13.rs, jinnwall
-│   ├── vfs/                  # FAT32 (/disk, LFN, escrita transacional .TMP/.BAK) e Ext2
+│   ├── vfs/                  # FAT32 (/disk, LFN, escrita transacional .TMP/.BAK) e Ext2 (/ext2, somente leitura por padrão; escrita experimental opt-in)
 │   └── syscall.rs            # ABI canônica (syscall/sysret + int 0x80)
 ├── apps/
 │   ├── aladdin-server/       # Integração Ring 3 com o compositor Aladdin
