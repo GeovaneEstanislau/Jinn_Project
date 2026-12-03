@@ -6,6 +6,21 @@
   <title>Gate CI: boot do Jinn OS validado em QEMU — Jinn OS</title>
   <meta name="description" content="Registro do gate GitHub Actions que compila o Jinn OS, monta a ISO e valida quatro cenários de boot em QEMU.">
   <link rel="canonical" href="https://jinn-os.dev.br/artigos/gate-ci-qemu-boot-jinn-os.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/gate-ci-qemu-boot-jinn-os.html">
+  <meta property="og:title" content="Gate CI: boot do Jinn OS validado em QEMU">
+  <meta property="og:description" content="Gate CI do Jinn OS compila a ISO, boota em QEMU e valida sem disco, com disco e 128 MiB; 64 MiB permanece informativo.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Gate CI: boot do Jinn OS validado em QEMU">
+  <meta name="twitter:description" content="Gate CI do Jinn OS compila a ISO, boota em QEMU e valida sem disco, com disco e 128 MiB; 64 MiB permanece informativo.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
   <meta name="article:tag" content="CI/CD, QEMU, BOOT, FAT32">
   <meta name="article:published_time" content="2026-12-03T00:00:00-03:00">
   <meta name="status" content="sucesso">
@@ -18,6 +33,33 @@
   evidence: [.github/workflows/boot-qemu.yml, scripts/ci_build.sh, scripts/ci_qemu_boot.py, docs/devlog/2026-12-03.md, docs/AUDITORIA_COERENCIA_2026-12.md]
   status: sucesso
   -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
   <script type="application/ld+json" id="jinn-techarticle-jsonld">
 {
@@ -95,16 +137,16 @@
       "name": "Red Hat"
     },
     {
-      "@type": "Organization",
-      "name": "Canonical"
-    },
-    {
       "@type": "Thing",
       "name": "Industrial Automation Integrators"
     },
     {
       "@type": "Thing",
       "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Canonical"
     },
     {
       "@type": "Organization",
@@ -132,41 +174,116 @@
   </script>
   <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
 </head>
-<body>
-  <main>
-    <article>
-      <h1>Gate CI: boot do Jinn OS validado em QEMU</h1>
-      <p>O objetivo desta tarefa foi substituir a verificação local do boot por um gate executado no GitHub Actions. A validação precisa mostrar que o kernel compila, monta uma ISO com os módulos usados pelo boot e termina a inicialização em cenários definidos.</p>
 
-      <h2>Expectativa</h2>
-      <p>Esperava-se validar separadamente a ausência de disco, a persistência FAT32 com disco anexado e os limites de memória usados pelo projeto. O workflow deveria usar os marcadores reais do serial e não strings inferidas.</p>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=architecture-rfcs" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
 
-      <h2>Como foi feito</h2>
-      <p>Foi criado o workflow <code>.github/workflows/boot-qemu.yml</code>. O job de build instala Rust, ferramentas de ISO e QEMU, gera a ISO e o disco e publica ambos como artefatos. Os jobs de boot executam cenários de 512 MiB sem disco, 512 MiB com disco, 128 MiB com disco e 64 MiB com disco.</p>
-      <p>Os módulos de Ring 3 declarados em <code>iso_root/limine.conf</code> passaram a ser compilados pelo <code>scripts/ci_build.sh</code>. A primeira descoberta revelou que o boot entrava em panic porque <code>aladdin.elf</code> não havia sido gerado na ISO. O problema foi corrigido e o serial passou a chegar ao kernel pronto.</p>
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">CI/CD • QEMU</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">BOOT GATE • FAT32 • RING 3</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-03">3 Dez 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Gate CI: boot do Jinn OS validado em QEMU
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          Registro do gate GitHub Actions que compila o kernel e os módulos Ring 3 do Jinn OS, gera a ISO e valida quatro cenários de inicialização em QEMU TCG.
+        </p>
+      </div>
 
-      <h2>O que aconteceu</h2>
-      <p>No run <a href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47035955763">47035955763</a>, os quatro cenários terminaram com o mesmo marcador de boot: <code>[SUCCESS] Jinn OS pronto - entregando controle ao Escalonador.</code></p>
-      <ul>
-        <li>A — 512 MiB, sem disco: PASS em 13.286 s; FAT32 <code>PULADO (sem disco)</code>.</li>
-        <li>B — 512 MiB, com disco: PASS em 13.285 s; FAT32 <code>OK (5/5 aprovados)</code>.</li>
-        <li>C — 128 MiB, com disco: PASS em 12.317 s; FAT32 <code>OK (5/5 aprovados)</code>.</li>
-        <li>D — 64 MiB, com disco: PASS em 13.011 s; FAT32 <code>OK (5/5 aprovados)</code>, informativo.</li>
-      </ul>
-      <p>Os cenários A, B e C são bloqueantes. O cenário D usa <code>continue-on-error</code>. O build gerou uma ISO de 14.125.056 bytes e um disco RAW de 67.108.864 bytes. O kernel apresentou 114 avisos e <code>ola-mundo</code> apresentou 25 avisos.</p>
+            <div class="bg-slate-900/80 border-l-4 border-emerald-500 p-5 rounded-r-lg my-8 text-sm">
+        <div class="font-bold text-emerald-300 mb-1">Resumo do gate</div>
+        <p class="text-slate-300 m-0">
+          Run <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47035955763">47035955763</a> validou os quatro cenários em QEMU TCG (sem <code>/dev/kvm</code> no runner): A (512 MiB sem disco), B (512 MiB com disco), C (128 MiB com disco) e D (64 MiB com disco, informativo).
+        </p>
+      </div>
 
-      <h2>Limitações</h2>
-      <p>Esta validação ocorreu em QEMU TCG. O runner GitHub não permitiu acesso ao <code>/dev/kvm</code>. Não houve boot em hardware real. O resultado não mede desempenho elétrico, estabilidade de longo prazo em máquina física ou compatibilidade de dispositivos externos.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          1. Finalidade e expectativa
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          O objetivo desta tarefa foi substituir a verificação local do boot por um gate executado no GitHub Actions. A validação precisa mostrar que o kernel compila, monta uma ISO com os módulos usados pelo boot e termina a inicialização em cenários definidos.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          Esperava-se validar separadamente a ausência de disco, a persistência FAT32 com disco anexado e os limites de memória usados pelo projeto. O workflow deveria usar os marcadores reais do serial e não strings inferidas.
+        </p>
+      </section>
 
-      <h2>Próximos passos</h2>
-      <p>O próximo trabalho é manter o gate verde em pushes e pull requests da <code>main</code>, revisar os avisos do compilador e decidir se o cenário de 64 MiB pode tornar-se bloqueante após mais execuções. O workflow também preserva logs, capturas e <code>boot-validation.json</code> como artefatos por 14 dias.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          2. Como foi feito
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          Foi criado o workflow <code>.github/workflows/boot-qemu.yml</code>. O job de build instala Rust, ferramentas de ISO e QEMU, gera a ISO e o disco e publica ambos como artefatos. Os jobs de boot executam cenários de 512 MiB sem disco, 512 MiB com disco, 128 MiB com disco e 64 MiB com disco.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          Os módulos de Ring 3 declarados em <code>iso_root/limine.conf</code> passaram a ser compilados pelo <code>scripts/ci_build.sh</code>. A primeira descoberta revelou que o boot entrava em panic porque <code>aladdin.elf</code> não havia sido gerado na ISO. O problema foi corrigido e o serial passou a chegar ao kernel pronto.
+        </p>
+      </section>
 
-      <h2>Quem pode se beneficiar</h2>
-      <p>O gate ajuda pessoas que desenvolvem bootloaders, kernels bare-metal, sistemas de arquivos e imagens de sistema. Ele fornece uma forma reproduzível de descobrir regressões entre commits sem depender de uma máquina Windows local com ferramentas específicas.</p>
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          3. O que aconteceu (medido)
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          No run <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47035955763">47035955763</a>, os quatro cenários terminaram com o mesmo marcador de boot: <code>[SUCCESS] Jinn OS pronto - entregando controle ao Escalonador.</code>
+        </p>
+        <ul class="text-slate-300 space-y-2 list-disc list-inside">
+          <li><strong>A — 512 MiB, sem disco:</strong> PASS em 13.286 s; FAT32 <code>PULADO (sem disco)</code>.</li>
+          <li><strong>B — 512 MiB, com disco:</strong> PASS em 13.285 s; FAT32 <code>OK (5/5 aprovados)</code>.</li>
+          <li><strong>C — 128 MiB, com disco:</strong> PASS em 12.317 s; FAT32 <code>OK (5/5 aprovados)</code>.</li>
+          <li><strong>D — 64 MiB, com disco:</strong> PASS em 13.011 s; FAT32 <code>OK (5/5 aprovados)</code>, informativo.</li>
+        </ul>
+        <p class="text-slate-300 leading-relaxed">
+          Os cenários A, B e C são bloqueantes. O cenário D usa <code>continue-on-error</code>. O build gerou uma ISO de 14.125.056 bytes e um disco RAW de 67.108.864 bytes. O kernel apresentou 114 avisos e <code>ola-mundo</code> apresentou 25 avisos.
+        </p>
+      </section>
 
-      <h2>Como participar</h2>
-      <p>Replique o cenário no workflow <code>.github/workflows/boot-qemu.yml</code>, execute <code>scripts/ci_build.sh</code> em Ubuntu e confirme os quatro cenários em logs serializados. O resultado e os arquivos estão registrados em <code>docs/devlog/2026-12-03.md</code>.</p>
-      <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          4. Limitações e próximos passos
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          Esta validação ocorreu em QEMU TCG. O runner GitHub não permitiu acesso ao <code>/dev/kvm</code>. Não houve boot em hardware real. O resultado não mede desempenho elétrico, estabilidade de longo prazo em máquina física ou compatibilidade de dispositivos externos.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          O próximo trabalho é manter o gate verde em pushes e pull requests da <code>main</code>, revisar os avisos do compilador e decidir se o cenário de 64 MiB pode tornar-se bloqueante após mais execuções. O workflow também preserva logs, capturas e <code>boot-validation.json</code> como artefatos por 14 dias.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
+          5. Quem pode se beneficiar e como participar
+        </h2>
+        <p class="text-slate-300 leading-relaxed">
+          O gate ajuda pessoas que desenvolvem bootloaders, kernels bare-metal, sistemas de arquivos e imagens de sistema. Ele fornece uma forma reproduzível de descobrir regressões entre commits sem depender de uma máquina Windows local com ferramentas específicas.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          Replique o cenário no workflow <code>.github/workflows/boot-qemu.yml</code>, execute <code>scripts/ci_build.sh</code> em Ubuntu e confirme os quatro cenários em logs serializados. O resultado e os arquivos estão registrados em <code>docs/devlog/2026-12-03.md</code>.
+        </p>
+      </section>
+    </article>
+
+          <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
       <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
         <div class="space-y-2">
           <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
@@ -187,9 +304,9 @@
           <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
           <div class="flex flex-wrap gap-1.5">
             <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
-          <a href="/artigos/?q=Canonical" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Canonical</a>
           <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
           <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Canonical" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Canonical</a>
           <a href="/artigos/?q=Google" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Google</a>
           <a href="/artigos/?q=Siemens" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Siemens</a>
           <a href="/artigos/?q=Bosch" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Bosch</a>
@@ -245,7 +362,31 @@
         </div>
       </section>
       <!-- /Jinn Ecosystem & Open Collaboration Block -->
-    </article>
+
+      <!-- Google News Reader Revenue Manager (CTA Inline Final) -->
+    <div class="my-8 not-prose">
+      <div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div>
+    </div>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a>
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-slate-300 hover:text-white">Portal Principal</a>
+      </div>
+    </div>
   </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
 </body>
 </html>

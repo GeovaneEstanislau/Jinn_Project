@@ -1676,6 +1676,55 @@ def build_sitemap(articles):
     print(f"  [PASS] {len(articles) + 3 + sol_count} URLs catalogadas com sucesso em sitemap.xml!")
 
 
+TEMPLATE_PATH = WEB_DIR / "templates" / "artigo.html"
+
+
+def render_article_from_template(
+    *,
+    title: str,
+    description: str,
+    og_description: str,
+    canonical_url: str,
+    article_tags: str,
+    published_iso: str,
+    status: str,
+    publish: str,
+    summary_short: str,
+    evidence: list[str],
+    badge_primary: str,
+    badge_secondary: str,
+    date_ymd: str,
+    date_display: str,
+    lead: str,
+    body: str,
+) -> str:
+    """Renderiza um artigo HTML completo a partir do template único web/templates/artigo.html."""
+    template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    replacements = {
+        "{{TITLE}}": html_lib.escape(title),
+        "{{DESCRIPTION}}": html_lib.escape(description),
+        "{{OG_DESCRIPTION}}": html_lib.escape(og_description),
+        "{{CANONICAL_URL}}": html_lib.escape(canonical_url),
+        "{{ARTICLE_TAGS}}": html_lib.escape(article_tags),
+        "{{PUBLISHED_ISO}}": html_lib.escape(published_iso),
+        "{{STATUS}}": html_lib.escape(status),
+        "{{PUBLISH}}": html_lib.escape(publish),
+        "{{SUMMARY_SHORT}}": html_lib.escape(summary_short),
+        "{{EVIDENCE_CSV}}": html_lib.escape(",".join(evidence)),
+        "{{EVIDENCE_LIST}}": ", ".join(evidence),
+        "{{BADGE_PRIMARY}}": html_lib.escape(badge_primary),
+        "{{BADGE_SECONDARY}}": html_lib.escape(badge_secondary),
+        "{{DATE_YMD}}": html_lib.escape(date_ymd),
+        "{{DATE_DISPLAY}}": html_lib.escape(date_display),
+        "{{LEAD}}": lead,
+        "{{BODY}}": body,
+    }
+    rendered = template
+    for key, value in replacements.items():
+        rendered = rendered.replace(key, value)
+    return rendered
+
+
 def main():
     print("==================================================================")
     print("  JINN OBSERVATORY — TECHARTICLE JSON-LD, ECOSSISTEMAS & FEEDS")

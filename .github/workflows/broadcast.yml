@@ -74,6 +74,7 @@ jobs:
         run: |
           while IFS= read -r article; do
             [ -n "$article" ] || continue
+            python scripts/check_article_layout.py "$article"
             python scripts/check_claims.py "$article"
           done < /tmp/articles.txt
           python -c 'import xml.etree.ElementTree as ET; [print(f"XML OK: {p}") or ET.parse(p) for p in ("web/rss.xml","web/feed.xml","web/sitemap.xml")]'

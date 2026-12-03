@@ -23,6 +23,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
+      - name: Validate article layout and claims
+        run: |
+          python3 scripts/check_article_layout.py \
+            web/artigos/gate-ci-qemu-boot-jinn-os.html \
+            web/artigos/jinn-os-versao-unica-terminal-ring3.html
+          python3 scripts/check_claims.py web/artigos/gate-ci-qemu-boot-jinn-os.html --validate-sitemap
+
       - name: Install Rust toolchain from rust-toolchain.toml
         run: |
           rustup toolchain install nightly --profile minimal \
@@ -101,6 +108,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
+      - name: Validate article layout and claims
+        run: |
+          python3 scripts/check_article_layout.py \
+            web/artigos/gate-ci-qemu-boot-jinn-os.html \
+            web/artigos/jinn-os-versao-unica-terminal-ring3.html
+          python3 scripts/check_claims.py web/artigos/gate-ci-qemu-boot-jinn-os.html --validate-sitemap
+
       - name: Download build inputs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -163,6 +177,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Validate article layout and claims
+        run: |
+          python3 scripts/check_article_layout.py \
+            web/artigos/gate-ci-qemu-boot-jinn-os.html \
+            web/artigos/jinn-os-versao-unica-terminal-ring3.html
+          python3 scripts/check_claims.py web/artigos/gate-ci-qemu-boot-jinn-os.html --validate-sitemap
 
       - name: Download all boot evidence
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
