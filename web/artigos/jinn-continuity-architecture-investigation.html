@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas — Jinn OS</title>
+  <meta name="description" content="Proposta JCA-INV-001 para investigar preservação do trabalho, isolamento de falhas, recuperação controlada e comunicação clara no Jinn OS; não descreve capacidades já implementadas.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jinn-continuity-architecture-investigation.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jinn-continuity-architecture-investigation.html">
+  <meta property="og:title" content="Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas">
+  <meta property="og:description" content="JCA-INV-001 propõe investigar como preservar o trabalho e o controle do usuário durante falhas; capacidades e resultados ainda não estão validados.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas">
+  <meta name="twitter:description" content="JCA-INV-001 propõe investigar como preservar o trabalho e o controle do usuário durante falhas; capacidades e resultados ainda não estão validados.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="JCA, CONTINUIDADE, TOLERÂNCIA A FALHAS, MICROKERNEL, EXPERIÊNCIA DO USUÁRIO">
+  <meta name="article:published_time" content="2026-12-04T12:02:32-03:00">
+  <meta name="status" content="investigation-proposed">
+  <meta name="publish" content="false">
+  <meta name="summary_short" content="JCA-INV-001 propõe investigar como preservar o trabalho e o controle do usuário durante falhas; capacidades e resultados ainda não estão validados.">
+  <meta name="evidence" content="">
+  <!-- broadcast:
+  publish: false
+  summary_short: "JCA-INV-001 propõe investigar como preservar o trabalho e o controle do usuário durante falhas; capacidades e resultados ainda não estão validados."
+  evidence: []
+  status: investigation-proposed
+  -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas",
+  "description": "Proposta JCA-INV-001 para investigar preservação do trabalho, isolamento de falhas, recuperação controlada e comunicação clara no Jinn OS; não descreve capacidades já implementadas.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-04T12:02:32-03:00",
+  "dateModified": "2026-12-04T12:02:32-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Architecture & RFCs",
+    "Post-Mortems & Failure Logs"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/jinn-continuity-architecture-investigation.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "Fault-Tolerant VFS Persistence"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "Ring 3 Driver Isolation"
+    },
+    {
+      "@type": "Thing",
+      "name": "Supply-Chain Integrity"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
+    {
+      "@type": "Organization",
+      "name": "RISC-V International"
+    },
+    {
+      "@type": "Organization",
+      "name": "Qualcomm"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Canonical"
+    },
+    {
+      "@type": "Organization",
+      "name": "Google"
+    },
+    {
+      "@type": "Organization",
+      "name": "Siemens"
+    },
+    {
+      "@type": "Organization",
+      "name": "Bosch"
+    },
+    {
+      "@type": "Organization",
+      "name": "STMicroelectronics"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, JCA, CONTINUIDADE, TOLERÂNCIA A FALHAS, EXPERIÊNCIA DO USUÁRIO, Microkernel Architecture, Fault-Tolerant VFS Persistence, W^X Memory Enforcement, Ring 3 Driver Isolation, Supply-Chain Integrity, Ring 3 Drivers, W^X, Zero-Trust Syscalls, JAHA 1.2, JinnWall SPI"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=architecture-rfcs" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">JCA-INV-001</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">INVESTIGAÇÃO PROPOSTA</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-04">04 de dezembro de 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          Uma proposta de investigação — não uma declaração de capacidades — sobre como limitar a interrupção do trabalho humano quando componentes do sistema falham.
+        </p>
+      </div>
+
+      <section class="space-y-4">
+  <div class="rounded-xl border border-amber-800/70 bg-amber-950/30 p-5">
+    <p class="font-mono text-sm text-amber-300">JCA-INV-001 · INVESTIGATION PROPOSED</p>
+    <p class="mt-2 text-sm leading-relaxed text-slate-300">Este texto apresenta uma proposta de investigação. Não afirma que o Jinn OS já implemente recuperação de sessões, checkpoints de aplicações ou continuidade garantida.</p>
+  </div>
+
+  <h2 class="text-2xl font-bold text-white">Pergunta de investigação</h2>
+  <p>Congelamentos, encerramentos inesperados, perda de sessão e reinicializações forçadas podem interromper tarefas e reduzir a confiança do usuário no sistema. O impacto cognitivo e psicológico dessas interrupções é uma questão a investigar, não um resultado medido ou uma afirmação clínica deste artigo.</p>
+  <p>A Jinn Continuity Architecture (JCA) propõe tratar continuidade como uma propriedade técnica e humana: diante de uma falha, qual é a menor interrupção necessária para conter o problema, preservar trabalho recuperável e devolver decisões ao usuário?</p>
+
+  <blockquote class="border-l-4 border-cyan-500 pl-4 text-lg italic text-cyan-100">“Uma falha técnica não deve provocar uma interrupção humana maior do que aquela estritamente necessária.”</blockquote>
+
+  <h2 class="text-2xl font-bold text-white">Prioridades propostas</h2>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-4"><h3 class="font-semibold text-cyan-300">Preservar trabalho em andamento</h3><p class="mt-2 text-sm text-slate-300">Definir quais estados podem ser salvos, quando são consistentes e como informar claramente o que ainda não foi persistido.</p></div>
+    <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-4"><h3 class="font-semibold text-cyan-300">Isolar falhas</h3><p class="mt-2 text-sm text-slate-300">Investigar se a falha de uma aplicação pode ser contida sem exigir a reinicialização do sistema ou interromper componentes independentes.</p></div>
+    <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-4"><h3 class="font-semibold text-cyan-300">Recuperação controlada</h3><p class="mt-2 text-sm text-slate-300">Especificar condições verificáveis para restaurar estado, limitar tentativas repetidas e permitir que o usuário interrompa ou escolha a recuperação.</p></div>
+    <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-4"><h3 class="font-semibold text-cyan-300">Comunicação compreensível</h3><p class="mt-2 text-sm text-slate-300">Distinguir estado salvo, não salvo, recuperado e indisponível; explicar a falha sem sugerir que dados foram preservados quando isso não foi confirmado.</p></div>
+    <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-4"><h3 class="font-semibold text-cyan-300">Previsibilidade</h3><p class="mt-2 text-sm text-slate-300">Tornar limites, tempos de espera e consequências de recuperação observáveis e testáveis, inclusive em cenários de falhas repetidas.</p></div>
+    <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-4"><h3 class="font-semibold text-cyan-300">Controle do usuário</h3><p class="mt-2 text-sm text-slate-300">Preservar opções explícitas para tentar novamente, recuperar, descartar estado danificado ou parar; não presumir consentimento para ações destrutivas.</p></div>
+  </div>
+
+  <h2 class="text-2xl font-bold text-white">Como transformar a proposta em requisitos</h2>
+  <p>A investigação pode começar com uma taxonomia de falhas — encerramento de processo, bloqueio de interface, erro de armazenamento, falha de serviço e reinicialização — e separar o que o kernel, o supervisor, a aplicação e a interface podem detectar. Para cada cenário, devem ser definidos o limite de contenção, o estado recuperável e o ponto em que uma ação requer confirmação.</p>
+  <ul class="list-disc space-y-2 pl-6">
+    <li><strong>Isolamento:</strong> injetar falhas em um componente e verificar se processos independentes e o sistema continuam utilizáveis.</li>
+    <li><strong>Integridade:</strong> interromper gravações em pontos controlados e verificar que a recuperação nunca apresenta estado parcial como válido.</li>
+    <li><strong>Recuperação:</strong> comprovar que as tentativas são limitadas e que ciclos de reinício não se tornam infinitos ou ocultos.</li>
+    <li><strong>Interface:</strong> testar se mensagens distinguem dados confirmados, pendentes e perdidos e se as opções disponíveis estão claras.</li>
+    <li><strong>Continuidade humana:</strong> caso haja avaliação com participantes, definir protocolo, consentimento e revisão ética; separar relatos dos participantes de métricas técnicas e evitar generalizações sem evidência.</li>
+  </ul>
+
+  <h2 class="text-2xl font-bold text-white">Critérios de aceitação a definir</h2>
+  <p>Antes de implementar mecanismos, cada cenário deverá ter um teste reproduzível, um resultado esperado e uma forma de observar a recuperação. Exemplos de critérios para uma futura especificação incluem conter uma falha de aplicação sem reboot global, restaurar somente estado cuja integridade foi verificada, comunicar o resultado antes de retomar a tarefa e oferecer uma saída controlada quando a recuperação não for possível. Esses critérios ainda precisam de limites numéricos, desenho experimental e aprovação técnica.</p>
+
+  <h2 class="text-2xl font-bold text-white">Estado e próximos passos</h2>
+  <p><strong>Estado: investigação proposta.</strong> Ainda não há, neste anúncio, uma arquitetura JCA implementada, medições de continuidade, resultados de estudo com usuários ou garantia de recuperação. Os próximos passos são delimitar os cenários, documentar os contratos de estado e falha, escolher testes de injeção e revisar os critérios antes de qualquer alegação de capacidade.</p>
+</section>
+    </article>
+
+    <!-- Google News Reader Revenue Manager (CTA Inline Final) -->
+    <div class="my-8 not-prose">
+      <div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div>
+    </div>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a>
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-slate-300 hover:text-white">Portal Principal</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>
