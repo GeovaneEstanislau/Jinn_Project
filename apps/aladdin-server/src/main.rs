@@ -1056,6 +1056,124 @@ impl VfsHost for UserVfs {
 
 // ── Adaptador de Processos em Ring 3 ──────────────────────────────────────────
 
+// TODO(terminal-scrollback): ampliar histórico/scrollback do terminal para exibir mais entradas por página sem truncar.
+// TODO(uid-isolation): hoje todo processo Ring 3 roda como UID 1000, então o DAC por UID não isola processos entre si.
+const PS_PAGE_SIZE: usize = aladdin::apps::terminal::TERM_HISTORY_MAX - 2;
+
+fn parse_ps_offset(trimmed: &str) -> Result<usize, ()> {
+    let rest = if trimmed.eq_ignore_ascii_case("ps") {
+        ""
+    } else if let Some(after) = trimmed.strip_prefix("ps ").or_else(|| trimmed.strip_prefix("PS ")) {
+        after.trim()
+    } else {
+        return Err(());
+    };
+    if rest.is_empty() {
+        return Ok(0);
+    }
+    if rest.starts_with('-') {
+        return Err(());
+    }
+    let mut val = 0usize;
+    for &b in rest.as_bytes() {
+        if !b.is_ascii_digit() {
+            return Err(());
+        }
+        val = val.checked_mul(10).and_then(|v| v.checked_add((b - b'0') as usize)).ok_or(())?;
+    }
+    Ok(val)
+}
+
+fn task_state_label(code: u8) -> &'static str {
+    match code {
+        0 => "Ready",
+        1 => "Running",
+        2 => "Blocked",
+        3 => "Sleeping",
+        4 => "Waiting",
+        5 => "Zombie",
+        6 => "Done",
+        _ => "Unknown",
+    }
+}
+
+fn push_ascii(buf: &mut [u8], pos: &mut usize, s: &[u8]) {
+    let take = s.len().min(buf.len().saturating_sub(*pos));
+    buf[*pos..*pos + take].copy_from_slice(&s[..take]);
+    *pos += take;
+}
+
+fn push_usize_dec(buf: &mut [u8], pos: &mut usize, mut v: usize) {
+    if v == 0 {
+        push_ascii(buf, pos, b"0");
+        return;
+    }
+    let mut tmp = [0u8; 20];
+    let mut k = 0usize;
+    while v > 0 {
+        tmp[k] = b'0' + (v % 10) as u8;
+        v /= 10;
+        k += 1;
+    }
+    while k > 0 {
+        k -= 1;
+        push_ascii(buf, pos, &[tmp[k]]);
+    }
+}
+
+fn emit_ps_page(
+    entries: &[aladdin_sdk::syscall::TaskInfoUser],
+    total: usize,
+    offset: usize,
+    uid: u32,
+    output: &mut dyn FnMut(&str, u32),
+) {
+    if total == 0 {
+        let mut foot = [0u8; 96];
+        let mut fp = 0usize;
+        push_ascii(&mut foot, &mut fp, b"Mostrando 0-0 de 0 (UID ");
+        push_usize_dec(&mut foot, &mut fp, uid as usize);
+        push_ascii(&mut foot, &mut fp, b"). Use: ps <offset>");
+        if let Ok(s) = core::str::from_utf8(&foot[..fp]) {
+            output(s, 0x0094_A3B8);
+        }
+        return;
+    }
+    if offset >= total {
+        output("Erro: offset alem do fim da lista de processos.", 0x00EF_4444);
+        return;
+    }
+    for entry in entries {
+        let mut line = [0u8; 96];
+        let mut lp = 0usize;
+        push_ascii(&mut line, &mut lp, b"PID ");
+        push_usize_dec(&mut line, &mut lp, entry.pid as usize);
+        push_ascii(&mut line, &mut lp, b" | ");
+        push_ascii(&mut line, &mut lp, task_state_label(entry.state).as_bytes());
+        push_ascii(&mut line, &mut lp, b" | ");
+        push_ascii(&mut line, &mut lp, entry.name_str().as_bytes());
+        if let Ok(s) = core::str::from_utf8(&line[..lp]) {
+            output(s, 0x00E2_E8F0);
+        }
+    }
+    let start_idx = offset + 1;
+    let end_idx = offset + entries.len();
+    let mut foot = [0u8; 96];
+    let mut fp = 0usize;
+    push_ascii(&mut foot, &mut fp, b"Mostrando ");
+    push_usize_dec(&mut foot, &mut fp, start_idx);
+    push_ascii(&mut foot, &mut fp, b"-");
+    push_usize_dec(&mut foot, &mut fp, end_idx);
+    push_ascii(&mut foot, &mut fp, b" de ");
+    push_usize_dec(&mut foot, &mut fp, total);
+    push_ascii(&mut foot, &mut fp, b" (UID ");
+    push_usize_dec(&mut foot, &mut fp, uid as usize);
+    push_ascii(&mut foot, &mut fp, b"). Use: ps <offset>");
+    if let Ok(s) = core::str::from_utf8(&foot[..fp]) {
+        output(s, 0x0093_C5FD);
+    }
+}
+
 fn emit_uptime(result: Result<u64, isize>, output: &mut dyn FnMut(&str, u32)) {
     let seconds = match result {
         Ok(seconds) => seconds,
@@ -1122,6 +1240,32 @@ impl ProcessHost for UserProcess {
             match self.spawn_app(app) {
                 Ok(_) => output("Processo iniciado com sucesso!", 0x0010_B981),
                 Err(()) => output("Erro ao iniciar processo.", 0x00EF_4444),
+            }
+        } else if trimmed.eq_ignore_ascii_case("ps")
+            || trimmed.starts_with("ps ")
+            || trimmed.starts_with("PS ")
+        {
+            let offset = match parse_ps_offset(trimmed) {
+                Ok(off) => off,
+                Err(()) => {
+                    output("Erro: offset invalido. Use: ps [offset>=0]", 0x00EF_4444);
+                    return;
+                }
+            };
+            // SAFETY: syscall0(SYS_GETUID) retorna o UID inteiro do processo atual.
+            let uid_ret = unsafe { aladdin_sdk::syscall::sys_getuid() };
+            let uid = if uid_ret >= 0 { uid_ret as u32 } else { 0 };
+            let mut page_buf = [aladdin_sdk::syscall::TaskInfoUser::zeroed(); PS_PAGE_SIZE];
+            let mut total_out = 0usize;
+            // SAFETY: `page_buf` e `total_out` são buffers válidos graváveis na pilha.
+            let ret = unsafe {
+                aladdin_sdk::syscall::sys_task_list(&mut page_buf, offset, &mut total_out)
+            };
+            if ret < 0 {
+                output("Erro: falha ao listar processos (syscall 100).", 0x00EF_4444);
+            } else {
+                let count = (ret as usize).min(PS_PAGE_SIZE);
+                emit_ps_page(&page_buf[..count], total_out, offset, uid, output);
             }
         } else if trimmed.eq_ignore_ascii_case("uptime") {
             let mut stats = aladdin_sdk::syscall::SystemStatsUser::default();
@@ -1391,7 +1535,7 @@ impl ProcessHost for UserProcess {
             }
         } else if trimmed.eq_ignore_ascii_case("help") {
             output("Comandos Ring 3:", 0x0093_C5FD);
-            output("help, clear, reboot, uptime", 0x0093_C5FD);
+            output("help, clear, reboot, uptime, ps [off]", 0x0093_C5FD);
             output("browser, spawn <path>", 0x0093_C5FD);
             output("stats/jhcs, hotroutes, hottest", 0x0093_C5FD);
             output("sync, dnstest, dnsreboot", 0x0093_C5FD);
@@ -1527,6 +1671,24 @@ mod uptime_tests {
         let mut lines: Vec<String> = Vec::new();
         emit_uptime(Err(-5), &mut |line, _| lines.push(String::from(line)));
         assert_eq!(lines, ["Erro: uptime indisponivel (syscall 88)."]);
+    }
+
+    #[test]
+    fn ps_pagination_and_invalid_offset_behave_cleanly() {
+        use super::{emit_ps_page, parse_ps_offset, PS_PAGE_SIZE};
+        assert_eq!(PS_PAGE_SIZE, aladdin::apps::terminal::TERM_HISTORY_MAX - 2);
+        assert_eq!(parse_ps_offset("ps"), Ok(0));
+        assert_eq!(parse_ps_offset("ps 4"), Ok(4));
+        assert_eq!(parse_ps_offset("ps -1"), Err(()));
+        assert_eq!(parse_ps_offset("ps abc"), Err(()));
+
+        let mut lines: Vec<String> = Vec::new();
+        emit_ps_page(&[], 0, 0, 1000, &mut |line, _| lines.push(String::from(line)));
+        assert_eq!(lines, ["Mostrando 0-0 de 0 (UID 1000). Use: ps <offset>"]);
+
+        lines.clear();
+        emit_ps_page(&[], 3, 5, 1000, &mut |line, _| lines.push(String::from(line)));
+        assert_eq!(lines, ["Erro: offset alem do fim da lista de processos."]);
     }
 }
 

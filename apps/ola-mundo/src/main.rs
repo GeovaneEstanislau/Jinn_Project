@@ -439,6 +439,19 @@ pub struct HotRouteEntryUser {
     pub _reserved: [u8; 2],
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct DnsEntryUser {
+    hostname: [u8; 128],
+    hostname_len: u32,
+    ipv4: [u8; 4],
+    source_upstream: [u8; 4],
+    ttl_remaining_secs: u32,
+    hits: u32,
+    is_static_host: u32,
+    is_stale: u32,
+}
+
 impl HotRouteEntryUser {
     pub const fn empty() -> Self {
         Self {
@@ -591,6 +604,25 @@ pub unsafe fn sys_getrandom(buf: *mut u8, len: usize, flags: u32) -> i64 {
 #[inline(always)]
 pub unsafe fn sys_clock_gettime(clock_id: u32, out_ts: *mut Timespec) -> i64 {
     syscall3(70, clock_id as u64, out_ts as u64, 0)
+}
+
+#[inline(always)]
+pub(crate) fn browser_monotonic_ns() -> Option<u64> {
+    let mut ts = Timespec::default();
+    // SAFETY: `ts` is a valid writable stack value for the duration of the syscall.
+    if unsafe { sys_clock_gettime(1, &mut ts as *mut Timespec) } < 0 {
+        None
+    } else {
+        Some(ts.tv_sec.saturating_mul(1_000_000_000).saturating_add(ts.tv_nsec as u64))
+    }
+}
+
+#[inline(always)]
+unsafe fn elapsed_ms(start: Option<u64>, end: Option<u64>) -> u64 {
+    match (start, end) {
+        (Some(s), Some(e)) if e >= s => (e - s) / 1_000_000,
+        _ => 0,
+    }
 }
 
 // ── Output Helpers ───────────────────────────────────────────────────────────
@@ -1856,6 +1888,11 @@ struct FetchDiagInfo {
     dns_code: i64,
     connect_code: i64,
     http_status: u16,
+    dns_ms: u64,
+    tcp_ms: u64,
+    tls_ms: u64,
+    ttfb_ms: u64,
+    recv_ms: u64,
 }
 
 impl FetchDiagInfo {
@@ -1870,6 +1907,11 @@ impl FetchDiagInfo {
             dns_code: 0,
             connect_code: 0,
             http_status: 0,
+            dns_ms: 0,
+            tcp_ms: 0,
+            tls_ms: 0,
+            ttfb_ms: 0,
+            recv_ms: 0,
         }
     }
 }
@@ -2226,7 +2268,10 @@ unsafe fn fetch_http_document_inner(
         print_str(b"\n");
 
         let mut ip = [0u8; 4];
+        let dns_start = browser_monotonic_ns();
         let dns_res = sys_dns_resolve(parsed.host.as_ptr(), parsed.host_len, ip.as_mut_ptr());
+        let dns_end = browser_monotonic_ns();
+        LAST_FETCH_DIAG.dns_ms = elapsed_ms(dns_start, dns_end);
         if dns_res < 0 {
             LAST_FETCH_DIAG.dns_code = dns_res;
             if dns_res == -2 {
@@ -2278,7 +2323,10 @@ unsafe fn fetch_http_document_inner(
         };
 
         print_str(b"[DIAG-FLOW] TCP: Estabelecendo 3-way handshake com servidor remoto...\n");
+        let tcp_start = browser_monotonic_ns();
         let conn_res = sys_connect(sockfd, &addr);
+        let tcp_end = browser_monotonic_ns();
+        LAST_FETCH_DIAG.tcp_ms = elapsed_ms(tcp_start, tcp_end);
         if conn_res < 0 {
             LAST_FETCH_DIAG.connect_code = conn_res;
             print_str(b"[DIAG-FLOW] TCP: ERRO: sys_connect falhou com codigo ");
@@ -2292,6 +2340,7 @@ unsafe fn fetch_http_document_inner(
 
         let mut rx_total = 0usize;
         let mut tls_sess_opt = if parsed.is_https {
+            let tls_start = browser_monotonic_ns();
             print_str(b"[DIAG-FLOW] TLS: Inicializando sessao TLS 1.3 (RFC 8446)...\n");
             let mut seed = [0u8; 64];
             let rand_ret = sys_getrandom(seed.as_mut_ptr(), 64, 0);
@@ -2447,6 +2496,7 @@ unsafe fn fetch_http_document_inner(
             }
 
             rx_total = rx_len;
+            LAST_FETCH_DIAG.tls_ms = elapsed_ms(tls_start, browser_monotonic_ns());
             Some(sess)
         } else {
             None
@@ -2484,6 +2534,8 @@ unsafe fn fetch_http_document_inner(
         let plain_ptr = core::ptr::addr_of_mut!(HTTP_PLAIN_BUF) as *mut u8;
         let mut plain_total = 0usize;
         let mut idle_spins = 0usize;
+        let response_wait_start = browser_monotonic_ns();
+        let mut first_response_ns = None;
 
         if let Some(ref mut sess) = tls_sess_opt {
             let mut tls_eof = false;
@@ -2594,6 +2646,10 @@ unsafe fn fetch_http_document_inner(
                 if space == 0 { break; }
                 let n = sys_recv(sockfd, rx_ptr.add(rx_total), space);
                 if n > 0 {
+                    if first_response_ns.is_none() {
+                        first_response_ns = browser_monotonic_ns();
+                        LAST_FETCH_DIAG.ttfb_ms = elapsed_ms(response_wait_start, first_response_ns);
+                    }
                     rx_total += n as usize;
                     idle_spins = 0;
                     print_str(b"[TLS-HTTP-RX] Recebidos ");
@@ -2644,6 +2700,10 @@ unsafe fn fetch_http_document_inner(
                 }
                 let n = sys_recv(sockfd, rx_ptr.add(rx_total), space);
                 if n > 0 {
+                    if first_response_ns.is_none() {
+                        first_response_ns = browser_monotonic_ns();
+                        LAST_FETCH_DIAG.ttfb_ms = elapsed_ms(response_wait_start, first_response_ns);
+                    }
                     rx_total += n as usize;
                     idle_spins = 0;
                     print_str(b"[HTTP-RX] Recebidos ");
@@ -2701,6 +2761,7 @@ unsafe fn fetch_http_document_inner(
             plain_total = rx_total;
         }
 
+        LAST_FETCH_DIAG.recv_ms = elapsed_ms(first_response_ns, browser_monotonic_ns());
         let _ = sys_close(sockfd);
 
         let rx_slice = core::slice::from_raw_parts(plain_ptr as *const u8, plain_total);
@@ -3003,14 +3064,165 @@ unsafe fn prefetch_page_images(
     }
 }
 
+unsafe fn print_browser_memory(session: &browser::BrowserSession) {
+    let mut stats = SystemStatsUser::default();
+    let frames_used = if sys_get_system_stats(&mut stats as *mut SystemStatsUser) >= 0 {
+        stats.physical_frames_used
+    } else {
+        0
+    };
+    let frames_total = stats.physical_frames_total;
+    print_str(b"[BROWSER-MEM] session_bytes=");
+    print_u64(core::mem::size_of_val(session) as u64);
+    print_str(b" dom_bytes=");
+    print_u64(core::mem::size_of::<browser::DomArena>() as u64);
+    print_str(b" layout_bytes=");
+    print_u64(core::mem::size_of::<browser::DocumentLayout>() as u64);
+    print_str(b" css_bytes=");
+    print_u64(core::mem::size_of::<browser::MiniCss>() as u64);
+    print_str(b" window_buf_bytes=");
+    print_u64((BASE_WIN_PIXELS * core::mem::size_of::<u32>()) as u64);
+    print_str(b" frames_used=");
+    print_u64(frames_used);
+    print_str(b" frames_total=");
+    print_u64(frames_total);
+    print_str(b"\n");
+}
+
+unsafe fn print_browser_truncations(url: &[u8]) {
+    let counts = browser::truncation_counts();
+    let limits: [(&[u8], usize, usize); 6] = [
+        (b"dom_nodes", counts[0], 768),
+        (b"render_lines", counts[1], 896),
+        (b"click_regions", counts[2], 384),
+        (b"href", counts[3], 128),
+        (b"node_text", counts[4], 192),
+        (b"css_rules", counts[5], 128),
+    ];
+    for (kind, count, limit) in limits {
+        if count > 0 {
+            print_str(b"[BROWSER-TRUNC] kind=");
+            print_str(kind);
+            print_str(b" limit=");
+            print_u64(limit as u64);
+            print_str(b" url=");
+            print_str(url);
+            print_str(b"\n");
+        }
+    }
+}
+
+unsafe fn browser_dns_cache_state(host: &[u8], scratch: &mut [u32]) -> &'static [u8] {
+    let capacity = 160usize;
+    let needed_bytes = capacity * core::mem::size_of::<DnsEntryUser>();
+    let scratch_bytes = scratch.len().saturating_mul(core::mem::size_of::<u32>());
+    if scratch_bytes < needed_bytes {
+        print_str(b"[BROWSER-PERF-WARN] dns_cache_scratch_too_small\n");
+        return b"unknown";
+    }
+
+    // SAFETY: the aligned window buffer is large enough for the fixed-size snapshot, and
+    // syscall 93 validates the complete writable user range before copying entries.
+    let entries_ptr = scratch.as_mut_ptr() as *mut DnsEntryUser;
+    let count = syscall3(93, entries_ptr as u64, capacity as u64, 0);
+    if count < 0 {
+        print_str(b"[BROWSER-PERF-WARN] dns_cache_list_error=");
+        print_i64(count);
+        print_str(b"\n");
+        return b"unknown";
+    }
+    let count = (count as usize).min(capacity);
+    for entry in core::slice::from_raw_parts(entries_ptr, count) {
+        let name_len = (entry.hostname_len as usize).min(entry.hostname.len());
+        if entry.is_stale == 0
+            && (entry.is_static_host != 0 || entry.ttl_remaining_secs > 0)
+            && entry.hostname[..name_len].eq_ignore_ascii_case(host)
+        {
+            return b"warm";
+        }
+    }
+
+    let route_count = sys_net_hot_route_list(&mut HOT_ROUTE_TMP);
+    if route_count < 0 {
+        print_str(b"[BROWSER-PERF-WARN] hot_route_list_error=");
+        print_i64(route_count);
+        print_str(b"\n");
+        return b"unknown";
+    }
+    let route_count = (route_count as usize).min(HOT_ROUTE_TMP.len());
+    for route in &HOT_ROUTE_TMP[..route_count] {
+        let name_len = (route.hostname_len as usize).min(route.hostname.len());
+        if route.valid != 0
+            && route.stale == 0
+            && route.ttl_remaining_secs > 0
+            && route.hostname[..name_len].eq_ignore_ascii_case(host)
+        {
+            return b"warm";
+        }
+    }
+    b"cold"
+}
+
+unsafe fn print_browser_perf(
+    url: &[u8],
+    cache: &[u8],
+    bytes: usize,
+    nav_start: Option<u64>,
+    paint_ms: u64,
+    diag: FetchDiagInfo,
+) {
+    let (parse_ns, layout_ns) = browser::last_parse_layout_durations_ns();
+    let parse_ms = if parse_ns == u64::MAX { 0 } else { parse_ns / 1_000_000 };
+    let layout_ms = if layout_ns == u64::MAX { 0 } else { layout_ns / 1_000_000 };
+    let total_ms = elapsed_ms(nav_start, browser_monotonic_ns());
+    print_str(b"[BROWSER-PERF] url=");
+    print_str(url);
+    print_str(b" status=");
+    print_u64(diag.http_status as u64);
+    print_str(b" cache=");
+    print_str(cache);
+    print_str(b" dns_ms=");
+    print_u64(diag.dns_ms);
+    print_str(b" tcp_ms=");
+    print_u64(diag.tcp_ms);
+    print_str(b" tls_ms=");
+    print_u64(diag.tls_ms);
+    print_str(b" ttfb_ms=");
+    print_u64(diag.ttfb_ms);
+    print_str(b" recv_ms=");
+    print_u64(diag.recv_ms);
+    print_str(b" parse_ms=");
+    print_u64(parse_ms);
+    print_str(b" layout_ms=");
+    print_u64(layout_ms);
+    print_str(b" paint_ms=");
+    print_u64(paint_ms);
+    print_str(b" total_ms=");
+    print_u64(total_ms);
+    print_str(b" bytes=");
+    print_u64(bytes as u64);
+    print_str(b"\n");
+}
+
 unsafe fn browser_load_and_display(
     session: &mut browser::BrowserSession,
     target: &[u8],
     win_id: usize,
     buf_slice: &mut [u32],
 ) -> bool {
+    let nav_start = browser_monotonic_ns();
+    LAST_FETCH_DIAG = FetchDiagInfo::empty();
+    browser::reset_browser_diagnostics();
+    print_browser_memory(session);
+    if !session.start_navigation(target, b"Resolvendo DNS / Conectando...") {
+        print_str(b"[BROWSER-NET] Navegacao ja em andamento; nova requisicao ignorada.\n");
+        return false;
+    }
+    session.render(buf_slice);
+    let _ = sys_window_update(win_id, buf_slice);
     let mut path_buf = [0u8; 128];
     let (path, allow_http_fallback) = resolve_target_with_mode(target, &mut path_buf);
+    let mut dns_cache_state: &[u8] = b"unknown";
 
     if path.starts_with(b"about:") {
         let f_ptr = core::ptr::addr_of_mut!(HTML_FILE_BUF) as *mut u8;
@@ -3045,8 +3257,14 @@ unsafe fn browser_load_and_display(
 
         let doc_slice = &out_buf[..content_len];
         session.load_document_bytes(doc_slice, path);
+        session.finish_navigation(b"Pagina carregada");
+        let paint_start = browser_monotonic_ns();
         session.render(buf_slice);
         let _ = sys_window_update(win_id, buf_slice);
+        let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+        print_browser_perf(path, b"none", content_len, nav_start, paint_ms, LAST_FETCH_DIAG);
+        print_browser_truncations(path);
+        print_browser_memory(session);
         print_str(b"[BROWSER-INTERACTION] PAGE_LOADED target=");
         print_str(path);
         print_str(b"\n");
@@ -3056,6 +3274,9 @@ unsafe fn browser_load_and_display(
     if path.starts_with(b"http://") || path.starts_with(b"https://") {
         let f_ptr = core::ptr::addr_of_mut!(HTML_FILE_BUF) as *mut u8;
         let out_buf = core::slice::from_raw_parts_mut(f_ptr, HTTP_BUF_SIZE);
+        if let Some(parsed) = browser::parse_http_url(path) {
+            dns_cache_state = browser_dns_cache_state(&parsed.host[..parsed.host_len], buf_slice);
+        }
 
         // Verifica cache local (/disk/browser/cache/) antes da requisicao de rede
         if let Some(cached_len) = browser::storage::BrowserCacheStore::retrieve(path, out_buf) {
@@ -3068,8 +3289,14 @@ unsafe fn browser_load_and_display(
             prefetch_page_stylesheets(doc_slice, session, path, fmt_buf);
             session.load_document_bytes(doc_slice, path);
             session.record_navigation_current(path);
+            session.finish_navigation(b"Carregado do cache");
+            let paint_start = browser_monotonic_ns();
             session.render(buf_slice);
             let _ = sys_window_update(win_id, buf_slice);
+            let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+            print_browser_perf(path, b"warm", cached_len, nav_start, paint_ms, LAST_FETCH_DIAG);
+            print_browser_truncations(path);
+            print_browser_memory(session);
             print_str(b"[BROWSER-INTERACTION] PAGE_LOADED (CACHE) target=");
             print_str(path);
             print_str(b"\n");
@@ -3198,6 +3425,7 @@ unsafe fn browser_load_and_display(
         }
 
         let active_url = &active_url_buf[..active_url_len];
+        let page_fetch_diag = LAST_FETCH_DIAG;
         match fetch_res {
             Ok(body_len) => {
                 let doc_slice = &out_buf[..body_len];
@@ -3248,8 +3476,14 @@ unsafe fn browser_load_and_display(
                 prefetch_page_images(session, active_url, out_buf);
 
                 print_str(b"[DIAG-FLOW] RENDER: Desenhando documento na janela do Aladdin...\n");
+                session.finish_navigation(b"Pagina carregada");
+                let paint_start = browser_monotonic_ns();
                 session.render(buf_slice);
                 let _ = sys_window_update(win_id, buf_slice);
+                let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+                print_browser_perf(active_url, dns_cache_state, body_len, nav_start, paint_ms, page_fetch_diag);
+                print_browser_truncations(active_url);
+                print_browser_memory(session);
                 print_str(b"[DIAG-FLOW] SUCESSO: Pagina externa renderizada com exito na tela!\n");
                 print_str(b"[BROWSER-INTERACTION] PAGE_LOADED target=");
                 print_str(active_url);
@@ -3557,8 +3791,14 @@ unsafe fn browser_load_and_display(
                     out_buf,
                 );
                 session.load_document_bytes(&out_buf[..err_len], active_url);
+                session.finish_navigation(err_msg);
+                let paint_start = browser_monotonic_ns();
                 session.render(buf_slice);
                 let _ = sys_window_update(win_id, buf_slice);
+                let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+                print_browser_perf(active_url, dns_cache_state, 0, nav_start, paint_ms, page_fetch_diag);
+                print_browser_truncations(active_url);
+                print_browser_memory(session);
                 print_str(b"[BROWSER-INTERACTION] PAGE_NET_ERROR target=");
                 print_str(active_url);
                 print_str(b"\n");
@@ -3570,8 +3810,14 @@ unsafe fn browser_load_and_display(
             let doc_slice = core::slice::from_raw_parts(core::ptr::addr_of!(HTML_FILE_BUF) as *const u8, len);
             session.load_document_bytes(doc_slice, path);
             session.record_navigation_current(path);
+            session.finish_navigation(b"Arquivo local carregado");
+            let paint_start = browser_monotonic_ns();
             session.render(buf_slice);
             let _ = sys_window_update(win_id, buf_slice);
+            let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+            print_browser_perf(path, b"none", len, nav_start, paint_ms, LAST_FETCH_DIAG);
+            print_browser_truncations(path);
+            print_browser_memory(session);
             print_str(b"[BROWSER-INTERACTION] PAGE_LOADED target=");
             print_str(path);
             print_str(b"\n");
@@ -3588,8 +3834,14 @@ unsafe fn browser_load_and_display(
             );
             let doc_slice = &out_buf[..err_len];
             session.load_document_bytes(doc_slice, path);
+            session.finish_navigation(b"Arquivo nao encontrado");
+            let paint_start = browser_monotonic_ns();
             session.render(buf_slice);
             let _ = sys_window_update(win_id, buf_slice);
+            let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+            print_browser_perf(path, b"none", 0, nav_start, paint_ms, LAST_FETCH_DIAG);
+            print_browser_truncations(path);
+            print_browser_memory(session);
             print_str(b"[BROWSER-INTERACTION] PAGE_404 target=");
             print_str(path);
             print_str(b"\n");
@@ -3607,8 +3859,14 @@ unsafe fn browser_load_and_display(
         );
         let doc_slice = &out_buf[..err_len];
         session.load_document_bytes(doc_slice, path);
+        session.finish_navigation(b"URL invalida");
+        let paint_start = browser_monotonic_ns();
         session.render(buf_slice);
         let _ = sys_window_update(win_id, buf_slice);
+        let paint_ms = elapsed_ms(paint_start, browser_monotonic_ns());
+        print_browser_perf(path, b"none", 0, nav_start, paint_ms, LAST_FETCH_DIAG);
+        print_browser_truncations(path);
+        print_browser_memory(session);
         print_str(b"[BROWSER-INTERACTION] PAGE_INVALID_URL target=");
         print_str(path);
         print_str(b"\n");
@@ -3642,6 +3900,7 @@ unsafe fn run_gui_demo() {
     let mut session = unsafe { &mut *core::ptr::addr_of_mut!(BROWSER_SESSION) };
     session.reset();
     sync_browser_net_iface(session);
+    print_browser_memory(session);
     let mut surface = DynamicSurfaceBuffer::new();
     unsafe { surface.init(); }
     let buf_slice = surface.slice_mut();
@@ -4087,6 +4346,7 @@ unsafe fn run_browser_interactive(initial_url: Option<&[u8]>) -> ! {
     let mut session = unsafe { &mut *core::ptr::addr_of_mut!(BROWSER_SESSION) };
     session.reset();
     sync_browser_net_iface(session);
+    print_browser_memory(session);
     print_str(b"[BROWSER-STORAGE] Inicializando infraestrutura de persistencia local...\n");
     session.init_persistence();
     print_str(b"[BROWSER-STORAGE] Persistencia pronta em /disk/browser/ (cache, cookies, history, bookmark)!\n");
@@ -4302,6 +4562,10 @@ unsafe fn run_browser_interactive(initial_url: Option<&[u8]>) -> ! {
                             print_str(b"[BROWSER-INTERACTION] ACTION NavigateTarget target=");
                             print_str(&target[..len]);
                             print_str(b"\n");
+                            if session.is_loading {
+                                print_str(b"[BROWSER-NET] Navegacao ignorada: carregamento anterior ainda ativo.\n");
+                                continue;
+                            }
                             let mut resolved = [0u8; 128];
                             let curr_url = &session.current_url[..session.current_url_len];
                             let res_len = browser::resolve_relative_url(curr_url, &target[..len], &mut resolved);
@@ -4398,6 +4662,10 @@ unsafe fn run_browser_interactive(initial_url: Option<&[u8]>) -> ! {
                                 print_str(b"[BROWSER-INTERACTION] ACTION AddressBar Navigate target=");
                                 print_str(&target[..len]);
                                 print_str(b"\n");
+                                if session.is_loading {
+                                    print_str(b"[BROWSER-NET] Navegacao ignorada: carregamento anterior ainda ativo.\n");
+                                    continue;
+                                }
                                 session.push_back_current();
                                 session.history_fwd_count = 0;
                                 browser_load_and_display(&mut session, &target[..len], win_id, buf_cur);

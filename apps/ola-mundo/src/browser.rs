@@ -9,6 +9,75 @@
 //! 6. Despacho interativo de eventos, hit-testing de links e histórico de navegação
 
 use crate::font;
+use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+
+static LAST_PARSE_DURATION_NS: AtomicU64 = AtomicU64::new(u64::MAX);
+static LAST_LAYOUT_DURATION_NS: AtomicU64 = AtomicU64::new(u64::MAX);
+static TRUNC_DOM_NODES: AtomicUsize = AtomicUsize::new(0);
+static TRUNC_RENDER_LINES: AtomicUsize = AtomicUsize::new(0);
+static TRUNC_CLICK_REGIONS: AtomicUsize = AtomicUsize::new(0);
+static TRUNC_HREF: AtomicUsize = AtomicUsize::new(0);
+static TRUNC_NODE_TEXT: AtomicUsize = AtomicUsize::new(0);
+static TRUNC_CSS_RULES: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Clone, Copy)]
+pub enum BrowserTruncation {
+    DomNodes,
+    RenderLines,
+    ClickRegions,
+    Href,
+    NodeText,
+    CssRules,
+}
+
+pub fn reset_browser_diagnostics() {
+    LAST_PARSE_DURATION_NS.store(u64::MAX, Ordering::Relaxed);
+    LAST_LAYOUT_DURATION_NS.store(u64::MAX, Ordering::Relaxed);
+    TRUNC_DOM_NODES.store(0, Ordering::Relaxed);
+    TRUNC_RENDER_LINES.store(0, Ordering::Relaxed);
+    TRUNC_CLICK_REGIONS.store(0, Ordering::Relaxed);
+    TRUNC_HREF.store(0, Ordering::Relaxed);
+    TRUNC_NODE_TEXT.store(0, Ordering::Relaxed);
+    TRUNC_CSS_RULES.store(0, Ordering::Relaxed);
+}
+
+pub fn last_parse_layout_durations_ns() -> (u64, u64) {
+    (
+        LAST_PARSE_DURATION_NS.load(Ordering::Relaxed),
+        LAST_LAYOUT_DURATION_NS.load(Ordering::Relaxed),
+    )
+}
+
+pub fn truncation_counts() -> [usize; 6] {
+    [
+        TRUNC_DOM_NODES.load(Ordering::Relaxed),
+        TRUNC_RENDER_LINES.load(Ordering::Relaxed),
+        TRUNC_CLICK_REGIONS.load(Ordering::Relaxed),
+        TRUNC_HREF.load(Ordering::Relaxed),
+        TRUNC_NODE_TEXT.load(Ordering::Relaxed),
+        TRUNC_CSS_RULES.load(Ordering::Relaxed),
+    ]
+}
+
+fn record_truncation(kind: BrowserTruncation) {
+    let counter = match kind {
+        BrowserTruncation::DomNodes => &TRUNC_DOM_NODES,
+        BrowserTruncation::RenderLines => &TRUNC_RENDER_LINES,
+        BrowserTruncation::ClickRegions => &TRUNC_CLICK_REGIONS,
+        BrowserTruncation::Href => &TRUNC_HREF,
+        BrowserTruncation::NodeText => &TRUNC_NODE_TEXT,
+        BrowserTruncation::CssRules => &TRUNC_CSS_RULES,
+    };
+    counter.fetch_add(1, Ordering::Relaxed);
+}
+
+fn record_duration_ns(slot: &AtomicU64, start: Option<u64>, end: Option<u64>) {
+    let duration = match (start, end) {
+        (Some(start), Some(end)) => end.saturating_sub(start),
+        _ => u64::MAX,
+    };
+    slot.store(duration, Ordering::Relaxed);
+}
 
 pub const WIN_W: usize = 300;
 pub const WIN_H: usize = 180;
@@ -460,6 +529,7 @@ impl DomArena {
             self.node_count += 1;
             Some(id)
         } else {
+            record_truncation(BrowserTruncation::DomNodes);
             None
         }
     }
@@ -1394,6 +1464,7 @@ impl MiniCss {
             }
 
             if self.rule_count >= MAX_CSS_RULES {
+                record_truncation(BrowserTruncation::CssRules);
                 continue;
             }
 
@@ -3916,6 +3987,9 @@ pub fn parse_html_into_dom_with_base(
                     dom.nodes[node_id].style_len = copy_trunc_u8(&mut dom.nodes[node_id].style_attr, a_val);
                 } else if is_attr_match(html, i, b"href=") {
                     let a_val = read_html_attr_val(html, &mut i, 5);
+                    if a_val.len() > dom.nodes[node_id].href_attr.len() {
+                        record_truncation(BrowserTruncation::Href);
+                    }
                     dom.nodes[node_id].href_len = copy_trunc_u8(&mut dom.nodes[node_id].href_attr, a_val);
                 } else if is_attr_match(html, i, b"srcset=") {
                     let a_val = read_html_attr_val(html, &mut i, 7);
@@ -4017,6 +4091,8 @@ pub fn parse_html_into_dom_with_base(
                 if t_idx < 191 {
                     text_buf[t_idx] = html[i];
                     t_idx += 1;
+                } else {
+                    record_truncation(BrowserTruncation::NodeText);
                 }
                 i += 1;
             }
@@ -4039,6 +4115,8 @@ pub fn parse_html_into_dom_with_base(
                 if t_idx < 191 {
                     text_buf[t_idx] = html[i];
                     t_idx += 1;
+                } else {
+                    record_truncation(BrowserTruncation::NodeText);
                 }
                 i += 1;
             }
@@ -4257,11 +4335,17 @@ pub fn parse_html(html: &[u8], page: &mut ParsedPage) {
             let mut blk = BlockItem::empty();
             blk.kind = kind;
             let cpy_len = text.len().min(128);
+            if text.len() > cpy_len {
+                record_truncation(BrowserTruncation::NodeText);
+            }
             blk.text[..cpy_len].copy_from_slice(&text[..cpy_len]);
             blk.text_len = cpy_len;
 
             if kind == BlockKind::Link {
                 let h_len = href.len().min(64);
+                if href.len() > h_len {
+                    record_truncation(BrowserTruncation::Href);
+                }
                 blk.link_target[..h_len].copy_from_slice(&href[..h_len]);
                 blk.link_target_len = h_len;
             }
@@ -4486,6 +4570,9 @@ impl DocumentLayout {
     #[inline]
     fn push_click_region(&mut self, x: usize, y: usize, w: usize, h: usize, node_idx: usize, flags: u8) {
         if w == 0 || h == 0 || self.click_count >= self.click_regions.len() {
+            if w != 0 && h != 0 && self.click_count >= self.click_regions.len() {
+                record_truncation(BrowserTruncation::ClickRegions);
+            }
             return;
         }
         self.click_regions[self.click_count] = ClickRegion {
@@ -4702,6 +4789,9 @@ impl DocumentLayout {
         link_node: Option<usize>,
     ) {
         if buf.is_empty() || self.line_count >= self.lines.len() {
+            if !buf.is_empty() && self.line_count >= self.lines.len() {
+                record_truncation(BrowserTruncation::RenderLines);
+            }
             return;
         }
         let mut line_buf = [0u8; 96];
@@ -5086,6 +5176,9 @@ impl DocumentLayout {
 
     fn record_interactive_box_region(&mut self, dom: &DomArena, node_idx: usize, x: usize, y: usize, w: usize, h: usize) {
         if node_idx >= dom.node_count || w == 0 || h == 0 || self.click_count >= self.click_regions.len() {
+            if node_idx < dom.node_count && w != 0 && h != 0 && self.click_count >= self.click_regions.len() {
+                record_truncation(BrowserTruncation::ClickRegions);
+            }
             return;
         }
         let node = &dom.nodes[node_idx];
@@ -5944,6 +6037,9 @@ impl DocumentLayout {
             }
             *curr_y += font::FONT_HEIGHT + 4;
         }
+        if offset < text.len() {
+            record_truncation(BrowserTruncation::RenderLines);
+        }
     }
 }
 
@@ -6006,6 +6102,9 @@ pub struct BrowserSession {
     pub downgrade_blocked_count: usize,
     pub net_iface: [u8; 16],
     pub net_iface_len: usize,
+    pub is_loading: bool,
+    pub navigation_status: [u8; 64],
+    pub navigation_status_len: usize,
     pub page: ParsedPage,
     pub dom: DomArena,
     pub css: MiniCss,
@@ -6043,6 +6142,9 @@ impl BrowserSession {
             downgrade_blocked_count: 0,
             net_iface: *b"e1000\0\0\0\0\0\0\0\0\0\0\0",
             net_iface_len: 5,
+            is_loading: false,
+            navigation_status: [0; 64],
+            navigation_status_len: 0,
             page: ParsedPage::new(),
             dom: DomArena::new(),
             css: MiniCss::new(),
@@ -6075,11 +6177,35 @@ impl BrowserSession {
         self.downgrade_blocked_count = 0;
         self.net_iface = *b"e1000\0\0\0\0\0\0\0\0\0\0\0";
         self.net_iface_len = 5;
+        self.is_loading = false;
+        self.navigation_status = [0; 64];
+        self.navigation_status_len = 0;
         self.page.reset();
         self.dom.reset();
         self.css.reset();
         self.js_runtime.reset();
         self.layout.reset();
+    }
+
+    pub fn start_navigation(&mut self, target: &[u8], status: &[u8]) -> bool {
+        if self.is_loading {
+            return false;
+        }
+        self.is_loading = true;
+        self.set_url(target);
+        let len = status.len().min(64);
+        self.navigation_status = [0; 64];
+        self.navigation_status[..len].copy_from_slice(&status[..len]);
+        self.navigation_status_len = len;
+        true
+    }
+
+    pub fn finish_navigation(&mut self, status: &[u8]) {
+        self.is_loading = false;
+        let len = status.len().min(64);
+        self.navigation_status = [0; 64];
+        self.navigation_status[..len].copy_from_slice(&status[..len]);
+        self.navigation_status_len = len;
     }
 
     pub fn init_persistence(&mut self) {
@@ -6471,8 +6597,11 @@ impl BrowserSession {
         self.address_selected = false;
         self.http_fallback_insecure = false;
         self.downgrade_blocked_count = 0;
+        let parse_start = crate::browser_monotonic_ns();
         parse_html(html, &mut self.page);
         parse_html_into_dom_with_base(html, url, self.viewport_w, &mut self.dom, &mut self.css, &mut self.js_runtime);
+        record_duration_ns(&LAST_PARSE_DURATION_NS, parse_start, crate::browser_monotonic_ns());
+        let layout_start = crate::browser_monotonic_ns();
         self.recompute_layout();
         if self.layout.line_count == 0 && !html.is_empty() {
             let stage = compute_stage_geometry(self.viewport_w, self.viewport_h);
@@ -6484,6 +6613,7 @@ impl BrowserSession {
                 self.max_scroll = 0;
             }
         }
+        record_duration_ns(&LAST_LAYOUT_DURATION_NS, layout_start, crate::browser_monotonic_ns());
 
         unsafe {
             crate::print_str(b"[BROWSER-LAYOUT] Documento carregado. Linhas=");
@@ -6744,8 +6874,13 @@ impl BrowserSession {
                 }
             }
         } else {
-            let url_slice = &self.current_url[..self.current_url_len];
-            font::draw_text_clipped_rect(buf, w, h, url_x + 8, 9, url_slice, 0x00CD_D6F4, None, url_max_x, 3, 23);
+            if self.is_loading && self.navigation_status_len > 0 {
+                let status = &self.navigation_status[..self.navigation_status_len];
+                font::draw_text_clipped_rect(buf, w, h, url_x + 8, 9, status, 0x00F5_9E0B, None, url_max_x, 3, 23);
+            } else {
+                let url_slice = &self.current_url[..self.current_url_len];
+                font::draw_text_clipped_rect(buf, w, h, url_x + 8, 9, url_slice, 0x00CD_D6F4, None, url_max_x, 3, 23);
+            }
         }
 
         // 2.5. Pintura immediate-mode de cartões, painéis, inputs e blocos semânticos direto do DomArena (zero array extra de caixas)

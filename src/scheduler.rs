@@ -2140,6 +2140,220 @@ impl Scheduler {
 /// tarefa está pronta. A instrução `hlt` suspende a CPU até a próxima
 /// interrupção (que será o APIC Timer), momento em que o escalonador
 /// poderá despachar outra tarefa que tenha se tornado Ready.
+pub const TASK_LIST_MAX_CAPACITY: usize = 64;
+
+/// Registro de tarefa exposto via `SYS_TASK_LIST` (Syscall 100).
+/// Layout fixo `#[repr(C)]` de 48 bytes sem padding implícito.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TaskInfoUser {
+    pub pid: u32,
+    pub state: u8,
+    pub name_len: u8,
+    pub _pad0: [u8; 2],
+    pub uid: u32,
+    pub _pad1: u32,
+    pub name: [u8; 32],
+}
+
+const _: () = assert!(core::mem::size_of::<TaskInfoUser>() == 48);
+
+impl TaskInfoUser {
+    pub const fn zeroed() -> Self {
+        Self {
+            pid: 0,
+            state: 0,
+            name_len: 0,
+            _pad0: [0; 2],
+            uid: 0,
+            _pad1: 0,
+            name: [0; 32],
+        }
+    }
+}
+
+pub const fn task_state_code(state: TaskState) -> u8 {
+    match state {
+        TaskState::Ready => 0,
+        TaskState::Running => 1,
+        TaskState::Blocked => 2,
+        TaskState::Sleeping(_) => 3,
+        TaskState::WaitingOn(_) => 4,
+        TaskState::Zombie => 5,
+        TaskState::Completed => 6,
+    }
+}
+
+/// Coleta snapshot de tarefas visíveis para `caller_uid` em ordem crescente de PID.
+/// Inclui tarefas `Zombie` e `Completed` enquanto ocuparem slot.
+/// Solta `SCHED_LOCK` antes de retornar `(written, total_filtered)`.
+pub fn snapshot_task_list(
+    caller_uid: u32,
+    offset: usize,
+    out_buf: &mut [TaskInfoUser],
+) -> (usize, usize) {
+    let mut written = 0usize;
+    let mut total_filtered = 0usize;
+
+    let _guard = SCHED_LOCK.lock();
+    // SAFETY: `SCHED_LOCK` está adquirido exclusivamente nesta seção crítica;
+    // nenhuma cópia para espaço de usuário ocorre enquanto o lock está retido.
+    let sched = unsafe { &*core::ptr::addr_of!(SCHEDULER) };
+    for slot in 0..MAX_TASKS {
+        if let Some(ref task) = sched.tasks[slot] {
+            if caller_uid != 0 && task.uid != caller_uid {
+                continue;
+            }
+            let filtered_idx = total_filtered;
+            total_filtered += 1;
+            if filtered_idx >= offset && written < out_buf.len() {
+                let mut entry = TaskInfoUser::zeroed();
+                entry.pid = task.id as u32;
+                entry.state = task_state_code(task.state);
+                entry.uid = task.uid;
+                let raw_name = task.name.as_bytes();
+                let copy_len = raw_name.len().min(32);
+                entry.name[..copy_len].copy_from_slice(&raw_name[..copy_len]);
+                entry.name_len = copy_len as u8;
+                out_buf[written] = entry;
+                written += 1;
+            }
+        }
+    }
+    drop(_guard);
+
+    (written, total_filtered)
+}
+
+/// Filtra e pagina uma fatia arbitrária de entradas (helper testável com múltiplos UIDs).
+pub fn filter_task_list_slice(
+    entries: &[TaskInfoUser],
+    caller_uid: u32,
+    offset: usize,
+    out_buf: &mut [TaskInfoUser],
+) -> (usize, usize) {
+    let mut written = 0usize;
+    let mut total_filtered = 0usize;
+    for entry in entries {
+        if caller_uid != 0 && entry.uid != caller_uid {
+            continue;
+        }
+        let filtered_idx = total_filtered;
+        total_filtered += 1;
+        if filtered_idx >= offset && written < out_buf.len() {
+            out_buf[written] = *entry;
+            written += 1;
+        }
+    }
+    (written, total_filtered)
+}
+
+/// Registra via serial o UID de cada tarefa ativa e verifica se todas as tarefas
+/// de usuário (UID != 0) aparecem no `snapshot_task_list` do seu próprio UID.
+#[inline(never)]
+pub fn audit_user_task_uids_for_ps() -> bool {
+    let mut kbuf = alloc::vec![TaskInfoUser::zeroed(); 16];
+    let (total_all, _) = snapshot_task_list(0, 0, &mut kbuf);
+    let mut all_visible = true;
+    for entry in &kbuf[..total_all] {
+        let name = core::str::from_utf8(&entry.name[..entry.name_len as usize]).unwrap_or("?");
+        crate::serial_write(b"[PS-UID-AUDIT] pid=");
+        let mut num_buf = [0u8; 20];
+        let mut n = entry.pid as usize;
+        let mut i = 0;
+        if n == 0 {
+            num_buf[0] = b'0';
+            i = 1;
+        } else {
+            while n > 0 {
+                num_buf[i] = b'0' + (n % 10) as u8;
+                n /= 10;
+                i += 1;
+            }
+            num_buf[..i].reverse();
+        }
+        crate::serial_write(&num_buf[..i]);
+        crate::serial_write(b" uid=");
+        let mut u = entry.uid as usize;
+        let mut ui = 0;
+        if u == 0 {
+            num_buf[0] = b'0';
+            ui = 1;
+        } else {
+            while u > 0 {
+                num_buf[ui] = b'0' + (u % 10) as u8;
+                u /= 10;
+                ui += 1;
+            }
+            num_buf[..ui].reverse();
+        }
+        crate::serial_write(&num_buf[..ui]);
+        crate::serial_write(b" name=");
+        crate::serial_write(name.as_bytes());
+        crate::serial_write(b"\n");
+
+        if entry.uid != 0 {
+            let mut ubuf = alloc::vec![TaskInfoUser::zeroed(); 16];
+            let (uw, _) = snapshot_task_list(entry.uid, 0, &mut ubuf);
+            if !ubuf[..uw].iter().any(|x| x.pid == entry.pid) {
+                all_visible = false;
+            }
+        }
+    }
+    all_visible
+}
+
+#[inline(never)]
+pub fn run_task_list_selftests() -> (usize, usize) {
+    let mut passed = 0usize;
+    let total = 5usize;
+
+    // 1. Struct layout zeroed (sem lixo no padding)
+    let z = TaskInfoUser::zeroed();
+    if core::mem::size_of::<TaskInfoUser>() == 48 && z._pad0 == [0; 2] && z._pad1 == 0 {
+        passed += 1;
+    }
+
+    // 2. Capacidade acima do limite (> 64) retorna -EINVAL
+    let mut out = [TaskInfoUser::zeroed(); 4];
+    let mut tot = 0usize;
+    let r_over = crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), TASK_LIST_MAX_CAPACITY + 1, 0, &mut tot);
+    if r_over == -22 {
+        passed += 1;
+    }
+
+    // 3. Ponteiros NULL retornam -EFAULT sem escrita parcial
+    let mut tot_guard = 0xDEAD_BEEFusize;
+    let r_null_tot = crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), 4, 0, core::ptr::null_mut());
+    let r_null_out = crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 4, 0, &mut tot_guard);
+    if r_null_tot == -14 && r_null_out == -14 && tot_guard == 0xDEAD_BEEF {
+        passed += 1;
+    }
+
+    // 4. capacity == 0 com total_out_ptr válido retorna 0 e preenche total_out
+    let mut cnt = 0usize;
+    let r_zero = crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 0, 0, &mut cnt);
+    if r_zero == 0 && cnt >= 1 {
+        passed += 1;
+    }
+
+    // 5. Filtro por UID e paginação não vazam processos de outro UID
+    let mut e0 = TaskInfoUser::zeroed(); e0.pid = 0; e0.uid = 0;
+    let mut e1 = TaskInfoUser::zeroed(); e1.pid = 1; e1.uid = 1000;
+    let mut e2 = TaskInfoUser::zeroed(); e2.pid = 2; e2.uid = 2000;
+    let mut e3 = TaskInfoUser::zeroed(); e3.pid = 3; e3.uid = 1000;
+    let sample = [e0, e1, e2, e3];
+    let mut page = [TaskInfoUser::zeroed(); 2];
+    let (w_1000, t_1000) = filter_task_list_slice(&sample, 1000, 1, &mut page);
+    let (_, t_2000) = filter_task_list_slice(&sample, 2000, 0, &mut page);
+    let (_, t_root) = filter_task_list_slice(&sample, 0, 0, &mut page);
+    if t_root == 4 && t_1000 == 2 && t_2000 == 1 && w_1000 == 1 && page[0].pid == 3 && page[0].uid == 1000 {
+        passed += 1;
+    }
+
+    (passed, total)
+}
+
 /// Acorda uma tarefa externamente se ela estiver em estado Blocked ou Sleeping.
 pub fn wake_task(pid: usize) {
     if pid >= MAX_TASKS { return; }
