@@ -52,6 +52,69 @@ ARTIGOS_DIR = WEB_DIR / "artigos"
 
 FIXED_HASHTAGS = "#JinnOS #Microkernel #RustLang #Ring3"
 PLATFORM_LIMITS = {"discord": 2000, "telegram": 4096, "mastodon": 500, "bluesky": 300}
+ANNOUNCED_STATE_VERSION = 1
+
+
+def validate_canonical_url(url: str) -> bool:
+    return url.startswith("https://jinn-os.dev.br/")
+
+
+def syndication_idempotency_key(url: str, platform: str) -> str:
+    canonical = url.strip()
+    if not validate_canonical_url(canonical):
+        raise ValueError("URL canônica deve pertencer a https://jinn-os.dev.br/")
+    payload = f"{platform.lower()}:{canonical}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def load_announced_state(path: Path) -> dict:
+    if not path.is_file():
+        return {"version": ANNOUNCED_STATE_VERSION, "announced": {}}
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if state.get("version") != ANNOUNCED_STATE_VERSION:
+            return {"version": ANNOUNCED_STATE_VERSION, "announced": {}}
+        announced = state.get("announced")
+        if not isinstance(announced, dict):
+            return {"version": ANNOUNCED_STATE_VERSION, "announced": {}}
+        return state
+    except (json.JSONDecodeError, OSError):
+        return {"version": ANNOUNCED_STATE_VERSION, "announced": {}}
+
+
+def is_announced(path: Path, url: str, platform: str) -> bool:
+    state = load_announced_state(path)
+    key = syndication_idempotency_key(url, platform)
+    return key in state["announced"]
+
+
+def mark_announced(path: Path, url: str, platform: str) -> None:
+    state = load_announced_state(path)
+    key = syndication_idempotency_key(url, platform)
+    state["announced"][key] = {
+        "platform": platform,
+        "url": url,
+        "announced_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def validate_syndication_payload(title: str, summary: str, url: str) -> list[str]:
+    errors = []
+    if not title.strip():
+        errors.append("título ausente")
+    if len(title.encode("utf-8")) > 110:
+        errors.append("título acima de 110 bytes")
+    if not summary.strip():
+        errors.append("resumo ausente")
+    if not validate_canonical_url(url):
+        errors.append("URL canônica fora de https://jinn-os.dev.br/")
+    if not url.startswith(("https://jinn-os.dev.br/artigos/", "https://jinn-os.dev.br/engineering/", "https://jinn-os.dev.br/what-is-jinn/")):
+        errors.append("URL não aponta para uma página pública elegível")
+    return errors
 
 
 def extract_article_metadata(article_path: Path) -> dict:
@@ -591,10 +654,10 @@ def dispatch_mastodon(instance_url, access_token, status_text, dry_run=False):
     """Publica status no Mastodon via ActivityPub REST API."""
     if not instance_url or not access_token:
         print("  [SKIP] MASTODON_INSTANCE_URL ou MASTODON_ACCESS_TOKEN nao configurados.")
-        return
+        return False
     if dry_run:
         print("  [DRY-RUN] Mastodon status preparado (envio ignorado).")
-        return
+        return False
 
     endpoint = f"{instance_url.rstrip('/')}/api/v1/statuses"
     url_match = re.findall(r"https://\S+", status_text)
@@ -613,15 +676,16 @@ def dispatch_mastodon(instance_url, access_token, status_text, dry_run=False):
     )
     ok, status = http_json_request(req)
     print(f"  [{'PASS' if ok else 'FAIL'}] Mastodon Status: {status}")
+    return ok
 
 def dispatch_bluesky(handle, app_password, text, dry_run=False):
     """Publica no Bluesky via AT Protocol (com.atproto.repo.createRecord)."""
     if not handle or not app_password:
         print("  [SKIP] BLUESKY_HANDLE ou BLUESKY_APP_PASSWORD nao configurados.")
-        return
+        return False
     if dry_run:
         print("  [DRY-RUN] Bluesky post preparado (envio ignorado).")
-        return
+        return False
 
     try:
         # 1. Cria sessao AT Protocol
@@ -641,7 +705,7 @@ def dispatch_bluesky(handle, app_password, text, dry_run=False):
 
         if not access_jwt or not did:
             print("  [FAIL] Nao foi possivel autenticar no Bluesky.")
-            return
+            return False
 
         # 2. Cria registro de post (app.bsky.feed.post)
         post_url = "https://bsky.social/xrpc/com.atproto.repo.createRecord"
@@ -667,9 +731,11 @@ def dispatch_bluesky(handle, app_password, text, dry_run=False):
         )
         ok, status = http_json_request(req_post)
         print(f"  [{'PASS' if ok else 'FAIL'}] Bluesky Status: {status}")
+        return ok
 
     except Exception as e:
         print(f"  [FAIL] Falha ao publicar no Bluesky: {e}")
+        return False
 
 def dispatch_websub(feed_urls=None, hub_url="https://pubsubhubbub.appspot.com/", dry_run=False):
     """Notifica hubs WebSub / PubSubHubbub do Google sobre atualizações nos feeds RSS/Atom."""
@@ -707,6 +773,7 @@ def main():
     parser.add_argument("--commit", type=str, help="Hash ou referencia do commit a inspecionar (HEAD por padrão fora de --dry-run)")
     parser.add_argument("--update-feed", action="store_true", help="Atualiza web/feed.xml e web/rss.xml com a nova entrada")
     parser.add_argument("--dry-run", action="store_true", help="Exige dados explícitos, imprime destinos/payloads e não envia nem atualiza feeds")
+    parser.add_argument("--state-file", type=str, default=".jinn-broadcast-state.json", help="Arquivo local de estado de idempotencia")
 
     args = parser.parse_args()
     article_meta = None
@@ -747,6 +814,9 @@ def main():
         else "Avanço verificado no Jinn Microkernel, compositor Aladdin e computação heterogênea JHCS com foco em isolamento Ring 3 e previsibilidade de recursos."
     )
     link = args.link or DEFAULT_PORTAL_URL
+    payload_errors = validate_syndication_payload(title, summary, link)
+    if payload_errors:
+        parser.error("Payload de sindicacao invalido: " + "; ".join(payload_errors))
     body_all = f"{summary} {git_info['body']}"
     eco_ids = classify_ecosystems("RELEASE", [], title.lower(), title, body_all)
     lab_ids = classify_labs("RELEASE", [], title.lower(), title, body_all)
@@ -836,6 +906,7 @@ def main():
     print("\n[+] Executando difusão nos canais configurados...")
     platforms = {name.strip().lower() for name in args.platforms.split(",") if name.strip()}
     mastodon_base = os.environ.get("MASTODON_BASE_URL") or os.environ.get("MASTODON_INSTANCE_URL")
+    state_file = Path(args.state_file)
     if "websub" in platforms:
         dispatch_websub(dry_run=args.dry_run)
     if "discord" in platforms:
@@ -846,9 +917,19 @@ def main():
     if "telegram" in platforms:
         dispatch_telegram(os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID"), platform_texts["telegram"], args.dry_run)
     if "mastodon" in platforms:
-        dispatch_mastodon(mastodon_base, os.environ.get("MASTODON_ACCESS_TOKEN"), platform_texts["mastodon"], args.dry_run)
+        if not args.dry_run and is_announced(state_file, link, "mastodon"):
+            print("  [SKIP] Mastodon já anunciado para esta URL canônica.")
+        else:
+            sent = dispatch_mastodon(mastodon_base, os.environ.get("MASTODON_ACCESS_TOKEN"), platform_texts["mastodon"], args.dry_run)
+            if sent:
+                mark_announced(state_file, link, "mastodon")
     if "bluesky" in platforms:
-        dispatch_bluesky(os.environ.get("BLUESKY_HANDLE"), os.environ.get("BLUESKY_APP_PASSWORD"), platform_texts["bluesky"], args.dry_run)
+        if not args.dry_run and is_announced(state_file, link, "bluesky"):
+            print("  [SKIP] Bluesky já anunciado para esta URL canônica.")
+        else:
+            sent = dispatch_bluesky(os.environ.get("BLUESKY_HANDLE"), os.environ.get("BLUESKY_APP_PASSWORD"), platform_texts["bluesky"], args.dry_run)
+            if sent:
+                mark_announced(state_file, link, "bluesky")
 
     if args.dry_run:
         print("\n[DRY-RUN] Simulação concluída; nenhum despacho foi enviado.")
