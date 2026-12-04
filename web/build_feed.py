@@ -12,6 +12,7 @@ Gerador automático e enriquecedor semântico do Jinn Engineering Observatory:
 """
 
 import html as html_lib
+import argparse
 import json
 import os
 import re
@@ -19,6 +20,10 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from entity_graph import inject_entity_graph_pages
 
 TZ_BRT = timezone(timedelta(hours=-3))
 
@@ -31,6 +36,16 @@ INDEX_PATH = ARTIGOS_DIR / "index.html"
 FEED_PATH = WEB_DIR / "feed.xml"
 RSS_PATH = WEB_DIR / "rss.xml"
 SITEMAP_PATH = WEB_DIR / "sitemap.xml"
+WEBSUB_HUB_URL = "https://pubsubhubbub.appspot.com/"
+
+STATIC_FEED_PAGES = (
+    ("what-is-jinn/index.html", 0.9),
+    ("architecture/index.html", 0.8),
+    ("architecture/jinn-vs-kernel-designs.html", 0.8),
+    ("architecture/zero-idle-scheduling.html", 0.8),
+    ("architecture/no-std-simd-jhcs-browser.html", 0.8),
+    ("glossary/index.html", 0.7),
+)
 
 DEFAULT_IMAGE_URL = f"{SITE_URL}/assets/wallpaper.jpg"
 AUTHOR_NAME = "Geovane da Conceição Estanislau"
@@ -942,6 +957,41 @@ def get_all_articles(enrich: bool = True):
     return articles
 
 
+def get_static_feed_pages():
+    """Load selected canonical technical pages without rewriting their HTML."""
+    pages = []
+    for relative_path, priority in STATIC_FEED_PAGES:
+        page_path = WEB_DIR / relative_path
+        if not page_path.is_file():
+            raise FileNotFoundError(f"Configured static feed page is missing: {page_path}")
+        meta = extract_article_meta(page_path, enrich=False)
+        if not meta:
+            raise ValueError(f"Could not extract feed metadata from: {page_path}")
+        meta["slug"] = meta["url"].rstrip("/").rsplit("/", 1)[-1]
+        meta["guid"] = f"jinn-os-page-{meta['slug']}"
+        meta["include_news"] = False
+        meta["sitemap_priority"] = f"{priority:.1f}"
+        pages.append(meta)
+    return pages
+
+
+def ping_websub() -> None:
+    """Notify the advertised WebSub hub that both static feeds have changed."""
+    for feed_url in (f"{SITE_URL}/feed.xml", f"{SITE_URL}/rss.xml"):
+        body = urlencode({"hub.mode": "publish", "hub.url": feed_url}).encode("utf-8")
+        request = Request(
+            WEBSUB_HUB_URL,
+            data=body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with urlopen(request, timeout=10) as response:
+            if response.status < 200 or response.status >= 300:
+                raise RuntimeError(
+                    f"WebSub hub rejected {feed_url}: HTTP {response.status}"
+                )
+
+
 def get_announced_commits(limit=10):
     """Extrai commits técnicos recentes com mensagens semânticas relevantes."""
     cmd = [
@@ -1565,6 +1615,8 @@ def build_rss_feeds(articles, commits):
             ET.SubElement(item, "category").text = lab_id
         for concept in art.get("about_concepts", [])[:3]:
             ET.SubElement(item, "category").text = concept
+        for tag in art.get("all_tags", []):
+            ET.SubElement(item, "category").text = tag
 
         enc = ET.SubElement(item, "enclosure")
         enc.set("url", art.get("image", DEFAULT_IMAGE_URL))
@@ -1661,14 +1713,16 @@ def build_sitemap(articles):
         ET.SubElement(url_art, "{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text = art["url"]
         ET.SubElement(url_art, "{http://www.sitemaps.org/schemas/sitemap/0.9}lastmod").text = art["date_iso"]
         ET.SubElement(url_art, "{http://www.sitemaps.org/schemas/sitemap/0.9}changefreq").text = "weekly"
-        ET.SubElement(url_art, "{http://www.sitemaps.org/schemas/sitemap/0.9}priority").text = "0.8"
-
-        news = ET.SubElement(url_art, "{http://www.google.com/schemas/sitemap-news/0.9}news")
-        pub = ET.SubElement(news, "{http://www.google.com/schemas/sitemap-news/0.9}publication")
-        ET.SubElement(pub, "{http://www.google.com/schemas/sitemap-news/0.9}name").text = PUBLISHER_NAME
-        ET.SubElement(pub, "{http://www.google.com/schemas/sitemap-news/0.9}language").text = "pt-BR"
-        ET.SubElement(news, "{http://www.google.com/schemas/sitemap-news/0.9}publication_date").text = art["date_iso"]
-        ET.SubElement(news, "{http://www.google.com/schemas/sitemap-news/0.9}title").text = art["headline"]
+        ET.SubElement(url_art, "{http://www.sitemaps.org/schemas/sitemap/0.9}priority").text = art.get(
+            "sitemap_priority", "0.8"
+        )
+        if art.get("include_news", True):
+            news = ET.SubElement(url_art, "{http://www.google.com/schemas/sitemap-news/0.9}news")
+            pub = ET.SubElement(news, "{http://www.google.com/schemas/sitemap-news/0.9}publication")
+            ET.SubElement(pub, "{http://www.google.com/schemas/sitemap-news/0.9}name").text = PUBLISHER_NAME
+            ET.SubElement(pub, "{http://www.google.com/schemas/sitemap-news/0.9}language").text = "pt-BR"
+            ET.SubElement(news, "{http://www.google.com/schemas/sitemap-news/0.9}publication_date").text = art["date_iso"]
+            ET.SubElement(news, "{http://www.google.com/schemas/sitemap-news/0.9}title").text = art["headline"]
 
     tree = ET.ElementTree(urlset)
     ET.indent(tree, space="  ")
@@ -1726,11 +1780,21 @@ def render_article_from_template(
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Build Jinn Observatory pages, feeds and sitemap.")
+    parser.add_argument(
+        "--ping-websub",
+        action="store_true",
+        help="Send publish notifications to the WebSub hub after writing the feeds.",
+    )
+    args = parser.parse_args()
     print("==================================================================")
     print("  JINN OBSERVATORY — TECHARTICLE JSON-LD, ECOSSISTEMAS & FEEDS")
     print("==================================================================")
     articles = get_all_articles(enrich=True)
     print(f"[+] Artigos identificados e enriquecidos em {ARTIGOS_DIR}: {len(articles)}")
+    static_pages = get_static_feed_pages()
+    feed_pages = articles + static_pages
+    print(f"[+] Páginas técnicas selecionadas para feeds: {len(static_pages)}")
     max_hl = 0
     tz_ok = 0
     rrm_ok = 0
@@ -1747,8 +1811,15 @@ def main():
 
     commits = get_announced_commits(10)
     build_artigos_index(articles)
-    build_rss_feeds(articles, commits)
-    build_sitemap(articles)
+    graph_pages = inject_entity_graph_pages(WEB_DIR)
+    print(f"[+] Grafo de entidades atualizado em {graph_pages} páginas HTML.")
+    build_rss_feeds(feed_pages, commits)
+    build_sitemap(feed_pages)
+    if args.ping_websub:
+        ping_websub()
+        print("[+] Notificações WebSub enviadas para feed.xml e rss.xml.")
+    else:
+        print("[INFO] WebSub não notificado; use --ping-websub após publicação intencional.")
     print("[+] Concluído com sucesso!")
 
 

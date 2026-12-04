@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jinn OS Architecture — Microkernel, Zero-Idle and SIMD</title>
+  <meta name="description" content="Technical architecture pages for Jinn OS: kernel design comparison, event-oriented idle behavior and no_std SIMD integration limits.">
+  <meta name="keywords" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, Zero-Idle, SIMD">
+  <meta name="author" content="Geovane da Conceição Estanislau">
+  <meta name="article:tag" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, SIMD">
+  <meta name="evidence" content="docs/ENGINEERING_STATUS_AND_LIMITATIONS.md">
+  <link rel="canonical" href="https://jinn-os.dev.br/architecture/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jinn-os.dev.br/architecture/">
+  <meta property="og:title" content="Jinn OS Architecture">
+  <meta property="og:description" content="Architecture notes grounded in Jinn OS source and published limitations.">
+  <link rel="stylesheet" href="/entity-pages.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://jinn-os.dev.br/architecture/#article",
+    "headline": "Jinn OS architecture notes",
+    "description": "Index of architecture articles comparing kernel designs and documenting Jinn OS experiments.",
+    "mainEntityOfPage": {"@id": "https://jinn-os.dev.br/architecture/"},
+    "about": {"@id": "https://jinn-os.dev.br/#jinn-os"},
+    "author": {"@id": "https://jinn-os.dev.br/#author"}
+  }
+  </script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
+</head>
+<body>
+  <header class="site-header"><nav aria-label="Primary">
+    <a class="brand" href="/">Jinn OS</a><a href="/what-is-jinn/">What is Jinn?</a>
+    <a href="/engineering/">Engineering</a><a href="/glossary/">Glossary</a><a href="/artigos/">Reports</a>
+  </nav></header>
+  <main>
+    <p class="breadcrumbs"><a href="/">Home</a> / Architecture</p>
+    <p class="eyebrow">Jinn / system architecture</p>
+    <h1>Jinn OS Architecture</h1>
+    <p>These pages summarize implementation details with their evidence boundary. They are not comparative benchmarks or claims of production readiness.</p>
+    <div class="grid">
+      <article class="card">
+        <h2><a href="/architecture/jinn-vs-kernel-designs.html">Jinn vs. monolithic and microkernel designs</a></h2>
+        <p>A high-level architectural taxonomy with references to Linux, seL4, and Redox documentation. No performance or security ranking is implied.</p>
+      </article>
+      <article class="card">
+        <h2><a href="/architecture/zero-idle-scheduling.html">Zero-Idle scheduling</a></h2>
+        <p>How HLT, interrupts, scheduler wakeups and timer deadlines appear in the current Jinn source, including measurement caveats.</p>
+      </article>
+      <article class="card">
+        <h2><a href="/architecture/no-std-simd-jhcs-browser.html">no_std SIMD, jhcs-rs and the browser</a></h2>
+        <p>Separates the Jinn OS browser application from the standalone jhcs-rs compute repository and marks symbols not verified in this source tree.</p>
+      </article>
+    </div>
+    <p>Start with <a href="/what-is-jinn/">What is Jinn?</a> for project disambiguation, or the <a href="/engineering/">Jinn Microkernel engineering portal</a> for status and limitations.</p>
+  </main>
+  <footer class="site-footer"><nav aria-label="Footer"><a href="/what-is-jinn/">Jinn</a><a href="/glossary/">Glossary</a><a href="/engineering/">Architecture of Jinn OS</a></nav></footer>
+</body>
+</html>

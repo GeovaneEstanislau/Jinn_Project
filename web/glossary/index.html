@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jinn OS Glossary — Microkernel, Ring 3, Zero-Idle and jhcs-rs</title>
+  <meta name="description" content="A factual glossary for Jinn, Jinn OS, its Rust microkernel, Ring 3 applications, Zero-Idle behavior and related projects.">
+  <meta name="keywords" content="Jinn, Jinn OS, Jinn Microkernel, Jinn Browser, jhcs-rs, Zero-Idle Scheduler, Ring 3 Drivers">
+  <meta name="author" content="Geovane da Conceição Estanislau">
+  <meta name="article:tag" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, SIMD">
+  <meta name="evidence" content="docs/ENGINEERING_STATUS_AND_LIMITATIONS.md,docs/strategy/ASSET_PAIN_MATRIX.md,src/fpu.rs,src/scheduler.rs">
+  <link rel="canonical" href="https://jinn-os.dev.br/glossary/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jinn-os.dev.br/glossary/">
+  <meta property="og:title" content="Jinn OS Technical Glossary">
+  <meta property="og:description" content="Definitions of the Jinn OS project and architecture terms, with implementation limits called out.">
+  <link rel="stylesheet" href="/entity-pages.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://jinn-os.dev.br/glossary/#article",
+    "headline": "Jinn OS Technical Glossary",
+    "description": "Definitions for Jinn project and architecture terms, limited to verifiable project facts.",
+    "mainEntityOfPage": {"@id": "https://jinn-os.dev.br/glossary/"},
+    "about": {"@id": "https://jinn-os.dev.br/#jinn-os"},
+    "author": {"@id": "https://jinn-os.dev.br/#author"}
+  }
+  </script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
+</head>
+<body>
+  <header class="site-header"><nav aria-label="Primary">
+    <a class="brand" href="/">Jinn OS</a><a href="/what-is-jinn/">What is Jinn?</a>
+    <a href="/engineering/">Engineering</a><a href="/architecture/">Architecture</a>
+  </nav></header>
+  <main>
+    <p class="breadcrumbs"><a href="/">Home</a> / Glossary</p>
+    <p class="eyebrow">Jinn / technical glossary</p>
+    <h1>Jinn OS glossary</h1>
+    <p>Definitions describe this repository and its documented integrations; they do not imply production readiness or features that are still proposals.</p>
+    <dl>
+      <dt id="jinn">Jinn</dt>
+      <dd>The short name used here for the Jinn OS project: an experimental x86_64 operating-system project. It is not a reference to cultural or mythological uses of the same word. See <a href="/what-is-jinn/">What is Jinn?</a>.</dd>
+
+      <dt id="jinn-os">Jinn OS</dt>
+      <dd>The operating-system project in this repository, including a Rust <code>#![no_std]</code> kernel, applications, a static engineering portal and a developing browser engine.</dd>
+
+      <dt id="microkernel">Jinn Microkernel</dt>
+      <dd>The x86_64 kernel implementation with Ring 0/Ring 3 execution, memory management, scheduling, IPC and system calls. The project is experimental and not formally verified.</dd>
+
+      <dt id="browser">Jinn Browser</dt>
+      <dd>The browser work associated with Jinn. The repository has an integrated Ring 3 browser application and a separate host-oriented <code>browser/jinn-browser</code> runner; they are not the same runtime.</dd>
+
+      <dt id="jhcs-rs">jhcs-rs</dt>
+      <dd>A separate Rust compute project referenced by Jinn's compute daemon. Its source is not vendored in this repository, so APIs and SIMD kernel details should be verified against the exact upstream revision.</dd>
+
+      <dt id="zero-idle">Zero-Idle Scheduler</dt>
+      <dd>Jinn's term for idle behavior that uses HLT and interrupt-driven wakeups instead of an always-spinning empty loop. The documented 0.00% figure is QEMU CPU-cycle accounting, not a physical power measurement; timer and fallback-polling limitations remain. Read the <a href="/architecture/zero-idle-scheduling.html">implementation notes</a>.</dd>
+
+      <dt id="predictive-engine">Predictive Engine</dt>
+      <dd>A name used in some project descriptions, but no implementation with this name was found in the repository. This glossary does not describe it as an existing subsystem.</dd>
+
+      <dt id="ring3-drivers">Ring 3 Drivers</dt>
+      <dd>Drivers or service components that execute in user space (Ring 3), where present. Jinn also has device driver code in the kernel; it would be inaccurate to claim that all drivers run in Ring 3.</dd>
+
+      <dt id="fpu-context">FPU/SSE context</dt>
+      <dd>Jinn saves and restores a 512-byte FXSAVE64 state for user tasks. FXSAVE covers x87/MMX/SSE state, not the AVX YMM upper halves; AVX task-state preservation remains a separate requirement.</dd>
+    </dl>
+    <h2>Continue reading</h2>
+    <ul>
+      <li><a href="/what-is-jinn/">What is Jinn? — bilingual project overview</a></li>
+      <li><a href="/architecture/">Jinn OS architecture notes</a></li>
+      <li><a href="/engineering/">Jinn engineering status and limitations</a></li>
+    </ul>
+  </main>
+  <footer class="site-footer"><nav aria-label="Footer"><a href="/what-is-jinn/">Jinn</a><a href="/architecture/">Jinn Microkernel</a><a href="/engineering/">Architecture of Jinn OS</a></nav></footer>
+</body>
+</html>

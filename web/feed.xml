@@ -19,6 +19,11 @@
       <category>Microkernel Architecture</category>
       <category>Deterministic Scheduling</category>
       <category>Heterogeneous Compute Scheduling</category>
+      <category>MICROKERNEL</category>
+      <category>VERSIONAMENTO</category>
+      <category>EXT2</category>
+      <category>RING 3</category>
+      <category>CI/CD</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -32,6 +37,10 @@
       <category>Microkernel Architecture</category>
       <category>Deterministic Scheduling</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>CI/CD</category>
+      <category>QEMU</category>
+      <category>BOOT</category>
+      <category>FAT32</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -45,6 +54,10 @@
       <category>Semantic Web &amp; News Indexing</category>
       <category>Zero-Copy IPC</category>
       <category>L2/L3 Fast-Path Networking</category>
+      <category>AUTOMAÇÃO</category>
+      <category>PUBLICAÇÃO</category>
+      <category>CI/CD</category>
+      <category>WEB</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -59,6 +72,10 @@
       <category>Microkernel Architecture</category>
       <category>W^X Memory Enforcement</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>MICROKERNEL</category>
+      <category>RING 3</category>
+      <category>TERMINAL</category>
+      <category>VERSIONAMENTO</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -73,6 +90,9 @@
       <category>Microkernel Architecture</category>
       <category>Heterogeneous Compute Scheduling</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>SISTEMAS DE ARQUIVOS</category>
+      <category>FAT32</category>
+      <category>EXT2</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -89,6 +109,9 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Deterministic Scheduling</category>
+      <category>POST-MORTEM</category>
+      <category>PIC 8259A</category>
+      <category>ZERO-GPU</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -104,6 +127,9 @@
       <category>Microkernel Architecture</category>
       <category>W^X Memory Enforcement</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>JINN BROWSER</category>
+      <category>RING 3</category>
+      <category>REDE</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -118,6 +144,9 @@
       <category>Microkernel Architecture</category>
       <category>Zero-Copy IPC</category>
       <category>Deterministic Scheduling</category>
+      <category>MICROKERNEL</category>
+      <category>RING 3</category>
+      <category>JAHA 1.2</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -134,6 +163,9 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Heterogeneous Compute Scheduling</category>
+      <category>COMPUTAÇÃO GRÁFICA</category>
+      <category>SIMD</category>
+      <category>E1000</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -148,6 +180,9 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Zero-Copy IPC</category>
+      <category>PACOTES &amp; ATUALIZAÇÃO</category>
+      <category>JPKG</category>
+      <category>SHA-256</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -162,6 +197,9 @@
       <category>SIMD Vectorization</category>
       <category>Deterministic Scheduling</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>COMPUTAÇÃO GRÁFICA</category>
+      <category>ALADDIN</category>
+      <category>ZERO-GPU</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -178,6 +216,9 @@
       <category>TLS 1.3 Cryptography</category>
       <category>Microkernel Architecture</category>
       <category>W^X Memory Enforcement</category>
+      <category>CRIPTOGRAFIA</category>
+      <category>TLS 1.3</category>
+      <category>RUST NO_STD</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -194,6 +235,11 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Deterministic Scheduling</category>
+      <category>JINN BROWSER</category>
+      <category>ALADDIN DESKTOP</category>
+      <category>CSS GRID</category>
+      <category>TLS 1.3</category>
+      <category>RING 3</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-layout-maximized-aladdin-dock.png" length="28083" type="image/png" />
     </item>
     <item>
@@ -210,6 +256,11 @@
       <category>TLS 1.3 Cryptography</category>
       <category>Fault-Tolerant VFS Persistence</category>
       <category>Zero-Copy IPC</category>
+      <category>JINN BROWSER</category>
+      <category>COMPUTAÇÃO GRÁFICA &amp; UI</category>
+      <category>CSS</category>
+      <category>TAILWIND</category>
+      <category>FLEXBOX</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-css-tailwind-f11.png" length="18465" type="image/png" />
     </item>
     <item>
@@ -224,6 +275,11 @@
       <category>TLS 1.3 Cryptography</category>
       <category>Deterministic Scheduling</category>
       <category>L2/L3 Fast-Path Networking</category>
+      <category>JINN BROWSER</category>
+      <category>TLS 1.3</category>
+      <category>X.509</category>
+      <category>RSA-PSS</category>
+      <category>RFC 8017</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-multisan-google.png" length="63223" type="image/png" />
     </item>
     <item>
@@ -239,6 +295,11 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Deterministic Scheduling</category>
+      <category>MICROKERNEL</category>
+      <category>LAPIC ONE-SHOT</category>
+      <category>TICKLESS</category>
+      <category>ZERO-IDLE</category>
+      <category>SMP</category>
       <enclosure url="https://jinn-os.dev.br/assets/lapic-tickless-zero-idle.png" length="67680" type="image/png" />
     </item>
     <item>
@@ -255,6 +316,13 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Deterministic Scheduling</category>
+      <category>SECURITY</category>
+      <category>TLS 1.3</category>
+      <category>X.509</category>
+      <category>JINN BROWSER</category>
+      <category>OBSERVABILITY</category>
+      <category>SYSCALL 88</category>
+      <category>SYSCALL 97</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-ciclo1-x509-san-blocked.png" length="10386" type="image/png" />
     </item>
     <item>
@@ -271,6 +339,11 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>JINN BROWSER</category>
+      <category>TLS 1.3</category>
+      <category>POLY1305</category>
+      <category>VIEWPORT</category>
+      <category>PNG NO_STD</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-viewport-jinn-os-tls13.png" length="8469" type="image/png" />
     </item>
     <item>
@@ -284,6 +357,11 @@
       <category>Semantic Web &amp; News Indexing</category>
       <category>Zero-Copy IPC</category>
       <category>L2/L3 Fast-Path Networking</category>
+      <category>ARCHITECTURE</category>
+      <category>JSON-LD</category>
+      <category>SCHEMA.ORG</category>
+      <category>WEBSUB</category>
+      <category>OBSERVATORY</category>
       <enclosure url="https://jinn-os.dev.br/assets/observatory-semantic-index-evidence.png" length="194271" type="image/png" />
     </item>
     <item>
@@ -298,6 +376,11 @@
       <category>SIMD Vectorization</category>
       <category>Zero-Copy IPC</category>
       <category>Deterministic Scheduling</category>
+      <category>ARCHITECTURE</category>
+      <category>COMPUTE LAB</category>
+      <category>EDGE</category>
+      <category>ZERO-IDLE</category>
+      <category>SECURITY LAB</category>
       <enclosure url="https://jinn-os.dev.br/assets/jinn-capture-architecture-funnel.png" length="61069" type="image/png" />
     </item>
     <item>
@@ -314,6 +397,11 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Zero-Copy IPC</category>
+      <category>ARCHITECTURE</category>
+      <category>MICROKERNEL</category>
+      <category>ZERO-IDLE</category>
+      <category>COMPUTE LAB</category>
+      <category>SECURITY LAB</category>
       <enclosure url="https://jinn-os.dev.br/assets/assets-audit-jaha-smp-rings.png" length="67842" type="image/png" />
     </item>
     <item>
@@ -330,6 +418,11 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Deterministic Scheduling</category>
+      <category>FASTPATH</category>
+      <category>ZERO-IDLE</category>
+      <category>ARCHITECTURE</category>
+      <category>OBSERVABILITY</category>
+      <category>MICROKERNEL</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-net-error-telemetry-clean.png" length="63728" type="image/png" />
     </item>
     <item>
@@ -345,6 +438,11 @@
       <category>TLS 1.3 Cryptography</category>
       <category>L2/L3 Fast-Path Networking</category>
       <category>Zero-Copy IPC</category>
+      <category>SECURITY LAB</category>
+      <category>ARCHITECTURE</category>
+      <category>FALLBACK</category>
+      <category>PROTOCOL</category>
+      <category>JINN BROWSER</category>
       <enclosure url="https://jinn-os.dev.br/assets/tls-explicit-https-blocked.png" length="64053" type="image/png" />
     </item>
     <item>
@@ -360,6 +458,11 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>W^X Memory Enforcement</category>
+      <category>POST-MORTEM</category>
+      <category>PERFORMANCE</category>
+      <category>FASTPATH</category>
+      <category>PCAP</category>
+      <category>E2E</category>
       <enclosure url="https://jinn-os.dev.br/assets/tls-debug-before-empty-diag.png" length="63457" type="image/png" />
     </item>
     <item>
@@ -375,6 +478,11 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Three-Tier DNS Resolution</category>
+      <category>SECURITY LAB</category>
+      <category>TLS 1.3</category>
+      <category>JINN BROWSER</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-jinn-os-fullscreen.png" length="8469" type="image/png" />
     </item>
     <item>
@@ -391,6 +499,11 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Zero-GPU 2D Compositing</category>
+      <category>JINN BROWSER</category>
+      <category>ALADDIN</category>
+      <category>PERFORMANCE</category>
+      <category>FASTPATH</category>
+      <category>MICROKERNEL</category>
       <enclosure url="https://jinn-os.dev.br/assets/browser-jinn-os-fullscreen.png" length="8469" type="image/png" />
     </item>
     <item>
@@ -405,6 +518,11 @@
       <category>SIMD Vectorization</category>
       <category>Deterministic Scheduling</category>
       <category>Heterogeneous Compute Scheduling</category>
+      <category>COMPUTE LAB</category>
+      <category>JHCS</category>
+      <category>SIMD</category>
+      <category>WGPU</category>
+      <category>PERFORMANCE</category>
       <enclosure url="https://jinn-os.dev.br/assets/jhcs-breakeven-chart.png" length="7492" type="image/png" />
     </item>
     <item>
@@ -420,6 +538,10 @@
       <category>Microkernel Architecture</category>
       <category>Deterministic Scheduling</category>
       <category>Heterogeneous Compute Scheduling</category>
+      <category>ARQUITETURA &amp; PERFORMANCE</category>
+      <category>MICROKERNEL</category>
+      <category>EFFICIENCY LAB</category>
+      <category>SECURITY LAB</category>
       <enclosure url="https://jinn-os.dev.br/assets/hot-routes-aladdin.png" length="55491" type="image/png" />
     </item>
     <item>
@@ -435,6 +557,10 @@
       <category>TLS 1.3 Cryptography</category>
       <category>L2/L3 Fast-Path Networking</category>
       <category>Three-Tier DNS Resolution</category>
+      <category>POST-MORTEM</category>
+      <category>CRIPTOGRAFIA</category>
+      <category>JINN BROWSER</category>
+      <category>REDES &amp; DRIVERS</category>
       <enclosure url="https://jinn-os.dev.br/assets/tls13-jinn-os-browser.png" length="63945" type="image/png" />
     </item>
     <item>
@@ -451,6 +577,11 @@
       <category>Microkernel Architecture</category>
       <category>Zero-Copy IPC</category>
       <category>Deterministic Scheduling</category>
+      <category>REDES &amp; DRIVERS</category>
+      <category>ZERO-IDLE</category>
+      <category>MICROKERNEL</category>
+      <category>ALADDIN UI</category>
+      <category>JINN BROWSER</category>
       <enclosure url="https://jinn-os.dev.br/assets/hot-routes-aladdin.png" length="55491" type="image/png" />
     </item>
     <item>
@@ -467,6 +598,11 @@
       <category>Microkernel Architecture</category>
       <category>Deterministic Scheduling</category>
       <category>W^X Memory Enforcement</category>
+      <category>REDES &amp; DRIVERS</category>
+      <category>ZERO-IDLE</category>
+      <category>MICROKERNEL</category>
+      <category>ALADDIN UI</category>
+      <category>SEGURANÇA</category>
       <enclosure url="https://jinn-os.dev.br/assets/dns-panel-aladdin.png" length="54408" type="image/png" />
     </item>
     <item>
@@ -483,6 +619,11 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Deterministic Scheduling</category>
+      <category>ZERO-IDLE</category>
+      <category>SMP</category>
+      <category>MICROKERNEL</category>
+      <category>REDES &amp; DRIVERS</category>
+      <category>HOMOLOGAÇÃO &amp; SEGURANÇA</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -499,6 +640,11 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Zero-Copy IPC</category>
+      <category>HOMOLOGAÇÃO &amp; SEGURANÇA</category>
+      <category>ZERO-IDLE</category>
+      <category>SIMD</category>
+      <category>NETWORK</category>
+      <category>QA</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -515,6 +661,11 @@
       <category>Microkernel Architecture</category>
       <category>Zero-Copy IPC</category>
       <category>Deterministic Scheduling</category>
+      <category>MICROKERNEL</category>
+      <category>SPSC</category>
+      <category>ZERO-COPY</category>
+      <category>IO_URING</category>
+      <category>ZERO-IDLE</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -531,6 +682,10 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Zero-Copy IPC</category>
+      <category>MICROKERNEL</category>
+      <category>PERFORMANCE</category>
+      <category>ZERO-IDLE</category>
+      <category>TELEMETRIA</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -546,6 +701,15 @@
       <category>Microkernel Architecture</category>
       <category>L2/L3 Fast-Path Networking</category>
       <category>Fault-Tolerant VFS Persistence</category>
+      <category>SISTEMAS DE ARQUIVOS</category>
+      <category>FAT32</category>
+      <category>LFN</category>
+      <category>VIRTIO</category>
+      <category>IDE ATA</category>
+      <category>MICROKERNEL</category>
+      <category>SELF-HEALING</category>
+      <category>RUST</category>
+      <category>RING 3</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -561,6 +725,14 @@
       <category>Microkernel Architecture</category>
       <category>SIMD Vectorization</category>
       <category>Zero-Copy IPC</category>
+      <category>COMPUTAÇÃO GRÁFICA</category>
+      <category>ALADDIN DESKTOP</category>
+      <category>SIMD</category>
+      <category>AVX2</category>
+      <category>GLASSMORPHISM</category>
+      <category>ZERO-GPU</category>
+      <category>RUST</category>
+      <category>MICROKERNEL</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -575,6 +747,159 @@
       <category>Microkernel Architecture</category>
       <category>L2/L3 Fast-Path Networking</category>
       <category>Three-Tier DNS Resolution</category>
+      <category>REDES</category>
+      <category>INTEL E1000</category>
+      <category>VIRTUALBOX</category>
+      <category>DNS</category>
+      <category>ARP</category>
+      <category>BARE-METAL</category>
+      <category>RUST</category>
+      <category>MICROKERNEL</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>O que é Jinn?</title>
+      <link>https://jinn-os.dev.br/what-is-jinn/</link>
+      <guid isPermaLink="false">jinn-os-page-what-is-jinn</guid>
+      <pubDate>Thu, 03 Dec 2026 21:32:55 -0300</pubDate>
+      <description>Jinn, formalmente Jinn OS, é um projeto experimental de microkernel x86_64 em Rust no_std. Conheça sua arquitetura, estado, testes e limites. [Ecossistemas &amp; Menções: AMD, Red Hat, RISC-V International, Intel, Industrial Automation Integrators, Academic Systems Research Labs, Canonical, Google] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JINN, RUST, OSDEV, SIMD, Microkernel Architecture, SIMD Vectorization] [Evidências visuais: O que é Jinn? (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>compute-simd</category>
+      <category>compute-lab</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Zero-Copy IPC</category>
+      <category>JINN</category>
+      <category>JINN OS</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
+      <category>OSDEV</category>
+      <category>SIMD</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Jinn OS Architecture — Microkernel, Zero-Idle and SIMD</title>
+      <link>https://jinn-os.dev.br/architecture/</link>
+      <guid isPermaLink="false">jinn-os-page-architecture</guid>
+      <pubDate>Thu, 03 Dec 2026 21:33:28 -0300</pubDate>
+      <description>Technical architecture pages for Jinn OS: kernel design comparison, event-oriented idle behavior and no_std SIMD integration limits. [Ecossistemas &amp; Menções: Red Hat, AMD, Arm, Bosch, RISC-V International, LF Edge, Qualcomm, Canonical] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JINN, RUST, OSDEV, SIMD, Microkernel Architecture, SIMD Vectorization] [Evidências visuais: Jinn OS Architecture — Microkernel, Zero-Idle and SIMD (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>compute-simd</category>
+      <category>zero-idle-efficiency</category>
+      <category>efficiency-lab</category>
+      <category>compute-lab</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Deterministic Scheduling</category>
+      <category>JINN</category>
+      <category>JINN OS</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
+      <category>OSDEV</category>
+      <category>SIMD</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Jinn vs. Monolithic and Microkernel Designs — Architecture Notes</title>
+      <link>https://jinn-os.dev.br/architecture/jinn-vs-kernel-designs.html</link>
+      <guid isPermaLink="false">jinn-os-page-jinn-vs-kernel-designs.html</guid>
+      <pubDate>Thu, 03 Dec 2026 21:34:09 -0300</pubDate>
+      <description>A cautious architecture comparison of Jinn OS, Linux, seL4 and Redox, using project source and official documentation rather than performance rankings. [Ecossistemas &amp; Menções: Red Hat, Academic Systems Research Labs, AMD, RISC-V International, Intel, Canonical, Industrial Automation Integrators, Google] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JINN, RUST, OSDEV, SIMD, Microkernel Architecture, SIMD Vectorization] [Evidências visuais: Jinn vs. Monolithic and Microkernel Designs — Architecture Notes (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>compute-simd</category>
+      <category>architecture-rfcs</category>
+      <category>compute-lab</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Zero-Copy IPC</category>
+      <category>JINN</category>
+      <category>JINN OS</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
+      <category>OSDEV</category>
+      <category>SIMD</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Zero-Idle Scheduling in Jinn OS — HLT, IRQs and Limits</title>
+      <link>https://jinn-os.dev.br/architecture/zero-idle-scheduling.html</link>
+      <guid isPermaLink="false">jinn-os-page-zero-idle-scheduling.html</guid>
+      <pubDate>Thu, 03 Dec 2026 21:34:09 -0300</pubDate>
+      <description>Source-grounded explanation of Jinn OS idle-task behavior, HLT, network wait deadlines, QEMU idle measurements and their limitations. [Ganho técnico: Indicadores citados no relatório: 0.00%] [Ecossistemas &amp; Menções: Academic Systems Research Labs, Intel, Red Hat, AMD, Arm, Bosch, RISC-V International, LF Edge] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JINN, RUST, OSDEV, SIMD, Microkernel Architecture, SIMD Vectorization] [Evidências visuais: Zero-Idle Scheduling in Jinn OS — HLT, IRQs and Limits (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>zero-idle-efficiency</category>
+      <category>compute-simd</category>
+      <category>microkernel-security</category>
+      <category>efficiency-lab</category>
+      <category>post-mortems</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Deterministic Scheduling</category>
+      <category>JINN</category>
+      <category>JINN OS</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
+      <category>OSDEV</category>
+      <category>SIMD</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>no_std SIMD, jhcs-rs and the Jinn Browser</title>
+      <link>https://jinn-os.dev.br/architecture/no-std-simd-jhcs-browser.html</link>
+      <guid isPermaLink="false">jinn-os-page-no-std-simd-jhcs-browser.html</guid>
+      <pubDate>Thu, 03 Dec 2026 21:34:09 -0300</pubDate>
+      <description>What the Jinn source proves about FXSAVE, AVX state, browser image decoding and the separate jhcs-rs project. [Ecossistemas &amp; Menções: Academic Systems Research Labs, AMD, Intel, Red Hat, RISC-V International, Arm, Tenstorrent, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JINN, RUST, OSDEV, SIMD, Microkernel Architecture, SIMD Vectorization] [Evidências visuais: no_std SIMD, jhcs-rs and the Jinn Browser (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>microkernel-security</category>
+      <category>fastpath-ipc-net</category>
+      <category>compute-lab</category>
+      <category>architecture-rfcs</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Deterministic Scheduling</category>
+      <category>JINN</category>
+      <category>JINN OS</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
+      <category>OSDEV</category>
+      <category>SIMD</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Jinn OS Glossary — Microkernel, Ring 3, Zero-Idle and jhcs-rs</title>
+      <link>https://jinn-os.dev.br/glossary/</link>
+      <guid isPermaLink="false">jinn-os-page-glossary</guid>
+      <pubDate>Thu, 03 Dec 2026 21:33:28 -0300</pubDate>
+      <description>A factual glossary for Jinn, Jinn OS, its Rust microkernel, Ring 3 applications, Zero-Idle behavior and related projects. [Ganho técnico: Indicadores citados no relatório: 0.00%] [Ecossistemas &amp; Menções: Academic Systems Research Labs, Intel, AMD, Red Hat, Arm, RISC-V International, Industrial Automation Integrators, Bosch] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JINN, RUST, OSDEV, SIMD, Microkernel Architecture, SIMD Vectorization] [Evidências visuais: Jinn OS Glossary — Microkernel, Ring 3, Zero-Idle and jhcs-rs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>microkernel-security</category>
+      <category>zero-idle-efficiency</category>
+      <category>compute-lab</category>
+      <category>efficiency-lab</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Zero-Copy IPC</category>
+      <category>JINN</category>
+      <category>JINN OS</category>
+      <category>MICROKERNEL</category>
+      <category>RUST</category>
+      <category>OSDEV</category>
+      <category>SIMD</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>fix(ci): revert incomplete FAT32 simulator guards</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/ed6029f62df2c8198e6388debade2a05d8e601ec</link>
+      <guid isPermaLink="false">ed6029f62df2c8198e6388debade2a05d8e601ec</guid>
+      <pubDate>Thu, 3 Dec 2026 18:32:39 -0300</pubDate>
+      <description>Restore the host FAT32 simulator's original writable behavior; keep the Ext2 opt-in guards.
+
+Validated: diff check only. Host tests and CI remain pending.
+
+Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Industrial Automation Integrators, Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Fault-Tolerant VFS Persistence, Microkernel Architecture, W^X Memory Enforcement, Ring 3 Driver Isolation, Supply-Chain Integrity] [Evidências visuais: fix(ci): revert incomplete FAT32 simulator guards (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>architecture-rfcs</category>
+      <category>Fault-Tolerant VFS Persistence</category>
+      <category>Microkernel Architecture</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
@@ -691,25 +1016,12 @@ Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecos
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/9af8efd02571aff9911e6e8bd6d8eb9ecfa86e04</link>
       <guid isPermaLink="false">9af8efd02571aff9911e6e8bd6d8eb9ecfa86e04</guid>
       <pubDate>Fri, 27 Nov 2026 00:03:28 -0300</pubDate>
-      <description>fix(tls,x509,browser): fix RFC 8017 RSA-PSS maskedDB check, stream unlimited SANs and allow scheme-less HTTP fallback [announce] [Ecossistemas &amp; Menções: Cloudflare, Sovereign Public Infrastructure, Akamai, Google, Huawei, RISC-V International, LF Edge, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, security-lab, architecture-rfcs, TLS 1.3 Cryptography, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution] [Evidências visuais: fix(tls,x509,browser): fix RFC 8017 RSA-PSS maskedDB check, stream unlimited SANs and allow scheme-less HTTP fallback [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <description>---END--- [Ecossistemas &amp; Menções: Cloudflare, Sovereign Public Infrastructure, Akamai, Google, Huawei, RISC-V International, LF Edge, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, security-lab, architecture-rfcs, TLS 1.3 Cryptography, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution] [Evidências visuais: fix(tls,x509,browser): fix RFC 8017 RSA-PSS maskedDB check, stream unlimited SANs and allow scheme-less HTTP fallback [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
       <category>fastpath-ipc-net</category>
       <category>security-lab</category>
       <category>architecture-rfcs</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Zero-Copy IPC</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>feat(kernel,apic,web): implement tickless LAPIC one-shot timer and publish benchmarks [announce]</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/89a62a009e55832270c9b61e54b9162e4c24db62</link>
-      <guid isPermaLink="false">89a62a009e55832270c9b61e54b9162e4c24db62</guid>
-      <pubDate>Thu, 26 Nov 2026 23:34:39 -0300</pubDate>
-      <description>---END--- [Ecossistemas &amp; Menções: Intel, Academic Systems Research Labs, AMD, Arm, Qualcomm, Siemens, Bosch, STMicroelectronics] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, efficiency-lab, Deterministic Scheduling, Energy-Proportional Computing, SMP Per-CPU Accounting, Lazy TTL Cache Evaluation] [Evidências visuais: feat(kernel,apic,web): implement tickless LAPIC one-shot timer and publish benchmarks [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>zero-idle-efficiency</category>
-      <category>performance-lab</category>
-      <category>efficiency-lab</category>
-      <category>Deterministic Scheduling</category>
-      <category>Energy-Proportional Computing</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
   </channel>

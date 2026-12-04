@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>no_std SIMD, jhcs-rs and the Jinn Browser</title>
+  <meta name="description" content="What the Jinn source proves about FXSAVE, AVX state, browser image decoding and the separate jhcs-rs project.">
+  <meta name="keywords" content="Jinn, Jinn OS, Rust, no_std, SIMD, AVX2, FMA, jhcs-rs, Jinn Browser">
+  <meta name="author" content="Geovane da Conceição Estanislau">
+  <meta name="article:tag" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, SIMD">
+  <meta name="evidence" content="src/fpu.rs,src/scheduler.rs,docs/JINN_ARCHITECTURE_CURRENT_STATE.md,apps/ola-mundo/src/browser.rs,apps/jhcs-daemon/Cargo.toml">
+  <link rel="canonical" href="https://jinn-os.dev.br/architecture/no-std-simd-jhcs-browser.html">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/architecture/no-std-simd-jhcs-browser.html">
+  <meta property="og:title" content="no_std SIMD, jhcs-rs and the Jinn Browser">
+  <meta property="og:description" content="A source-bounded account of Jinn FPU state, browser decoding and external jhcs-rs claims.">
+  <link rel="stylesheet" href="/entity-pages.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://jinn-os.dev.br/architecture/no-std-simd-jhcs-browser.html#article",
+    "headline": "no_std SIMD, jhcs-rs and the Jinn Browser",
+    "description": "A source-bounded explanation of FXSAVE state, AVX limitations, browser image decoding and the external jhcs-rs project.",
+    "mainEntityOfPage": {"@id": "https://jinn-os.dev.br/architecture/no-std-simd-jhcs-browser.html"},
+    "about": [{"@type": "Thing", "name": "SIMD"}, {"@type": "Thing", "name": "Rust no_std"}],
+    "author": {"@id": "https://jinn-os.dev.br/#author"}
+  }
+  </script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
+</head>
+<body>
+  <header class="site-header"><nav aria-label="Primary">
+    <a class="brand" href="/">Jinn OS</a><a href="/what-is-jinn/">What is Jinn?</a>
+    <a href="/architecture/">Architecture</a><a href="/engineering/">Engineering</a><a href="/glossary/">Glossary</a>
+  </nav></header>
+  <main>
+    <p class="breadcrumbs"><a href="/what-is-jinn/">Jinn</a> / <a href="/architecture/">Architecture</a> / SIMD</p>
+    <p class="eyebrow">FPU context, browser decoding and external compute library</p>
+    <h1>SIMD in no_std Rust: Jinn, jhcs-rs and the browser</h1>
+    <p>These are related but separate topics. The Jinn repository contains kernel FPU/SSE context handling and a Ring 3 browser application. <code>jhcs-rs</code> is a separate project referenced by the Jinn compute daemon; its implementation is not vendored here. The distinctions below avoid attributing external library kernels to the browser or kernel.</p>
+
+    <h2>FPU context in the kernel</h2>
+    <p>The kernel defines a 512-byte, 16-byte-aligned <code>FpuState</code> and uses <code>FXSAVE64</code>/<code>FXRSTOR64</code> in user-task context paths. FXSAVE preserves x87, MMX and XMM/SSE state. It does <strong>not</strong> preserve AVX YMM upper halves. The source documents XSAVE/AVX context support as future work, so it would be incorrect to claim that AVX state is currently isolated across task switches.</p>
+    <p>CPUID feature detection and benchmarks for AVX2/FMA instructions do not, on their own, prove that all user tasks can safely retain AVX state across preemption. Instruction availability, OS enablement, save/restore coverage and workload tests are separate requirements.</p>
+
+    <h2>What can be said about jhcs-rs</h2>
+    <p>The project manifests reference the JHCS crates through a sibling or external repository; the jhcs-rs source is not part of this checkout. Jinn's own repository therefore cannot independently verify its current API or internal implementation. The names <code>conv2d_f32</code> and <code>reduce_sum_f32</code> were not found in the checked-in Jinn source and are not presented here as confirmed public APIs.</p>
+    <p>To publish implementation-level claims about AVX2/FMA kernels, link the exact jhcs-rs source revision, feature dispatch, scalar fallback and tests. Do not infer the browser uses those kernels merely because both projects involve SIMD.</p>
+
+    <h2>Jinn Browser image decoding</h2>
+    <p>The integrated Ring 3 browser code in <code>apps/ola-mundo/src/browser.rs</code> includes image decoding paths such as PPM and BMP. That is evidence of decoder code in the user application; it is not evidence that decoding or image scaling is SIMD-accelerated. The separate <code>browser/jinn-browser</code> host runner should also not be conflated with the <code>no_std</code> Ring 3 app.</p>
+
+    <h2>Safe, reproducible claims</h2>
+    <ul>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/src/fpu.rs"><code>src/fpu.rs</code></a> defines FXSAVE64 state layout and primitives.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/src/scheduler.rs"><code>src/scheduler.rs</code></a> stores task FPU state and calls save/restore on Ring 3 paths.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/JINN_ARCHITECTURE_CURRENT_STATE.md">Current architecture audit</a> records the gap between FXSAVE and AVX state.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/apps/ola-mundo/src/browser.rs">Integrated browser code</a> is the source to inspect for decoding behavior.</li>
+    </ul>
+    <p>For more context, read <a href="/what-is-jinn/">What is Jinn?</a>, <a href="/engineering/">Jinn OS engineering</a> and the <a href="/glossary/">Jinn technical glossary</a>.</p>
+    <div class="notice">The current source does not establish AVX register preservation during context switches, SIMD image scaling in the browser, or the named jhcs-rs functions above.</div>
+  </main>
+  <footer class="site-footer"><nav aria-label="Footer"><a href="/what-is-jinn/">Jinn Microkernel</a><a href="/glossary/">Glossary</a><a href="/architecture/">Jinn OS architecture</a></nav></footer>
+</body>
+</html>
