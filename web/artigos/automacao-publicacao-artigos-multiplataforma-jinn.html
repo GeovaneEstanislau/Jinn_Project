@@ -60,6 +60,71 @@
   <!-- Tailwind CSS & Lucide Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
   <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
   <script type="application/ld+json" id="jinn-techarticle-jsonld">
 {
@@ -264,8 +329,7 @@
         </div>
       </section>
     </article>
-
-          <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
       <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
         <div class="space-y-2">
           <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>

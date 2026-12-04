@@ -31,9 +31,74 @@
     :root{color-scheme:dark;--bg:#080d18;--panel:#111827;--line:#263349;--text:#eef4ff;--muted:#9daac0;--cyan:#67d8ff;--green:#62dfa0}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}a{color:inherit}.wrap{max-width:1120px;margin:auto;padding:0 24px}.top{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center}.top .wrap{display:flex;justify-content:space-between;align-items:center;width:100%}.brand{font-weight:800;text-decoration:none}.nav{display:flex;gap:18px;font-size:14px}.nav a{color:var(--muted);text-decoration:none}.hero{padding:88px 0 72px;border-bottom:1px solid var(--line)}.kicker{color:var(--cyan);font:700 12px ui-monospace,SFMono-Regular,Consolas,monospace;text-transform:uppercase}.hero h1{max-width:850px;font-size:clamp(42px,7vw,72px);line-height:.98;margin:16px 0 24px}.hero p{max-width:720px;color:var(--muted);font-size:20px;line-height:1.6}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}.button{display:inline-block;padding:12px 16px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-weight:700}.button.primary{background:#daf5ff;color:#07111d;border-color:#daf5ff}.button:hover{border-color:var(--cyan)}section{padding:72px 0;border-bottom:1px solid var(--line)}h2{font-size:32px;margin:0 0 12px}section>p{color:var(--muted);max-width:760px;line-height:1.7}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px}.card{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:20px}.card h3{margin:0 0 10px;font-size:17px}.card p{color:var(--muted);font-size:14px;line-height:1.55}.status{display:inline-block;font:700 11px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--green);margin-bottom:10px}.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:28px}.flow div{border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13px}.flow span{display:block;color:var(--cyan);font:700 11px ui-monospace,SFMono-Regular,Consolas,monospace;margin-bottom:8px}.notice{border-left:3px solid #e7b64a;background:#19170e;padding:16px;color:#d9cfac;line-height:1.6}.footer{padding:32px 0;color:var(--muted);font-size:13px}@media(max-width:800px){.grid{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.nav a:not(:first-child){display:none}.hero{padding:56px 0}.hero h1{font-size:44px}}
   </style>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
 </head>
 <body>
-  <header class="top"><div class="wrap"><a class="brand" href="/">Jinn Engineering</a><nav class="nav" aria-label="Primary"><a href="/artigos/">Observatory</a><a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer">GitHub</a><a href="/#win-contact">Collaboration</a></nav></div></header>
+  <header class="top"><div class="wrap"><a class="brand" href="/">Jinn Engineering</a><nav class="nav" aria-label="Primary"><a href="/what-is-jinn/">What is Jinn?</a><a href="/glossary/">Glossary</a><a href="/artigos/">Observatory</a><a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer">GitHub</a><a href="/#win-contact">Collaboration</a></nav></div></header>
   <main>
     <div class="hero"><div class="wrap">
       <div class="kicker">Experimental systems engineering</div>
@@ -99,6 +164,6 @@
       <div class="actions"><a class="button primary" href="/#win-contact">Technical Collaboration</a><a class="button" href="/artigos/">Engineering Observatory</a></div>
     </div></section>
   </main>
-  <footer class="footer"><div class="wrap">Jinn is an experimental engineering project. Results and limitations are documented without commercial certification claims.</div></footer>
+  <footer class="footer"><div class="wrap">Jinn is an experimental engineering project. Results and limitations are documented without commercial certification claims.<nav aria-label="Footer" style="display:flex;gap:18px;margin-top:12px"><a href="/what-is-jinn/">Jinn Microkernel</a><a href="/glossary/">Glossary</a><a href="/architecture/">Architecture of Jinn OS</a></nav></div></footer>
 </body>
 </html>

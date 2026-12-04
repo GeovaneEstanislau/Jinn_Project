@@ -1,13 +1,33 @@
-# Robots.txt — Jinn OS Official Web Portal (https://jinn-os.dev.br)
-# Diretrizes para indexadores e rastreadores (Googlebot, Bingbot, Slurp, etc.)
+# Robots.txt — Jinn OS official portal
+# Public pages and feeds are available to search and AI crawlers.
 
 User-agent: *
 Allow: /
 
-# Feeds de Engenharia e Sindicacao
+# Explicit rules for major search and AI crawlers
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+# Public feeds
 Allow: /feed.xml
 Allow: /rss.xml
 
-# Sitemaps
 Sitemap: https://jinn-os.dev.br/sitemap.xml
-Sitemap: https://jinn-os.dev.br/rss.xml

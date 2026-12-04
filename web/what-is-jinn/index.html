@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O que é Jinn? — Jinn OS, microkernel experimental em Rust</title>
+  <meta name="description" content="Jinn, formalmente Jinn OS, é um projeto experimental de microkernel x86_64 em Rust no_std. Conheça sua arquitetura, estado, testes e limites.">
+  <meta name="keywords" content="Jinn, Jinn OS, microkernel Rust, no_std, x86_64, OSDev, Zero-Idle, jhcs-rs">
+  <meta name="author" content="Geovane da Conceição Estanislau">
+  <meta name="article:tag" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, SIMD">
+  <meta name="evidence" content="docs/ENGINEERING_STATUS_AND_LIMITATIONS.md,docs/strategy/ASSET_PAIN_MATRIX.md,scripts/ci_qemu_boot.py,src/scheduler.rs,src/fpu.rs,apps/ola-mundo/src/browser.rs">
+  <link rel="canonical" href="https://jinn-os.dev.br/what-is-jinn/">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS technical feed" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS RSS" href="https://jinn-os.dev.br/rss.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/what-is-jinn/">
+  <meta property="og:title" content="What is Jinn? The Jinn OS experimental microkernel">
+  <meta property="og:description" content="A bilingual technical guide to Jinn OS, an experimental x86_64 Rust no_std microkernel project.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/entity-pages.css">
+  <script type="application/ld+json" id="jinn-what-is-jinn-schema">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "@id": "https://jinn-os.dev.br/what-is-jinn/#article",
+        "headline": "O que é Jinn? Jinn OS como microkernel experimental em Rust",
+        "description": "Guia técnico bilíngue sobre o projeto Jinn OS, sua arquitetura e limites documentados.",
+        "inLanguage": ["pt-BR", "en-US"],
+        "mainEntityOfPage": {"@id": "https://jinn-os.dev.br/what-is-jinn/"},
+        "author": {"@id": "https://jinn-os.dev.br/#author"},
+        "about": {"@id": "https://jinn-os.dev.br/#jinn-os"}
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://jinn-os.dev.br/what-is-jinn/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "O que é Jinn na computação?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Jinn é o nome curto usado para o projeto Jinn OS: um sistema operacional experimental com microkernel x86_64 escrito em Rust no_std. Esta página trata do projeto de computação, não de entidades culturais ou mitológicas com o mesmo nome."}
+          },
+          {
+            "@type": "Question",
+            "name": "Qual a diferença entre Jinn e Jinn OS?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Jinn é a forma curta; Jinn OS é o nome formal do projeto de sistema operacional neste site."}
+          },
+          {
+            "@type": "Question",
+            "name": "Jinn é escrito em qual linguagem?",
+            "acceptedAnswer": {"@type": "Answer", "text": "O kernel é escrito em Rust no_std, com Assembly x86_64 em partes de baixo nível."}
+          },
+          {
+            "@type": "Question",
+            "name": "Como testar o Jinn no QEMU?",
+            "acceptedAnswer": {"@type": "Answer", "text": "No ambiente Linux documentado pelo repositório, construa com bash scripts/ci_build.sh e execute os cenários do workflow .github/workflows/boot-qemu.yml. O workflow registra os logs seriais e os resultados dos autotestes."}
+          },
+          {
+            "@type": "Question",
+            "name": "O que é a biblioteca jhcs-rs do Jinn?",
+            "acceptedAnswer": {"@type": "Answer", "text": "jhcs-rs é um projeto de computação heterogênea separado, referenciado pelo daemon do Jinn. A documentação o descreve com caminhos CPU escalar, SIMD AVX2/FMA e GPU host wgpu; não é código do microkernel."}
+          },
+          {
+            "@type": "Question",
+            "name": "What is Jinn in computing?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Jinn is the short name used for the Jinn OS project: an experimental x86_64 operating system with a Rust no_std microkernel. This page describes the computing project, not cultural or mythological entities that share the name."}
+          },
+          {
+            "@type": "Question",
+            "name": "What is the difference between Jinn and Jinn OS?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Jinn is the short form; Jinn OS is the formal name of the operating-system project described on this site."}
+          },
+          {
+            "@type": "Question",
+            "name": "What language is Jinn written in?",
+            "acceptedAnswer": {"@type": "Answer", "text": "The kernel is written in Rust no_std, with x86_64 assembly in low-level portions."}
+          },
+          {
+            "@type": "Question",
+            "name": "How can I test Jinn in QEMU?",
+            "acceptedAnswer": {"@type": "Answer", "text": "In the Linux environment documented by the repository, build with bash scripts/ci_build.sh and run the scenarios in .github/workflows/boot-qemu.yml. The workflow records serial logs and self-test results."}
+          },
+          {
+            "@type": "Question",
+            "name": "What is jhcs-rs in the Jinn ecosystem?",
+            "acceptedAnswer": {"@type": "Answer", "text": "jhcs-rs is a separate heterogeneous-computing project referenced by the Jinn daemon. Project documentation describes scalar CPU, AVX2/FMA SIMD and host wgpu paths; it is not part of the microkernel."}
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
+</head>
+<body>
+  <header class="site-header">
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="/">Jinn OS</a>
+      <a href="/engineering/">Engineering</a>
+      <a href="/what-is-jinn/">What is Jinn</a>
+      <a href="/glossary/">Glossary</a>
+      <a href="/artigos/">Reports</a>
+      <a href="https://github.com/GeovaneEstanislau/Jinn_Project">Source</a>
+    </nav>
+  </header>
+  <main>
+    <p class="breadcrumbs"><a href="/">Home</a> / Jinn disambiguation</p>
+    <p class="eyebrow">Jinn / Jinn OS / systems engineering</p>
+    <h1>O que é Jinn?</h1>
+    <div class="answer">
+      <p><strong>Na ciência da computação e engenharia de sistemas, Jinn (formalmente Jinn OS) é um sistema operacional microkernel x86_64 experimental escrito em Rust <code>#![no_std]</code>, com inicialização Limine e experimentos de isolamento Ring 0/Ring 3.</strong> Esta página usa “Jinn” para identificar esse projeto de software. O nome também ocorre em contextos culturais e mitológicos e em outros produtos; não implica relação com eles.</p>
+    </div>
+    <p>Este é um projeto experimental e auditável, não uma certificação de segurança, um kernel de produção ou uma afirmação de desempenho comparativo. O estado e as limitações são publicados no <a href="/engineering/">portal de engenharia do Jinn</a> e nos <a href="/artigos/">relatórios técnicos</a>.</p>
+
+    <section aria-labelledby="architecture-map">
+      <h2 id="architecture-map">Mapa conceitual da arquitetura</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Jinn Kernel: Rust no_std</h3>
+          <p>Kernel x86_64 que inicializa via Limine e implementa paginação, escalonamento, syscalls e IPC. As aplicações e serviços de usuário usam Ring 3; nem todo driver está fora do kernel, pois os drivers de NIC e block também existem em <code>src/drivers/</code>.</p>
+        </article>
+        <article class="card">
+          <h3>Zero-Idle e espera por eventos</h3>
+          <p>O código de idle usa <code>sti; hlt</code> e contabilidade per-CPU. A evidência documentada de 0,00% de CPU ativa é uma medição sob QEMU em CPUs AP ociosas; não é medição de watts ou de hardware físico. O escalonador também mantém limitações de temporizador descritas no relatório de estado.</p>
+        </article>
+        <article class="card">
+          <h3>jhcs-rs: computação separada</h3>
+          <p><code>jhcs-rs</code> é um repositório separado referenciado por <code>apps/jhcs-daemon/Cargo.toml</code>. A documentação do projeto descreve backends escalar, SIMD AVX2/FMA e wgpu em host. Ele não faz parte do kernel Jinn.</p>
+        </article>
+        <article class="card">
+          <h3>Aplicação de navegador e VFS</h3>
+          <p>O navegador integrado a <code>apps/ola-mundo</code> tem implementação Ring 3 <code>#![no_std]</code>; o projeto também mantém crates de browser com runner host. O código de imagem cobre formatos como PPM e BMP. O VFS do kernel contém suporte a FAT32.</p>
+        </article>
+        <article class="card">
+          <h3>Rede e dispositivos</h3>
+          <p>O kernel contém drivers e1000 e VirtIO-Net, além de componentes de IPv4/ARP. O suporte depende do dispositivo e do cenário; não significa que todos os drivers executem em Ring 3.</p>
+        </article>
+        <article class="card">
+          <h3>O que não foi confirmado</h3>
+          <p>Não foi localizada no repositório uma implementação independente chamada “Predictive Engine”, nem os símbolos <code>conv2d_f32</code> e <code>reduce_sum_f32</code>. Esta página não os apresenta como recursos implementados.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="faq-pt">
+      <h2 id="faq-pt">Perguntas frequentes</h2>
+      <h3>O que é Jinn na computação?</h3>
+      <p>Jinn é o nome curto para Jinn OS, projeto experimental de sistema operacional com microkernel Rust no_std para x86_64. Não é uma alegação de identidade com entidades culturais ou bibliotecas não relacionadas.</p>
+      <h3>Qual a diferença entre Jinn e Jinn OS?</h3>
+      <p>Jinn é a forma curta; Jinn OS é o nome formal usado para o projeto de sistema operacional neste site.</p>
+      <h3>Jinn é escrito em qual linguagem?</h3>
+      <p>O kernel usa Rust no_std e Assembly x86_64 em partes de baixo nível.</p>
+      <h3>Como testar o Jinn no QEMU?</h3>
+      <p>Em Linux, use <code>bash scripts/ci_build.sh</code> e execute os cenários definidos em <code>.github/workflows/boot-qemu.yml</code>. Leia os logs seriais e os resultados dos autotestes; a validação em QEMU não equivale a teste em hardware real.</p>
+      <h3>O que é a biblioteca jhcs-rs do Jinn?</h3>
+      <p>É um repositório de computação heterogênea separado, referenciado pelo daemon do projeto. A documentação descreve caminhos de CPU escalar, SIMD AVX2/FMA e GPU via wgpu em host.</p>
+
+      <div class="lang-section" lang="en-US">
+        <p class="lang-label">ENGLISH</p>
+        <h2>What is Jinn?</h2>
+        <p><strong>In computer science and systems engineering, Jinn (formally Jinn OS) is an experimental x86_64 operating system with a Rust <code>#![no_std]</code> microkernel, Limine boot, and Ring 0/Ring 3 isolation experiments.</strong> Here, “Jinn” names this software project. The same word also appears in cultural and mythological contexts and in unrelated products; no relationship is implied.</p>
+        <p>Jinn is an experimental, auditable project—not a security certification, production-kernel claim, or comparative performance claim. See the <a href="/engineering/">Jinn engineering portal</a> and <a href="/artigos/">technical reports</a> for implementation status and limitations.</p>
+        <h3>What is Jinn in computing?</h3>
+        <p>Jinn is the short name for Jinn OS, an experimental x86_64 operating-system project with a Rust no_std microkernel.</p>
+        <h3>What is the difference between Jinn and Jinn OS?</h3>
+        <p>Jinn is the short form; Jinn OS is the formal project name used on this website.</p>
+        <h3>What language is Jinn written in?</h3>
+        <p>The kernel uses Rust no_std and x86_64 assembly in low-level portions.</p>
+        <h3>How can I test Jinn in QEMU?</h3>
+        <p>On Linux, build with <code>bash scripts/ci_build.sh</code> and run the scenarios in <code>.github/workflows/boot-qemu.yml</code>. Review serial logs and self-test results. QEMU validation is not physical-hardware validation.</p>
+        <h3>What is jhcs-rs in the Jinn ecosystem?</h3>
+        <p>It is a separate heterogeneous-computing repository referenced by the project daemon. Its documentation describes scalar CPU, AVX2/FMA SIMD and host wgpu paths.</p>
+      </div>
+    </section>
+    <p class="sources">Sources: <a href="https://github.com/GeovaneEstanislau/Jinn_Project">Jinn Project source</a>, <a href="https://github.com/GeovaneEstanislau/jhcs-rs">jhcs-rs repository</a>, and <a href="/engineering/">engineering status and limitations</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <nav aria-label="Footer navigation">
+      <a href="/what-is-jinn/">Jinn Microkernel</a>
+      <a href="/glossary/">Jinn glossary</a>
+      <a href="/architecture/">Jinn architecture</a>
+      <a href="/feed.xml">Atom feed</a>
+      <a href="/rss.xml">RSS</a>
+    </nav>
+  </footer>
+</body>
+</html>

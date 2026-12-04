@@ -69,6 +69,71 @@
 
   <!-- Estilos Personalizados do Desktop e Cairo-Dock -->
   <link rel="stylesheet" href="style.css">
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
 </head>
 
 <body>
@@ -104,6 +169,10 @@
           </a>
           <span class="text-slate-600">|</span>
           <a href="/engineering/" class="hover:text-cyan-300 transition-colors text-cyan-300">Engineering</a>
+          <span class="text-slate-600">|</span>
+          <a href="/what-is-jinn/" class="hover:text-cyan-300 transition-colors">O que é Jinn?</a>
+          <span class="text-slate-600">|</span>
+          <a href="/glossary/" class="hover:text-cyan-300 transition-colors">Glossário Jinn</a>
           <span class="text-slate-600">|</span>
           <a href="/artigos/?lab=compute-lab" class="hover:text-purple-300 transition-colors text-purple-300">Compute Lab</a>
           <span class="text-slate-600">|</span>
@@ -519,6 +588,27 @@
           <i data-lucide="github" class="w-6 h-6 text-white"></i>
         </div>
         <div class="dock-reflection bg-slate-700"></div>
+      </a>
+      <a href="/what-is-jinn/" class="dock-item" title="O que é Jinn?">
+        <div class="dock-tooltip">Jinn Microkernel</div>
+        <div class="dock-icon bg-cyan-900 border border-cyan-400/30">
+          <i data-lucide="book-open" class="w-6 h-6 text-cyan-200"></i>
+        </div>
+        <div class="dock-reflection bg-cyan-700"></div>
+      </a>
+      <a href="/glossary/" class="dock-item" title="Glossário do Jinn OS">
+        <div class="dock-tooltip">Glossário do Jinn OS</div>
+        <div class="dock-icon bg-indigo-900 border border-indigo-400/30">
+          <i data-lucide="library" class="w-6 h-6 text-indigo-200"></i>
+        </div>
+        <div class="dock-reflection bg-indigo-700"></div>
+      </a>
+      <a href="/architecture/" class="dock-item" title="Arquitetura do Jinn OS">
+        <div class="dock-tooltip">Arquitetura do Jinn OS</div>
+        <div class="dock-icon bg-emerald-900 border border-emerald-400/30">
+          <i data-lucide="network" class="w-6 h-6 text-emerald-200"></i>
+        </div>
+        <div class="dock-reflection bg-emerald-700"></div>
       </a>
     </footer>
 

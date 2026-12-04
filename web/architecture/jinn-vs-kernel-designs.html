@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jinn vs. Monolithic and Microkernel Designs — Architecture Notes</title>
+  <meta name="description" content="A cautious architecture comparison of Jinn OS, Linux, seL4 and Redox, using project source and official documentation rather than performance rankings.">
+  <meta name="keywords" content="Jinn, Jinn OS, Microkernel, Rust, Linux, seL4, Redox, OSDev">
+  <meta name="author" content="Geovane da Conceição Estanislau">
+  <meta name="article:tag" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, SIMD">
+  <meta name="evidence" content="docs/ENGINEERING_STATUS_AND_LIMITATIONS.md,src/main.rs,src/scheduler.rs">
+  <link rel="canonical" href="https://jinn-os.dev.br/architecture/jinn-vs-kernel-designs.html">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/architecture/jinn-vs-kernel-designs.html">
+  <meta property="og:title" content="Jinn vs. Monolithic and Microkernel Designs">
+  <meta property="og:description" content="Architectural categories and evidence boundaries for Jinn OS, Linux, seL4 and Redox.">
+  <link rel="stylesheet" href="/entity-pages.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://jinn-os.dev.br/architecture/jinn-vs-kernel-designs.html#article",
+    "headline": "Jinn vs. Monolithic and Microkernel Designs",
+    "description": "A source-grounded architecture comparison without performance or security rankings.",
+    "mainEntityOfPage": {"@id": "https://jinn-os.dev.br/architecture/jinn-vs-kernel-designs.html"},
+    "about": [{"@type": "Thing", "name": "Microkernel architecture"}, {"@type": "Thing", "name": "Monolithic kernel architecture"}],
+    "author": {"@id": "https://jinn-os.dev.br/#author"}
+  }
+  </script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
+</head>
+<body>
+  <header class="site-header"><nav aria-label="Primary">
+    <a class="brand" href="/">Jinn OS</a><a href="/what-is-jinn/">What is Jinn?</a>
+    <a href="/architecture/">Architecture</a><a href="/engineering/">Engineering</a><a href="/glossary/">Glossary</a>
+  </nav></header>
+  <main>
+    <p class="breadcrumbs"><a href="/what-is-jinn/">Jinn</a> / <a href="/architecture/">Architecture</a> / Design comparison</p>
+    <p class="eyebrow">Architectural taxonomy, not benchmark</p>
+    <h1>Jinn vs. monolithic and microkernel designs</h1>
+    <p>This comparison describes design categories and repository-visible boundaries. It does not rank security, speed, reliability, or completeness. The projects have different goals, scopes, maturity and evidence.</p>
+    <table>
+      <caption>Architecture traits documented by each project's own sources</caption>
+      <thead>
+        <tr><th scope="col">Project / design family</th><th scope="col">Architecture summary</th><th scope="col">What this page can verify</th><th scope="col">Boundary</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Linux — modular monolithic kernel</th>
+          <td>Linux provides in-kernel driver APIs and subsystems; loadable modules can extend kernel functionality.</td>
+          <td>The official kernel documentation describes driver APIs and the driver model.</td>
+          <td>This is a category-level reference, not a Linux-versus-Jinn test or a claim that every Linux component executes in kernel mode.</td>
+        </tr>
+        <tr>
+          <th scope="row">seL4 — microkernel</th>
+          <td>seL4 is documented as a kernel with manuals, APIs, tutorials and verified configurations.</td>
+          <td>The official seL4 documentation portal is the source for kernel capabilities and supported configurations.</td>
+          <td>Formal verification claims apply to specified configurations and artifacts described by seL4, not to Jinn.</td>
+        </tr>
+        <tr>
+          <th scope="row">Redox OS — Rust microkernel-based OS</th>
+          <td>Redox describes itself as a Rust-written, microkernel-based operating system and documents user-space drivers and schemes.</td>
+          <td>Architecture statements link to the Redox project and its book.</td>
+          <td>Redox is an independent project. Similar language or design labels do not imply shared code or equivalent guarantees.</td>
+        </tr>
+        <tr>
+          <th scope="row">Jinn OS — experimental x86_64 Rust microkernel</th>
+          <td>The repository contains a <code>#![no_std]</code> x86_64 kernel, Limine boot, Ring 0/Ring 3 execution, syscalls, scheduling and IPC experiments.</td>
+          <td>Source tree, CI workflow and engineering reports provide implementation and QEMU evidence.</td>
+          <td>Jinn is experimental; it is not formally verified or hardware-certified. Some NIC and block drivers are in kernel source, so “all drivers run in Ring 3” would be inaccurate.</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>How to interpret this table</h2>
+    <p>A “microkernel” label alone does not establish a common architecture. Isolation boundaries, IPC, driver placement, memory management, verification scope and deployment maturity must be compared separately. This page limits Jinn-specific statements to code and reports in the repository.</p>
+    <h2>Project links</h2>
+    <ul>
+      <li><a href="/what-is-jinn/">What is Jinn? — Jinn OS disambiguation</a></li>
+      <li><a href="/engineering/">Jinn Engineering: implementation status and limitations</a></li>
+      <li><a href="https://www.kernel.org/doc/html/latest/driver-api/index.html">Linux kernel driver API documentation</a></li>
+      <li><a href="https://docs.sel4.systems/">Official seL4 documentation</a></li>
+      <li><a href="https://www.redox-os.org/">Redox OS project overview</a> and <a href="https://doc.redox-os.org/book/microkernels.html">Redox microkernel overview</a></li>
+    </ul>
+    <p class="notice">No side-by-side performance benchmark is included. Such a comparison would require matching hardware, configurations, workloads and measurement methods.</p>
+  </main>
+  <footer class="site-footer"><nav aria-label="Footer"><a href="/what-is-jinn/">Jinn Microkernel</a><a href="/glossary/">Glossary</a><a href="/engineering/">Jinn OS engineering</a></nav></footer>
+</body>
+</html>

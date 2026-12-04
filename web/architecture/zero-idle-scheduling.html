@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zero-Idle Scheduling in Jinn OS — HLT, IRQs and Limits</title>
+  <meta name="description" content="Source-grounded explanation of Jinn OS idle-task behavior, HLT, network wait deadlines, QEMU idle measurements and their limitations.">
+  <meta name="keywords" content="Jinn, Jinn OS, Zero-Idle, HLT, scheduler, Rust, OSDev">
+  <meta name="author" content="Geovane da Conceição Estanislau">
+  <meta name="article:tag" content="Jinn, Jinn OS, Microkernel, Rust, OSDev, SIMD">
+  <meta name="evidence" content="src/scheduler.rs,src/net/mod.rs,src/smp.rs,docs/ENGINEERING_STATUS_AND_LIMITATIONS.md,docs/strategy/ASSET_PAIN_MATRIX.md">
+  <link rel="canonical" href="https://jinn-os.dev.br/architecture/zero-idle-scheduling.html">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/architecture/zero-idle-scheduling.html">
+  <meta property="og:title" content="Zero-Idle Scheduling in Jinn OS">
+  <meta property="og:description" content="HLT idle behavior and QEMU measurement boundaries in the Jinn OS source.">
+  <link rel="stylesheet" href="/entity-pages.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://jinn-os.dev.br/architecture/zero-idle-scheduling.html#article",
+    "headline": "Zero-Idle Scheduling in Jinn OS",
+    "description": "A code-grounded description of HLT idle loops, interrupt wakeups, network deadlines and measurement caveats.",
+    "mainEntityOfPage": {"@id": "https://jinn-os.dev.br/architecture/zero-idle-scheduling.html"},
+    "about": [{"@type": "Thing", "name": "Event-driven scheduling"}, {"@type": "Thing", "name": "HLT instruction"}],
+    "author": {"@id": "https://jinn-os.dev.br/#author"}
+  }
+  </script>
+<!-- Jinn OS canonical entity graph: start -->
+<script type="application/ld+json" id="jinn-canonical-entity-graph">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://jinn-os.dev.br/#author",
+      "name": "Geovane da Conceição Estanislau",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jinn-os.dev.br/#jinn-os",
+      "name": "Jinn OS",
+      "alternateName": [
+        "Jinn",
+        "Jinn Microkernel",
+        "Jinn Project",
+        "Jinn Operating System",
+        "Jinn Rust OS"
+      ],
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "x86_64 bare metal, QEMU, and VirtualBox",
+      "programmingLanguage": [
+        "Rust",
+        "Assembly x86_64"
+      ],
+      "description": "Jinn (formally Jinn OS) is an experimental x86_64 Rust #![no_std] microkernel project. Its documented components include Ring 0/Ring 3 isolation, event-oriented HLT idle behavior, the separate jhcs-rs SIMD compute project, and a native Ring 3 browser application. No separate Predictive Engine implementation is verified in this repository. Jinn (formalmente Jinn OS) e um projeto experimental de microkernel x86_64 em Rust #![no_std], com isolamento Ring 0/Ring 3, comportamento idle orientado a eventos, computacao SIMD jhcs-rs e aplicacao de navegador em Ring 3. Nao foi verificada neste repositorio uma implementacao separada chamada Predictive Engine.",
+      "softwareRequirements": "x86_64 CPU and Limine bootloader; AVX2/FMA are optional for applicable jhcs-rs SIMD paths.",
+      "codeRepository": "https://github.com/GeovaneEstanislau/Jinn_Project",
+      "sameAs": [
+        "https://github.com/GeovaneEstanislau/Jinn_Project",
+        "https://jinn-os.dev.br",
+        "https://jinn-os.dev.br/engineering/",
+        "https://jinn-os.dev.br/rss.xml",
+        "https://jinn-os.dev.br/feed.xml"
+      ],
+      "author": {
+        "@id": "https://jinn-os.dev.br/#author"
+      },
+      "creator": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://jinn-os.dev.br/#website",
+      "url": "https://jinn-os.dev.br/",
+      "name": "Jinn — Jinn OS Microkernel",
+      "alternateName": "Jinn",
+      "inLanguage": [
+        "pt-BR",
+        "en"
+      ],
+      "publisher": {
+        "@id": "https://jinn-os.dev.br/#author"
+      }
+    }
+  ]
+}
+</script>
+<!-- Jinn OS canonical entity graph: end -->
+</head>
+<body>
+  <header class="site-header"><nav aria-label="Primary">
+    <a class="brand" href="/">Jinn OS</a><a href="/what-is-jinn/">What is Jinn?</a>
+    <a href="/architecture/">Architecture</a><a href="/engineering/">Engineering</a><a href="/glossary/">Glossary</a>
+  </nav></header>
+  <main>
+    <p class="breadcrumbs"><a href="/what-is-jinn/">Jinn</a> / <a href="/architecture/">Architecture</a> / Zero-Idle</p>
+    <p class="eyebrow">Event-driven idle behavior</p>
+    <h1>Zero-Idle scheduling and the Predictive Engine claim</h1>
+    <p>In Jinn source, “Zero-Idle” describes an approach to quiescent CPU execution, not a measured reduction in electrical power. The implementation and the published evidence must be read with the timer and QEMU limitations below.</p>
+
+    <h2>Idle loop and wakeups</h2>
+    <p>The scheduler idle task marks a CPU idle, processes selected maintenance work on the BSP, disables interrupts while checking whether work became ready, then uses <code>sti; hlt</code> to sleep until an interrupt. A ready task or reschedule IPI can return a CPU to scheduling work. This is different from continuously spinning in an empty busy loop.</p>
+    <p>Network waiting uses <code>wait_for_rx_or_tick(timeout_ticks)</code>: it registers the waiting task, sleeps it until network work or a timeout, yields, then unregisters and processes pending work. The network path also retains bounded fallback polling while interrupt delivery or DHCP state is not yet established. Therefore “strict polling is never used” would overstate the current implementation.</p>
+
+    <h2>Deadlines, timers and the measurement boundary</h2>
+    <p>Kernel comments and reports describe LAPIC one-shot deadlines and HLT-based idle behavior. The repository's status reports also document remaining periodic PIT activity; not every timer path is fully tickless. The design combines interrupts, task deadlines and limited fallback work rather than a universal predictive timer model.</p>
+    <div class="notice">
+      <strong>Measured claim, scoped:</strong> project documentation reports 0.00% active CPU for idle AP cores in a QEMU TCG <code>-smp 4</code> measurement, based on cycle accounting during an idle window. This does not measure watts, physical CPU C-states, or real-hardware energy savings.
+    </div>
+
+    <h2>Is there a “Predictive Engine”?</h2>
+    <p>No component or source module named “Predictive Engine” was found in the repository search. The scheduler has task states, timer deadlines, and event wakeups; those facts do not establish a separate statistical prediction engine. This page therefore does not describe that name as an implemented subsystem. A future claim should link to the implementing module, algorithm and tests.</p>
+
+    <h2>Evidence to inspect</h2>
+    <ul>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/src/scheduler.rs"><code>src/scheduler.rs</code></a>: idle task and <code>sti; hlt</code>.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/src/net/mod.rs"><code>src/net/mod.rs</code></a>: network wait, deadlines and fallback polling.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/src/smp.rs"><code>src/smp.rs</code></a>: per-CPU cycle and HLT accounting.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md">Engineering status and limitations</a>: QEMU measurement scope.</li>
+      <li><a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/strategy/ASSET_PAIN_MATRIX.md">Project evidence matrix</a>: remaining periodic timer caveat.</li>
+    </ul>
+    <p>For project disambiguation see <a href="/what-is-jinn/">What is Jinn?</a>; for the overall <a href="/engineering/">Jinn OS architecture and status</a>, use the engineering portal.</p>
+  </main>
+  <footer class="site-footer"><nav aria-label="Footer"><a href="/what-is-jinn/">Jinn</a><a href="/glossary/">Glossary</a><a href="/architecture/">Jinn Microkernel architecture</a></nav></footer>
+</body>
+</html>
