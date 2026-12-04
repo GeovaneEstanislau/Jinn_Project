@@ -8,6 +8,20 @@
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <atom:link href="https://jinn-os.dev.br/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas</title>
+      <link>https://jinn-os.dev.br/artigos/jinn-continuity-architecture-investigation.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-jinn-continuity-architecture-investigation</guid>
+      <pubDate>Fri, 04 Dec 2026 12:02:32 -0300</pubDate>
+      <description>Proposta JCA-INV-001 para investigar preservação do trabalho, isolamento de falhas, recuperação controlada e comunicação clara no Jinn OS; não descreve capacidades já implementadas. [Ecossistemas &amp; Menções: AMD, Arm, Red Hat, RISC-V International, Qualcomm, Academic Systems Research Labs, Canonical, Google] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JCA, CONTINUIDADE, TOLERÂNCIA A FALHAS, EXPERIÊNCIA DO USUÁRIO, Microkernel Architecture, Fault-Tolerant VFS Persistence] [Evidências visuais: Jinn Continuity Architecture: investigando continuidade do trabalho durante falhas (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>architecture-rfcs</category>
+      <category>post-mortems</category>
+      <category>Microkernel Architecture</category>
+      <category>Fault-Tolerant VFS Persistence</category>
+      <category>W^X Memory Enforcement</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2</title>
       <link>https://jinn-os.dev.br/artigos/sprint-layout-versao-unica-ps-ext2-jinn-os.html</link>
       <guid isPermaLink="false">jinn-os-artigo-sprint-layout-versao-unica-ps-ext2-jinn-os</guid>
