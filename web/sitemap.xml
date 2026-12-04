@@ -47,7 +47,7 @@
         <news:language>pt-BR</news:language>
       </news:publication>
       <news:publication_date>2026-12-03</news:publication_date>
-      <news:title>Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps</news:title>
+      <news:title>Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2</news:title>
     </news:news>
   </url>
   <url>

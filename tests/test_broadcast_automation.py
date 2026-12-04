@@ -2,6 +2,8 @@ import sys
 import tempfile
 import unittest
 import subprocess
+import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +15,11 @@ from syndicate_broadcast import (
     bluesky_link_facets,
     detect_added_articles,
     format_broadcast_texts,
+    is_announced,
+    mark_announced,
+    syndication_idempotency_key,
+    validate_canonical_url,
+    validate_syndication_payload,
 )
 
 
@@ -92,6 +99,48 @@ class AddedArticleDetectionTests(unittest.TestCase):
             sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
             found = detect_added_articles("0" * 40, sha, repo, articles)
             self.assertEqual(found, [article])
+
+
+class SyndicationValidationTests(unittest.TestCase):
+    def test_google_news_sitemap_structure_and_dates(self):
+        sitemap = ROOT / "web" / "sitemap.xml"
+        root = ET.parse(sitemap).getroot()
+        ns = {
+            "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+            "news": "http://www.google.com/schemas/sitemap-news/0.9",
+        }
+        entries = root.findall(".//sm:url/news:news", ns)
+        self.assertGreater(len(entries), 0)
+        for entry in entries:
+            date_text = entry.findtext("news:publication_date", namespaces=ns)
+            title = entry.findtext("news:title", namespaces=ns)
+            language = entry.findtext("news:publication/news:language", namespaces=ns)
+            publication = entry.find("news:publication", ns)
+            name = publication.findtext("news:name", namespaces=ns) if publication is not None else None
+            self.assertIsNotNone(date_text)
+            self.assertIsNotNone(title)
+            self.assertEqual(language, "pt-BR")
+            self.assertTrue(name)
+            datetime.strptime(date_text, "%Y-%m-%d")
+
+    def test_canonical_url_validation(self):
+        self.assertTrue(validate_canonical_url("https://jinn-os.dev.br/artigos/teste.html"))
+        self.assertFalse(validate_canonical_url("http://jinn-os.dev.br/artigos/teste.html"))
+        self.assertFalse(validate_canonical_url("https://example.com/artigos/teste.html"))
+
+    def test_payload_validation_rejects_external_url(self):
+        errors = validate_syndication_payload("Título", "Resumo", "https://example.com/artigo")
+        self.assertTrue(any("URL canônica" in error for error in errors))
+
+    def test_idempotency_state_is_platform_and_url_specific(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "announced.json"
+            url = "https://jinn-os.dev.br/artigos/teste.html"
+            mark_announced(state, url, "bluesky")
+            self.assertTrue(is_announced(state, url, "bluesky"))
+            self.assertFalse(is_announced(state, url, "mastodon"))
+            key = syndication_idempotency_key(url, "bluesky")
+            self.assertEqual(len(key), 64)
 
 
 if __name__ == "__main__":

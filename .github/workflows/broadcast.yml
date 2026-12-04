@@ -12,6 +12,11 @@ on:
         description: "Caminho do artigo (web/artigos/arquivo.html)"
         required: true
         type: string
+      dry_run:
+        description: "Simular envio sem publicar (recomendado)"
+        required: true
+        default: true
+        type: boolean
       platforms:
         description: "Plataformas separadas por vírgula"
         required: false
@@ -40,15 +45,23 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Restore broadcast idempotency state
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .jinn-broadcast-state.json
+          key: jinn-broadcast-state-v1
+          restore-keys: |
+            jinn-broadcast-state-v1-
+
       - name: Mask credentials
         shell: bash
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MASTODON_BASE_URL: ${{ secrets.MASTODON_BASE_URL }}
+          MASTODON_BASE_URL: ${{ vars.MASTODON_BASE_URL }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
         run: |
           for value in "$DISCORD_WEBHOOK_URL" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$MASTODON_BASE_URL" "$MASTODON_ACCESS_TOKEN" "$BLUESKY_HANDLE" "$BLUESKY_APP_PASSWORD"; do
@@ -104,17 +117,32 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MASTODON_BASE_URL: ${{ secrets.MASTODON_BASE_URL }}
+          MASTODON_BASE_URL: ${{ vars.MASTODON_BASE_URL }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           BROADCAST_DRY_RUN: ${{ vars.BROADCAST_DRY_RUN || 'true' }}
         run: |
           platforms="${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'discord,telegram,mastodon,bluesky,websub' }}"
           dry=""
-          if [ "${BROADCAST_DRY_RUN}" = "true" ]; then dry="--dry-run"; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              dry="--dry-run"
+            else
+              dry=""
+            fi
+          elif [ "${BROADCAST_DRY_RUN}" = "true" ]; then
+            dry="--dry-run"
+          fi
           while IFS= read -r article; do
             [ -n "$article" ] || continue
             echo "## $article" >> "$GITHUB_STEP_SUMMARY"
             python scripts/syndicate_broadcast.py --article "$article" --platforms "$platforms" $dry >> "$GITHUB_STEP_SUMMARY"
           done < /tmp/articles.txt
+
+      - name: Save broadcast idempotency state
+        if: always() && github.run_attempt == 1
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .jinn-broadcast-state.json
+          key: jinn-broadcast-state-v1-${{ github.run_id }}
