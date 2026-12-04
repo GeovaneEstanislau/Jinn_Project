@@ -1003,6 +1003,13 @@ def build_artigos_index(articles):
         desc_esc = html_lib.escape(a["description"])
         tag_esc = html_lib.escape(a["tag"])
         gain_esc = html_lib.escape(a["measurable_gain"])
+        gain_html = (
+            f'\n          <p class="text-[11px] font-mono text-emerald-300/90 mt-2.5 truncate" title="{gain_esc}">\n'
+            f"            {gain_esc}\n"
+            "          </p>"
+            if gain_esc
+            else ""
+        )
 
         lab_buttons = []
         for lab_id in a["labs"]:
@@ -1058,10 +1065,7 @@ def build_artigos_index(articles):
           </h2>
           <p class="text-slate-400 text-sm mt-3 line-clamp-3 leading-relaxed">
             {desc_esc}
-          </p>
-          <p class="text-[11px] font-mono text-emerald-300/90 mt-2.5 truncate" title="{gain_esc}">
-            {gain_esc}
-          </p>
+          </p>{gain_html}
           <div class="flex flex-wrap items-center gap-1 mt-2" title="Ecossistemas relacionados: {ref_line}">
             <span class="text-[10px] font-mono text-slate-500 mr-0.5">Ecossistemas:</span>{mentions_pills_html}
           </div>
