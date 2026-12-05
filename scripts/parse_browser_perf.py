@@ -8,21 +8,37 @@ from pathlib import Path
 
 PERF_RE = re.compile(
     r"\[BROWSER-PERF\]\s+url=(?P<url>\S+)\s+status=(?P<status>\d+)\s+"
-    r"cache=(?P<cache>cold|warm|unknown|none)\s+dns_ms=(?P<dns>\d+)\s+tcp_ms=(?P<tcp>\d+)\s+"
-    r"tls_ms=(?P<tls>\d+)\s+ttfb_ms=(?P<ttfb>\d+)\s+recv_ms=(?P<recv>\d+)\s+"
-    r"parse_ms=(?P<parse>\d+)\s+layout_ms=(?P<layout>\d+)\s+"
-    r"paint_ms=(?P<paint>\d+)\s+total_ms=(?P<total>\d+)\s+bytes=(?P<bytes>\d+)"
+    r"cache=(?P<cache>cold|warm|unknown|none)\s+"
+    r"(?:dns_us=(?P<dns_us>\d+)|dns_ms=(?P<dns_ms>\d+))\s+"
+    r"(?:tcp_us=(?P<tcp_us>\d+)|tcp_ms=(?P<tcp_ms>\d+))\s+"
+    r"(?:tls_us=(?P<tls_us>\d+)|tls_ms=(?P<tls_ms>\d+))\s+"
+    r"(?:ttfb_us=(?P<ttfb_us>\d+)|ttfb_ms=(?P<ttfb_ms>\d+))\s+"
+    r"(?:recv_us=(?P<recv_us>\d+)|recv_ms=(?P<recv_ms>\d+))\s+"
+    r"(?:parse_us=(?P<parse_us>\d+)|parse_ms=(?P<parse_ms>\d+))\s+"
+    r"(?:layout_us=(?P<layout_us>\d+)|layout_ms=(?P<layout_ms>\d+))\s+"
+    r"(?:paint_us=(?P<paint_us>\d+)|paint_ms=(?P<paint_ms>\d+))\s+"
+    r"(?:total_us=(?P<total_us>\d+)|total_ms=(?P<total_ms>\d+))\s+bytes=(?P<bytes>\d+)"
+    r"(?:\s+source=(?P<source>\S+))?"
 )
 MEM_RE = re.compile(
     r"\[BROWSER-MEM\]\s+session_bytes=(?P<session>\d+)\s+dom_bytes=(?P<dom>\d+)\s+"
     r"layout_bytes=(?P<layout>\d+)\s+css_bytes=(?P<css>\d+)\s+"
-    r"window_buf_bytes=(?P<window>\d+)\s+frames_used=(?P<frames_used>\d+)\s+frames_total=(?P<frames_total>\d+)"
+    r"window_buf_bytes=(?P<window>\d+)"
+    r"(?:\s+tab_pool_bytes=(?P<tab_pool>\d+)\s+open_tabs=(?P<open_tabs>\d+)\s+active_tab=(?P<active_tab>\d+))?"
+    r"\s+frames_used=(?P<frames_used>\d+)\s+frames_total=(?P<frames_total>\d+)"
 )
 TRUNC_RE = re.compile(
     r"\[BROWSER-TRUNC\]\s+kind=(?P<kind>\S+)\s+limit=(?P<limit>\d+)\s+url=(?P<url>\S+)"
 )
 
-STAGES = ["dns_ms", "tcp_ms", "tls_ms", "ttfb_ms", "recv_ms", "parse_ms", "layout_ms", "paint_ms", "total_ms", "bytes"]
+STAGES = ["dns_us", "tcp_us", "tls_us", "ttfb_us", "recv_us", "parse_us", "layout_us", "paint_us", "total_us", "bytes"]
+
+
+def metric_us(row, name):
+    value = row.get(f"{name}_us")
+    if value is not None:
+        return int(value)
+    return int(row[f"{name}_ms"]) * 1000
 
 
 def median(values):
@@ -41,21 +57,26 @@ def parse_log(text):
                 "url": row["url"],
                 "status": int(row["status"]),
                 "cache": row["cache"],
-                "dns_ms": int(row["dns"]),
-                "tcp_ms": int(row["tcp"]),
-                "tls_ms": int(row["tls"]),
-                "ttfb_ms": int(row["ttfb"]),
-                "recv_ms": int(row["recv"]),
-                "parse_ms": int(row["parse"]),
-                "layout_ms": int(row["layout"]),
-                "paint_ms": int(row["paint"]),
-                "total_ms": int(row["total"]),
+                "dns_us": metric_us(row, "dns"),
+                "tcp_us": metric_us(row, "tcp"),
+                "tls_us": metric_us(row, "tls"),
+                "ttfb_us": metric_us(row, "ttfb"),
+                "recv_us": metric_us(row, "recv"),
+                "parse_us": metric_us(row, "parse"),
+                "layout_us": metric_us(row, "layout"),
+                "paint_us": metric_us(row, "paint"),
+                "total_us": metric_us(row, "total"),
                 "bytes": int(row["bytes"]),
+                "source": row.get("source") or "page",
             })
             continue
         match = MEM_RE.search(line)
         if match:
-            memory.append({key: int(value) for key, value in match.groupdict().items()})
+            memory.append({
+                key: int(value)
+                for key, value in match.groupdict().items()
+                if value is not None
+            })
             continue
         match = TRUNC_RE.search(line)
         if match:

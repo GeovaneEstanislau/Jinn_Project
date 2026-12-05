@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jinn Browser no QEMU: navegação, abas e sessão</title>
+  <meta name="description" content="Resultados medidos do Jinn Browser em QEMU TCG: navegação HTTP/TLS, quatro abas estáticas e recuperação de sessão, com limites e próximos passos.">
+  <meta name="summary_short" content="Jinn Browser testado em QEMU TCG: HTTP e TLS 1.3 reais, quatro abas em 1.640 bytes e sessão restaurada; a navegação síncrona ainda bloqueia novos inputs.">
+  <meta name="measurable_gain" content="QEMU TCG: HTTP 200 example.com; HTTPS 200 jinn-os.dev.br e kernel.org; 4 abas, tab_pool_bytes=1640; session_bytes=928128; frames_used=8532/124476.">
+  <meta name="evidence" content="web/assets/browser-qemu-browser-perf-evidence.txt,web/assets/browser-example-com.png,web/assets/browser-jinn-os.png,web/assets/browser-kernel-org.png,web/assets/browser-tabs-4.png">
+  <meta name="status" content="published">
+  <meta name="publish" content="true">
+  <meta name="article:tag" content="Jinn Browser, Rust, QEMU, sistemas operacionais, TLS">
+  <meta name="article:published_time" content="2026-12-04T22:46:11-03:00">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/evolucao-jinn-browser-latencia-abas-sessao-38mb.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Jinn Browser no QEMU: navegação, abas e sessão">
+  <meta property="og:description" content="Medições reais de HTTP/TLS, quatro abas e continuidade de sessão no Jinn Browser, com limitações documentadas.">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/evolucao-jinn-browser-latencia-abas-sessao-38mb.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Jinn Browser no QEMU: navegação, abas e sessão",
+    "datePublished": "2026-12-04T22:46:11-03:00",
+    "author": {
+      "@type": "Organization",
+      "name": "Jinn Engineering Observatory"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Jinn Engineering Observatory"
+    },
+    "mainEntityOfPage": "https://jinn-os.dev.br/artigos/evolucao-jinn-browser-latencia-abas-sessao-38mb.html",
+    "description": "Validação observada do Jinn Browser em QEMU TCG, incluindo navegação, abas estáticas e recuperação de sessão."
+  }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "Jinn Browser no QEMU: navegação, abas e sessão",
+  "description": "Resultados medidos do Jinn Browser em QEMU TCG: navegação HTTP/TLS, quatro abas estáticas e recuperação de sessão, com limites e próximos passos.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-04T22:46:11-03:00",
+  "dateModified": "2026-12-04T22:46:11-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Architecture & RFCs",
+    "Security Lab"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/evolucao-jinn-browser-latencia-abas-sessao-38mb.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
+    },
+    {
+      "@type": "Thing",
+      "name": "Deterministic Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "L2/L3 Fast-Path Networking"
+    },
+    {
+      "@type": "Thing",
+      "name": "Three-Tier DNS Resolution"
+    },
+    {
+      "@type": "Thing",
+      "name": "Fault-Tolerant VFS Persistence"
+    },
+    {
+      "@type": "Thing",
+      "name": "Semantic Web & News Indexing"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "Cloudflare"
+    },
+    {
+      "@type": "Thing",
+      "name": "Sovereign Public Infrastructure"
+    },
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
+    {
+      "@type": "Organization",
+      "name": "Huawei"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Organization",
+      "name": "Akamai"
+    },
+    {
+      "@type": "Organization",
+      "name": "Google"
+    },
+    {
+      "@type": "Organization",
+      "name": "RISC-V International"
+    },
+    {
+      "@type": "Organization",
+      "name": "LF Edge"
+    },
+    {
+      "@type": "Organization",
+      "name": "Canonical"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, JINN BROWSER, RUST, QEMU, SISTEMAS OPERACIONAIS, TLS, Microkernel Architecture, TLS 1.3 Cryptography, Deterministic Scheduling, W^X Memory Enforcement, L2/L3 Fast-Path Networking, SPSC Ring Buffer, Zero-Copy IPC, io_uring, HotRouteTable"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900">
+    <div class="max-w-4xl mx-auto px-6 py-4">
+      <a href="/artigos/" class="text-cyan-300">Jinn Engineering Observatory</a>
+      <a href="/feed.xml" class="ml-4 text-amber-300">RSS</a>
+    </div>
+  </header>
+  <main class="max-w-4xl mx-auto px-6 py-10">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="mb-8">
+        <div class="flex flex-wrap gap-2 text-xs font-mono">
+          <span class="rounded-full bg-amber-950 px-3 py-1 text-amber-300">QEMU TCG</span>
+          <span class="rounded-full bg-cyan-950 px-3 py-1 text-cyan-300">Medições observadas</span>
+        </div>
+        <time datetime="2026-12-04">4 de dezembro de 2026</time>
+        <h1 class="text-3xl font-bold text-white">Jinn Browser no QEMU: navegação, abas e sessão</h1>
+        <p class="text-lg text-slate-300">Registro de execução do navegador Ring 3 em QEMU, com e1000, quatro vCPUs e 512 MiB de memória. Os números abaixo vêm do log serial desta execução; resultados sintéticos ou estimativas não foram usados.</p>
+      </div>
+
+      <h2>Ambiente e resultado</h2>
+      <p>A ISO foi inicializada em QEMU 11.1.0 no modo padrão TCG, com <code>-m 512M</code>, <code>-smp 4</code>, rede user-mode e dispositivo Intel e1000. O disco FAT32 foi anexado. Os autotestes de boot incluíram FAT32 (5/5 aprovados) e a auditoria JAHA 1.2 informou discrepância de memória de zero bytes.</p>
+      <p>O navegador buscou <code>http://example.com</code> (HTTP 200), <code>https://jinn-os.dev.br</code> (HTTP 200 sobre TLS 1.3) e <code>https://www.kernel.org</code> (HTTP 200 sobre TLS 1.3). Uma navegação digitada incorretamente para <code>jinnos.dev.br</code> retornou NXDOMAIN e foi excluída dos resultados de páginas válidas.</p>
+
+      <h2>Métricas seriais</h2>
+      <p>Os campos são microsegundos, exceto status e bytes. <code>paint_us</code> com <code>source=interaction</code> mede do evento de navegação até a atualização final da janela, incluindo rede e etapas anteriores — não é uma medida isolada do rasterizador.</p>
+      <table>
+        <thead><tr><th>URL</th><th>Status</th><th>DNS</th><th>TCP</th><th>TLS</th><th>TTFB</th><th>Recepção</th><th>Parse</th><th>Layout</th><th>Input até frame final</th><th>Bytes</th></tr></thead>
+        <tbody>
+          <tr><td>http://example.com</td><td>200</td><td>473785</td><td>44502</td><td>0</td><td>32101</td><td>4817</td><td>16385</td><td>1712</td><td>1912618</td><td>577</td></tr>
+          <tr><td>https://jinn-os.dev.br</td><td>200</td><td>136790</td><td>12621</td><td>111924</td><td>152626</td><td>25317</td><td>50811</td><td>2791</td><td>1157111</td><td>62061</td></tr>
+          <tr><td>https://www.kernel.org</td><td>200</td><td>29584</td><td>14217</td><td>79980</td><td>14143</td><td>2349</td><td>11051</td><td>1935</td><td>1617223</td><td>19360</td></tr>
+        </tbody>
+      </table>
+      <p>A medição posterior de <code>example.com</code> veio do cache local: parse 404 µs, layout 29 µs e input até atualização 33703 µs. Ela não deve ser comparada como carregamento de rede a frio.</p>
+
+      <h2>Abas e continuidade</h2>
+      <p>O log registrou quatro abas abertas e <code>tab_pool_bytes=1640</code>, abaixo do limite de 8 KiB para os descritores estáticos. O processo reportou <code>session_bytes=928128</code>, <code>dom_bytes=783440</code>, <code>layout_bytes=101728</code>, <code>css_bytes=8344</code> e <code>window_buf_bytes=216000</code>. São contadores de buffers do navegador, não uma medição isolada de RSS.</p>
+      <p>Fechei o navegador, iniciei-o novamente e confirmei no serial que <code>last_session.db</code> foi validado e que a ação Restaurar Sessão reabriu os quatro descritores. O estado restaurado tinha <code>about:blank</code> como aba ativa nesta execução; este teste confirma persistência e restauração do estado, não recuperação de uma página remota já renderizada.</p>
+      <figure>
+        <img src="/assets/browser-tabs-4.png" alt="Jinn Browser exibindo quatro abas no QEMU" class="rounded-lg border border-slate-700">
+        <figcaption>Quatro descritores de aba visíveis na janela do navegador em QEMU.</figcaption>
+      </figure>
+
+      <h2>Evidências visuais</h2>
+      <figure>
+        <img src="/assets/browser-example-com.png" alt="Página example.com renderizada no Jinn Browser em QEMU" class="rounded-lg border border-slate-700">
+        <figcaption>Resposta HTTP real de example.com carregada no navegador.</figcaption>
+      </figure>
+      <figure>
+        <img src="/assets/browser-jinn-os.png" alt="Página jinn-os.dev.br carregada com indicador TLS 1.3" class="rounded-lg border border-slate-700">
+        <figcaption>Jinn Observatory servido por HTTPS; a barra mostra o indicador TLS 1.3.</figcaption>
+      </figure>
+      <figure>
+        <img src="/assets/browser-kernel-org.png" alt="Página kernel.org carregada com TLS 1.3" class="rounded-lg border border-slate-700">
+        <figcaption>kernel.org carregado pela conexão HTTPS do navegador.</figcaption>
+      </figure>
+
+      <h2>Limitações e próximos passos</h2>
+      <ul>
+        <li>A navegação e o prefetch continuam síncronos. Durante DNS, conexão ou leitura de recursos, o loop principal não drena os eventos da janela; a prioridade de input durante downloads ainda precisa ser implementada e medida.</li>
+        <li>O valor de <code>paint_us</code> para uma navegação iniciada por input inclui a espera de rede e prefetch. Uma métrica de pintura isolada, separada do tempo input-to-photon, é necessária para comparar renderização.</li>
+        <li>O teste de formulários executado no boot valida codificação URL e construção de POST em buffers fixos; não foi feito envio remoto GET/POST interativo nesta rodada.</li>
+        <li>Os resultados são de QEMU TCG e não caracterizam latência em hardware físico. O HTML testado é limitado pelo motor nativo e não equivale a compatibilidade com navegadores completos.</li>
+      </ul>
+
+      <h2>Aplicações possíveis</h2>
+      <h3>Usos industriais</h3>
+      <p>Um navegador nativo pequeno pode servir como base para interfaces de operação e diagnóstico embarcadas. A adequação a requisitos determinísticos depende de concluir a drenagem de input durante operações de rede e medir jitter no hardware de destino.</p>
+      <h3>Usos domésticos</h3>
+      <p>Abas compactas e restauração local de estado são úteis em máquinas com recursos limitados. As medições atuais confirmam esses mecanismos no QEMU, mas não quantificam consumo em equipamentos domésticos reais.</p>
+      <h3>Usos em servidores</h3>
+      <p>Um console web local pode apoiar diagnóstico e administração. O teste não avaliou exposição a redes de produção, hardening operacional ou carga concorrente; esses itens permanecem fora do resultado demonstrado.</p>
+
+      <p><strong>Conclusão:</strong> esta execução comprovou tráfego HTTP/TLS bem-sucedido, quatro abas estáticas e restauração de sessão em QEMU. Ela também expôs uma lacuna importante: o carregamento síncrono ainda impede resposta imediata a novos eventos durante o fetch. <a href="/assets/browser-qemu-browser-perf-evidence.txt">Trechos de evidência do log serial</a> preservam as métricas e os resultados observados.</p>
+      <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
+          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
+          <a href="/artigos/?eco=fastpath-ipc-net" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-cyan-950/80 border-cyan-700/70 text-cyan-300 hover:border-cyan-400"><span>IPC &amp; Redes Fast-Path</span><span class="opacity-70">&bull; Zero-Copy Ring Buffers &amp; L2/L3 Fast-Path Networking</span></a>
+          <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=Cloudflare" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Cloudflare</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
+          <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
+          <a href="/artigos/?q=Huawei" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Huawei</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Akamai" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Akamai</a>
+          <a href="/artigos/?q=Google" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Google</a>
+          <a href="/artigos/?q=RISC-V+International" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">RISC-V International</a>
+          <a href="/artigos/?q=LF+Edge" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">LF Edge</a>
+          <a href="/artigos/?q=Canonical" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Canonical</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Gateways industriais, coletores SCADA e frotas com links intermitentes via SharedRings SPSC (4096 B), HotRouteTable e diagnóstico de falha por estágio.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Navegação ágil com DNS 3 camadas (/disk/hosts → LRU → upstream) e fallback resiliente de conectividade.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Caminhos críticos IPC lock-free e observabilidade de pilha TCP/TLS 1.3 no_std com inspeção direta por syscalls.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+    </article>
+  </main>
+</body>
+</html>
