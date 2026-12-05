@@ -81,7 +81,9 @@ fn record_duration_ns(slot: &AtomicU64, start: Option<u64>, end: Option<u64>) {
 
 pub const WIN_W: usize = 300;
 pub const WIN_H: usize = 180;
-pub const CLIP_TOP: usize = 27;
+pub const TAB_STRIP_Y: usize = 27;
+pub const TAB_STRIP_HEIGHT: usize = 14;
+pub const CLIP_TOP: usize = TAB_STRIP_Y + TAB_STRIP_HEIGHT;
 
 #[inline(always)]
 pub const fn content_clip_bottom(h: usize) -> usize {
@@ -360,6 +362,7 @@ pub const MAX_DOM_CHILDREN: usize = 16;
 pub struct DomNode {
     pub tag: [u8; 12],
     pub id_attr: [u8; 32],
+    pub name_attr: [u8; 32],
     pub class_attr: [u8; 136],
     pub style_attr: [u8; 96],
     pub href_attr: [u8; 128],
@@ -379,6 +382,7 @@ pub struct DomNode {
     pub box_h: u16,
     pub tag_len: u8,
     pub id_len: u8,
+    pub name_len: u8,
     pub class_len: u8,
     pub style_len: u8,
     pub href_len: u8,
@@ -389,6 +393,8 @@ pub struct DomNode {
     pub text_len: u8,
     pub child_count: u8,
     pub box_bg_fallback: u8,
+    pub input_kind: u8,
+    pub form_method_post: bool,
     pub node_type: DomNodeType,
     pub computed_style: ComputedStyle,
 }
@@ -398,6 +404,7 @@ impl DomNode {
         Self {
             tag: [0; 12],
             id_attr: [0; 32],
+            name_attr: [0; 32],
             class_attr: [0; 136],
             style_attr: [0; 96],
             href_attr: [0; 128],
@@ -417,6 +424,7 @@ impl DomNode {
             box_h: 0,
             tag_len: 0,
             id_len: 0,
+            name_len: 0,
             class_len: 0,
             style_len: 0,
             href_len: 0,
@@ -427,6 +435,8 @@ impl DomNode {
             text_len: 0,
             child_count: 0,
             box_bg_fallback: 0,
+            input_kind: 0,
+            form_method_post: false,
             node_type: DomNodeType::Element,
             computed_style: ComputedStyle::default(),
         }
@@ -441,6 +451,7 @@ impl DomNode {
     #[inline(always)] pub fn child_id(&self, c: usize) -> usize { self.children[c] as usize }
     #[inline(always)] pub fn tag_slice(&self) -> &[u8] { &self.tag[..self.tag_len as usize] }
     #[inline(always)] pub fn id_slice(&self) -> &[u8] { &self.id_attr[..self.id_len as usize] }
+    #[inline(always)] pub fn name_slice(&self) -> &[u8] { &self.name_attr[..self.name_len as usize] }
     #[inline(always)] pub fn class_slice(&self) -> &[u8] { &self.class_attr[..self.class_len as usize] }
     #[inline(always)] pub fn style_slice(&self) -> &[u8] { &self.style_attr[..self.style_len as usize] }
     #[inline(always)] pub fn href_slice(&self) -> &[u8] { &self.href_attr[..self.href_len as usize] }
@@ -3638,6 +3649,35 @@ fn copy_trunc_bytes(dst: &mut [u8], src: &[u8]) -> usize {
     cpy
 }
 
+fn url_encode_component(src: &[u8], dst: &mut [u8]) -> Option<usize> {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut pos = 0usize;
+    for &byte in src {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            if pos >= dst.len() {
+                return None;
+            }
+            dst[pos] = byte;
+            pos += 1;
+        } else if byte == b' ' {
+            if pos >= dst.len() {
+                return None;
+            }
+            dst[pos] = b'+';
+            pos += 1;
+        } else {
+            if dst.len().saturating_sub(pos) < 3 {
+                return None;
+            }
+            dst[pos] = b'%';
+            dst[pos + 1] = HEX[(byte >> 4) as usize];
+            dst[pos + 2] = HEX[(byte & 0x0F) as usize];
+            pos += 3;
+        }
+    }
+    Some(pos)
+}
+
 pub fn parse_html_into_dom(html: &[u8], dom: &mut DomArena, css: &mut MiniCss, js: &mut MiniJsRuntime) {
     parse_html_into_dom_with_base(html, b"", 800, dom, css, js);
 }
@@ -3970,6 +4010,13 @@ pub fn parse_html_into_dom_with_base(
             let mut input_ph_len = 0usize;
             let mut is_input_hidden = false;
             let mut is_input_submit = false;
+            let mut input_kind = if tag_name == b"input" {
+                INPUT_KIND_TEXT
+            } else if tag_name == b"textarea" {
+                INPUT_KIND_TEXTAREA
+            } else {
+                0
+            };
             while i < len && html[i] != b'>' {
                 if html[i] == b'/' && i + 1 < len && html[i + 1] == b'>' {
                     is_self_closing = true;
@@ -3979,6 +4026,9 @@ pub fn parse_html_into_dom_with_base(
                 if is_attr_match(html, i, b"id=") {
                     let a_val = read_html_attr_val(html, &mut i, 3);
                     dom.nodes[node_id].id_len = copy_trunc_u8(&mut dom.nodes[node_id].id_attr, a_val);
+                } else if is_attr_match(html, i, b"name=") {
+                    let a_val = read_html_attr_val(html, &mut i, 5);
+                    dom.nodes[node_id].name_len = copy_trunc_u8(&mut dom.nodes[node_id].name_attr, a_val);
                 } else if is_attr_match(html, i, b"class=") {
                     let a_val = read_html_attr_val(html, &mut i, 6);
                     dom.nodes[node_id].class_len = filter_visual_classes(a_val, &mut dom.nodes[node_id].class_attr);
@@ -3990,6 +4040,9 @@ pub fn parse_html_into_dom_with_base(
                     if a_val.len() > dom.nodes[node_id].href_attr.len() {
                         record_truncation(BrowserTruncation::Href);
                     }
+                    dom.nodes[node_id].href_len = copy_trunc_u8(&mut dom.nodes[node_id].href_attr, a_val);
+                } else if tag_name == b"form" && is_attr_match(html, i, b"action=") {
+                    let a_val = read_html_attr_val(html, &mut i, 7);
                     dom.nodes[node_id].href_len = copy_trunc_u8(&mut dom.nodes[node_id].href_attr, a_val);
                 } else if is_attr_match(html, i, b"srcset=") {
                     let a_val = read_html_attr_val(html, &mut i, 7);
@@ -4031,17 +4084,37 @@ pub fn parse_html_into_dom_with_base(
                     let a_val = read_html_attr_val(html, &mut i, 5);
                     if a_val.eq_ignore_ascii_case(b"hidden") {
                         is_input_hidden = true;
-                    } else if a_val.eq_ignore_ascii_case(b"submit") || a_val.eq_ignore_ascii_case(b"button") {
+                        input_kind = INPUT_KIND_HIDDEN;
+                    } else if a_val.eq_ignore_ascii_case(b"submit") {
                         is_input_submit = true;
+                        input_kind = INPUT_KIND_SUBMIT;
+                    } else if a_val.eq_ignore_ascii_case(b"button") {
+                        is_input_submit = true;
+                        input_kind = 0;
+                    } else if a_val.eq_ignore_ascii_case(b"search") {
+                        input_kind = INPUT_KIND_SEARCH;
+                    } else if a_val.eq_ignore_ascii_case(b"text") {
+                        input_kind = INPUT_KIND_TEXT;
+                    } else {
+                        input_kind = 0;
                     }
+                } else if tag_name == b"form" && is_attr_match(html, i, b"method=") {
+                    let a_val = read_html_attr_val(html, &mut i, 7);
+                    dom.nodes[node_id].form_method_post = a_val.eq_ignore_ascii_case(b"post");
                 } else {
                     i += 1;
                 }
             }
 
+            dom.nodes[node_id].input_kind = input_kind;
             if tag_name == b"input" || tag_name == b"textarea" {
                 if is_input_hidden {
                     dom.nodes[node_id].alt_len = 2;
+                    if input_val_len > 0 {
+                        let cpy = input_val_len.min(dom.nodes[node_id].text.len());
+                        dom.nodes[node_id].text[..cpy].copy_from_slice(&input_val_buf[..cpy]);
+                        dom.nodes[node_id].text_len = cpy as u8;
+                    }
                 } else if input_val_len > 0 {
                     let cpy = input_val_len.min(dom.nodes[node_id].text.len());
                     dom.nodes[node_id].text[..cpy].copy_from_slice(&input_val_buf[..cpy]);
@@ -4124,17 +4197,23 @@ pub fn parse_html_into_dom_with_base(
                 let mut norm_buf = [0u8; 192];
                 let norm_len = normalize_html_text(&text_buf[..t_idx], &mut norm_buf).min(191);
                 if norm_len > 0 {
-                    if let Some(text_id) = dom.alloc_node(DomNodeType::Text) {
+                    let parent_id = parent_stack[stack_depth - 1];
+                    if dom.nodes[parent_id].tag_slice() == b"textarea" {
+                        if dom.nodes[parent_id].text_len == 0 {
+                            dom.nodes[parent_id].text[..norm_len].copy_from_slice(&norm_buf[..norm_len]);
+                            dom.nodes[parent_id].text_len = norm_len as u8;
+                            dom.nodes[parent_id].alt_len = 0;
+                        }
+                    } else if let Some(text_id) = dom.alloc_node(DomNodeType::Text) {
                         dom.nodes[text_id].tag[..5].copy_from_slice(b"#text");
                         dom.nodes[text_id].tag_len = 5;
                         dom.nodes[text_id].text[..norm_len].copy_from_slice(&norm_buf[..norm_len]);
                         dom.nodes[text_id].text_len = norm_len as u8;
-                        let pid = parent_stack[stack_depth - 1];
-                        dom.nodes[text_id].set_parent(Some(pid));
-                        if (dom.nodes[pid].child_count as usize) < MAX_DOM_CHILDREN {
-                            let c = dom.nodes[pid].child_count as usize;
-                            dom.nodes[pid].children[c] = text_id as u16;
-                            dom.nodes[pid].child_count += 1;
+                        dom.nodes[text_id].set_parent(Some(parent_id));
+                        if (dom.nodes[parent_id].child_count as usize) < MAX_DOM_CHILDREN {
+                            let c = dom.nodes[parent_id].child_count as usize;
+                            dom.nodes[parent_id].children[c] = text_id as u16;
+                            dom.nodes[parent_id].child_count += 1;
                         }
                         css.resolve(&mut dom.nodes[text_id]);
                     }
@@ -6063,6 +6142,11 @@ pub enum BrowserAction {
     Back,
     Forward,
     Reload,
+    NewTab,
+    SwitchTab(usize),
+    RestoreSession,
+    FocusInput(usize),
+    SubmitForm(usize),
     NavigateTarget([u8; 128], usize),
     JsAction(usize),
     FocusAddress,
@@ -6072,6 +6156,98 @@ pub enum BrowserAction {
     SetWallpaper([u8; 128], usize),
     SaveWallpaper([u8; 128], usize),
 }
+
+pub const FORM_BODY_CAPACITY: usize = 256;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum FormSubmissionMethod {
+    Get,
+    Post,
+}
+
+#[derive(Clone, Copy)]
+pub struct FormSubmission {
+    pub method: FormSubmissionMethod,
+    pub target_len: usize,
+    pub body_len: usize,
+}
+
+const INPUT_KIND_TEXT: u8 = 1;
+const INPUT_KIND_SEARCH: u8 = 2;
+const INPUT_KIND_TEXTAREA: u8 = 3;
+const INPUT_KIND_SUBMIT: u8 = 4;
+const INPUT_KIND_HIDDEN: u8 = 5;
+
+pub const MAX_BROWSER_TABS: usize = 4;
+const TAB_BUTTON_WIDTH: usize = 52;
+const TAB_BUTTON_GAP: usize = 3;
+const TAB_BUTTON_START_X: usize = 4;
+const TAB_NEW_BUTTON_X: usize = 228;
+const TAB_RESTORE_BUTTON_X: usize = 255;
+
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BrowserTabSecurityStatus {
+    Local,
+    Http,
+    Tls13,
+    HttpFallback,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct BrowserTabDescriptor {
+    pub url: [u8; 128],
+    pub url_len: u16,
+    pub title: [u8; 64],
+    pub title_len: u8,
+    pub scroll_y: u32,
+    pub security_status: BrowserTabSecurityStatus,
+    pub is_open: bool,
+}
+
+impl BrowserTabDescriptor {
+    pub const fn empty() -> Self {
+        Self {
+            url: [0; 128],
+            url_len: 0,
+            title: [0; 64],
+            title_len: 0,
+            scroll_y: 0,
+            security_status: BrowserTabSecurityStatus::Local,
+            is_open: false,
+        }
+    }
+
+    fn set_url(&mut self, url: &[u8]) {
+        let len = url.len().min(self.url.len().saturating_sub(1));
+        self.url = [0; 128];
+        self.url[..len].copy_from_slice(&url[..len]);
+        self.url_len = len as u16;
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct BrowserTabPool {
+    pub entries: [BrowserTabDescriptor; MAX_BROWSER_TABS],
+    pub count: u8,
+    pub active: u8,
+}
+
+impl BrowserTabPool {
+    pub const fn new() -> Self {
+        Self {
+            entries: [BrowserTabDescriptor::empty(); MAX_BROWSER_TABS],
+            count: 1,
+            active: 0,
+        }
+    }
+}
+
+pub const BROWSER_TAB_POOL_BYTES: usize = core::mem::size_of::<BrowserTabPool>();
+const _: [(); 1] = [(); (BROWSER_TAB_POOL_BYTES < 8 * 1024) as usize];
+pub const BROWSER_TAB_STORAGE_BYTES: usize = BROWSER_TAB_POOL_BYTES * 2;
+const _: [(); 1] = [(); (BROWSER_TAB_STORAGE_BYTES < 8 * 1024) as usize];
 
 // ── Sessão Interativa do Navegador ────────────────────────────────────────────
 
@@ -6090,6 +6266,7 @@ pub struct BrowserSession {
     pub address_selected: bool,
     pub address_edit: [u8; 128],
     pub address_edit_len: usize,
+    focused_input_node: u16,
     pub scroll_y: usize,
     pub max_scroll: usize,
     pub dragging_scrollbar: bool,
@@ -6105,6 +6282,10 @@ pub struct BrowserSession {
     pub is_loading: bool,
     pub navigation_status: [u8; 64],
     pub navigation_status_len: usize,
+    pub tabs: BrowserTabPool,
+    saved_tabs: BrowserTabPool,
+    restore_session_available: bool,
+    persistence_ready: bool,
     pub page: ParsedPage,
     pub dom: DomArena,
     pub css: MiniCss,
@@ -6130,6 +6311,7 @@ impl BrowserSession {
             address_selected: false,
             address_edit: [0; 128],
             address_edit_len: 0,
+            focused_input_node: u16::MAX,
             scroll_y: 0,
             max_scroll: 0,
             dragging_scrollbar: false,
@@ -6145,6 +6327,10 @@ impl BrowserSession {
             is_loading: false,
             navigation_status: [0; 64],
             navigation_status_len: 0,
+            tabs: BrowserTabPool::new(),
+            saved_tabs: BrowserTabPool::new(),
+            restore_session_available: false,
+            persistence_ready: false,
             page: ParsedPage::new(),
             dom: DomArena::new(),
             css: MiniCss::new(),
@@ -6165,6 +6351,7 @@ impl BrowserSession {
         self.address_selected = false;
         self.address_edit = [0; 128];
         self.address_edit_len = 0;
+        self.focused_input_node = u16::MAX;
         self.scroll_y = 0;
         self.max_scroll = 0;
         self.dragging_scrollbar = false;
@@ -6180,6 +6367,10 @@ impl BrowserSession {
         self.is_loading = false;
         self.navigation_status = [0; 64];
         self.navigation_status_len = 0;
+        self.tabs = BrowserTabPool::new();
+        self.saved_tabs = BrowserTabPool::new();
+        self.restore_session_available = false;
+        self.persistence_ready = false;
         self.page.reset();
         self.dom.reset();
         self.css.reset();
@@ -6197,6 +6388,7 @@ impl BrowserSession {
         self.navigation_status = [0; 64];
         self.navigation_status[..len].copy_from_slice(&status[..len]);
         self.navigation_status_len = len;
+        self.update_active_tab_url();
         true
     }
 
@@ -6206,9 +6398,95 @@ impl BrowserSession {
         self.navigation_status = [0; 64];
         self.navigation_status[..len].copy_from_slice(&status[..len]);
         self.navigation_status_len = len;
+        self.sync_active_tab();
+        self.persist_session_if_ready();
     }
 
-    pub fn init_persistence(&mut self) {
+    fn sync_active_tab(&mut self) {
+        let index = self.tabs.active as usize;
+        if index >= self.tabs.count as usize || index >= MAX_BROWSER_TABS {
+            return;
+        }
+
+        let tab = &mut self.tabs.entries[index];
+        tab.is_open = true;
+        tab.set_url(&self.current_url[..self.current_url_len]);
+        tab.title = [0; 64];
+        let title_len = self.page.title_len.min(tab.title.len());
+        tab.title[..title_len].copy_from_slice(&self.page.title[..title_len]);
+        tab.title_len = title_len as u8;
+        tab.scroll_y = self.scroll_y.min(u32::MAX as usize) as u32;
+        tab.security_status = if self.http_fallback_insecure {
+            BrowserTabSecurityStatus::HttpFallback
+        } else if self.current_url[..self.current_url_len].starts_with(b"https://") {
+            BrowserTabSecurityStatus::Tls13
+        } else if self.current_url[..self.current_url_len].starts_with(b"http://") {
+            BrowserTabSecurityStatus::Http
+        } else {
+            BrowserTabSecurityStatus::Local
+        };
+    }
+
+    fn update_active_tab_url(&mut self) {
+        let index = self.tabs.active as usize;
+        if index < self.tabs.count as usize && index < MAX_BROWSER_TABS {
+            let tab = &mut self.tabs.entries[index];
+            tab.is_open = true;
+            tab.set_url(&self.current_url[..self.current_url_len]);
+        }
+    }
+
+    pub fn active_tab_descriptor(&self) -> Option<BrowserTabDescriptor> {
+        let index = self.tabs.active as usize;
+        if index < self.tabs.count as usize && index < MAX_BROWSER_TABS {
+            Some(self.tabs.entries[index])
+        } else {
+            None
+        }
+    }
+
+    pub fn open_new_tab(&mut self) -> Option<usize> {
+        self.sync_active_tab();
+        let index = self.tabs.count as usize;
+        if index >= MAX_BROWSER_TABS {
+            return None;
+        }
+
+        let mut tab = BrowserTabDescriptor::empty();
+        tab.is_open = true;
+        tab.set_url(b"about:blank");
+        self.tabs.entries[index] = tab;
+        self.tabs.count += 1;
+        self.tabs.active = index as u8;
+        self.set_url(b"about:blank");
+        self.scroll_y = 0;
+        self.http_fallback_insecure = false;
+        self.persist_session_pool();
+        Some(index)
+    }
+
+    pub fn switch_tab(&mut self, index: usize) -> Option<BrowserTabDescriptor> {
+        self.sync_active_tab();
+        if index >= self.tabs.count as usize || index >= MAX_BROWSER_TABS || index == self.tabs.active as usize {
+            return None;
+        }
+
+        self.tabs.active = index as u8;
+        let tab = self.tabs.entries[index];
+        self.set_url(&tab.url[..tab.url_len as usize]);
+        self.scroll_y = tab.scroll_y as usize;
+        self.http_fallback_insecure = tab.security_status == BrowserTabSecurityStatus::HttpFallback;
+        self.persist_session_pool();
+        Some(tab)
+    }
+
+    pub fn restore_active_tab_presentation(&mut self, tab: &BrowserTabDescriptor) {
+        self.scroll_y = (tab.scroll_y as usize).min(self.max_scroll);
+        self.http_fallback_insecure = tab.security_status == BrowserTabSecurityStatus::HttpFallback;
+        self.persist_session_if_ready();
+    }
+
+    pub fn init_persistence(&mut self) -> storage::LastSessionLoadStatus {
         storage::ensure_storage_hierarchy();
         let _ = self.history_store.load();
         let _ = self.cookie_jar.load();
@@ -6216,6 +6494,58 @@ impl BrowserSession {
             self.bookmark_store.init_defaults_if_empty();
             let _ = self.bookmark_store.save();
         }
+        let status = storage::load_last_session(&mut self.saved_tabs);
+        self.restore_session_available = matches!(
+            status,
+            storage::LastSessionLoadStatus::PrimaryValid
+                | storage::LastSessionLoadStatus::BackupRecovered
+                | storage::LastSessionLoadStatus::BackupLoadedRestoreFailed(_)
+        );
+        self.persistence_ready = true;
+        status
+    }
+
+    fn persist_session_pool(&self) {
+        if !self.persistence_ready {
+            return;
+        }
+        if let Err(code) = storage::save_last_session(&self.tabs) {
+            // SAFETY: the print helpers receive static bytes and a scalar value only.
+            unsafe {
+                crate::print_str(b"[BROWSER-SESSION] Falha ao persistir last_session.db: ");
+                crate::print_i64(code);
+                crate::print_str(b"\n");
+            }
+        }
+    }
+
+    fn persist_session_if_ready(&mut self) {
+        if self.persistence_ready {
+            self.sync_active_tab();
+            self.persist_session_pool();
+        }
+    }
+
+    pub fn persist_session_state(&mut self) -> Result<(), i64> {
+        self.sync_active_tab();
+        if self.persistence_ready {
+            storage::save_last_session(&self.tabs)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn restore_saved_session(&mut self) -> Option<BrowserTabDescriptor> {
+        if !self.restore_session_available {
+            return None;
+        }
+        self.tabs = self.saved_tabs;
+        self.restore_session_available = false;
+        let tab = self.tabs.entries[self.tabs.active as usize];
+        self.set_url(&tab.url[..tab.url_len as usize]);
+        self.scroll_y = tab.scroll_y as usize;
+        self.http_fallback_insecure = tab.security_status == BrowserTabSecurityStatus::HttpFallback;
+        Some(tab)
     }
 
     pub fn set_net_iface(&mut self, iface: &[u8]) {
@@ -6297,6 +6627,7 @@ impl BrowserSession {
         let title = self.page.title;
         self.history_store.add_visit(url, &title[..t_len]);
         let _ = self.history_store.save();
+        self.sync_active_tab();
     }
 
     pub fn click_region_target(&self, r: &ClickRegion) -> &[u8] {
@@ -6516,6 +6847,7 @@ impl BrowserSession {
 
     /// Inicia edição da barra de endereços
     pub fn focus_address(&mut self) {
+        self.focused_input_node = u16::MAX;
         self.is_address_focused = true;
         self.address_selected = true;
         self.address_edit = self.current_url;
@@ -6581,6 +6913,226 @@ impl BrowserSession {
         BrowserAction::None
     }
 
+    pub fn has_focused_input(&self) -> bool {
+        self.focused_input_node != u16::MAX
+    }
+
+    fn form_ancestor(&self, mut node_idx: usize) -> Option<usize> {
+        while node_idx < self.dom.node_count {
+            if self.dom.nodes[node_idx].tag_slice() == b"form" {
+                return Some(node_idx);
+            }
+            node_idx = self.dom.nodes[node_idx].parent_idx()?;
+        }
+        None
+    }
+
+    pub fn form_input_key(&mut self, key: u32) -> BrowserAction {
+        let node_idx = self.focused_input_node as usize;
+        if node_idx >= self.dom.node_count {
+            self.focused_input_node = u16::MAX;
+            return BrowserAction::None;
+        }
+        let kind = self.dom.nodes[node_idx].input_kind;
+        if kind != INPUT_KIND_TEXT && kind != INPUT_KIND_SEARCH && kind != INPUT_KIND_TEXTAREA {
+            self.focused_input_node = u16::MAX;
+            return BrowserAction::None;
+        }
+
+        if key == 0x1B || key == 0x01 {
+            self.focused_input_node = u16::MAX;
+        } else if key == 0x09 {
+            for next in node_idx + 1..self.dom.node_count {
+                let next_kind = self.dom.nodes[next].input_kind;
+                if next_kind == INPUT_KIND_TEXT || next_kind == INPUT_KIND_SEARCH || next_kind == INPUT_KIND_TEXTAREA {
+                    self.focused_input_node = next as u16;
+                    return BrowserAction::None;
+                }
+            }
+            self.focused_input_node = u16::MAX;
+        } else if key == 0x0A || key == 0x0D || key == 0x1C {
+            if kind == INPUT_KIND_TEXTAREA {
+                let node = &mut self.dom.nodes[node_idx];
+                let len = node.text_len as usize;
+                if len < node.text.len() - 1 {
+                    node.text[len] = b'\n';
+                    node.text[len + 1] = 0;
+                    node.text_len += 1;
+                    self.recompute_layout();
+                }
+            } else if self.form_ancestor(node_idx).is_some() {
+                return BrowserAction::SubmitForm(node_idx);
+            }
+        } else if key == 0x08 || key == 0x0E {
+            let node = &mut self.dom.nodes[node_idx];
+            if node.alt_len == 1 {
+                node.text = [0; 192];
+                node.text_len = 0;
+                node.alt_len = 0;
+            } else if node.text_len > 0 {
+                node.text_len -= 1;
+                node.text[node.text_len as usize] = 0;
+            }
+            self.recompute_layout();
+        } else if (32..=126).contains(&key) {
+            let node = &mut self.dom.nodes[node_idx];
+            if node.alt_len == 1 {
+                node.text = [0; 192];
+                node.text_len = 0;
+                node.alt_len = 0;
+            }
+            let len = node.text_len as usize;
+            if len < node.text.len() - 1 {
+                node.text[len] = key as u8;
+                node.text[len + 1] = 0;
+                node.text_len += 1;
+                self.recompute_layout();
+            }
+        }
+        BrowserAction::None
+    }
+
+    pub fn build_form_submission(
+        &self,
+        submit_node: usize,
+        target_out: &mut [u8; 128],
+        body_out: &mut [u8; FORM_BODY_CAPACITY],
+    ) -> Option<FormSubmission> {
+        if submit_node >= self.dom.node_count {
+            return None;
+        }
+        let form_idx = self.form_ancestor(submit_node)?;
+        let form = &self.dom.nodes[form_idx];
+        let action = if form.href_len > 0 {
+            form.href_slice()
+        } else {
+            &self.current_url[..self.current_url_len]
+        };
+        let target_len = resolve_relative_url(
+            &self.current_url[..self.current_url_len],
+            action,
+            target_out,
+        );
+        if target_len == 0 || target_len >= target_out.len() {
+            return None;
+        }
+        let target_capacity = target_out.len() - 1;
+
+        let method = if form.form_method_post {
+            FormSubmissionMethod::Post
+        } else {
+            FormSubmissionMethod::Get
+        };
+        let mut body_len = 0usize;
+        let mut query_len = target_len;
+        let mut controls_written = 0usize;
+        for idx in 0..self.dom.node_count {
+            if idx == form_idx || self.form_ancestor(idx) != Some(form_idx) {
+                continue;
+            }
+            let node = &self.dom.nodes[idx];
+            let kind = node.input_kind;
+            let is_submitter = idx == submit_node && kind == INPUT_KIND_SUBMIT;
+            if node.name_len == 0
+                || (kind != INPUT_KIND_TEXT
+                    && kind != INPUT_KIND_SEARCH
+                    && kind != INPUT_KIND_TEXTAREA
+                    && kind != INPUT_KIND_HIDDEN
+                    && !is_submitter)
+            {
+                continue;
+            }
+            if controls_written > 0 {
+                match method {
+                    FormSubmissionMethod::Get => {
+                        if query_len >= target_capacity {
+                            return None;
+                        }
+                        target_out[query_len] = b'&';
+                        query_len += 1;
+                    }
+                    FormSubmissionMethod::Post => {
+                        if body_len >= body_out.len() - 1 {
+                            return None;
+                        }
+                        body_out[body_len] = b'&';
+                        body_len += 1;
+                    }
+                }
+            } else if method == FormSubmissionMethod::Get {
+                if !target_out[..query_len].contains(&b'?') {
+                    if query_len >= target_capacity {
+                        return None;
+                    }
+                    target_out[query_len] = b'?';
+                    query_len += 1;
+                } else {
+                    if query_len >= target_capacity {
+                        return None;
+                    }
+                    target_out[query_len] = b'&';
+                    query_len += 1;
+                }
+            }
+
+            match method {
+                FormSubmissionMethod::Get => {
+                    let remaining = target_capacity.saturating_sub(query_len);
+                    let encoded = url_encode_component(
+                        node.name_slice(),
+                        &mut target_out[query_len..query_len + remaining],
+                    )?;
+                    query_len += encoded;
+                    if query_len >= target_capacity {
+                        return None;
+                    }
+                    target_out[query_len] = b'=';
+                    query_len += 1;
+                    let remaining = target_capacity.saturating_sub(query_len);
+                    let value = if node.alt_len == 1 {
+                        &[][..]
+                    } else {
+                        &node.text[..node.text_len as usize]
+                    };
+                    let encoded = url_encode_component(value, &mut target_out[query_len..query_len + remaining])?;
+                    query_len += encoded;
+                }
+                FormSubmissionMethod::Post => {
+                    let remaining = body_out.len().saturating_sub(body_len);
+                    let encoded = url_encode_component(
+                        node.name_slice(),
+                        &mut body_out[body_len..body_len + remaining],
+                    )?;
+                    body_len += encoded;
+                    if body_len >= body_out.len() {
+                        return None;
+                    }
+                    body_out[body_len] = b'=';
+                    body_len += 1;
+                    let remaining = body_out.len().saturating_sub(body_len);
+                    let value = if node.alt_len == 1 {
+                        &[][..]
+                    } else {
+                        &node.text[..node.text_len as usize]
+                    };
+                    let encoded = url_encode_component(value, &mut body_out[body_len..body_len + remaining])?;
+                    body_len += encoded;
+                }
+            }
+            controls_written += 1;
+        }
+
+        let target_len = match method {
+            FormSubmissionMethod::Get => query_len,
+            FormSubmissionMethod::Post => target_len,
+        };
+        if target_len >= target_out.len() {
+            return None;
+        }
+        target_out[target_len] = 0;
+        Some(FormSubmission { method, target_len, body_len })
+    }
+
     pub fn mark_http_fallback_insecure(&mut self) {
         self.http_fallback_insecure = true;
     }
@@ -6595,6 +7147,7 @@ impl BrowserSession {
         self.dragging_scrollbar = false;
         self.is_address_focused = false;
         self.address_selected = false;
+        self.focused_input_node = u16::MAX;
         self.http_fallback_insecure = false;
         self.downgrade_blocked_count = 0;
         let parse_start = crate::browser_monotonic_ns();
@@ -6648,6 +7201,7 @@ impl BrowserSession {
             let add = delta as usize;
             self.scroll_y = (self.scroll_y + add).min(self.max_scroll);
         }
+        self.persist_session_if_ready();
     }
 
     pub fn scroll_to_track_y(&mut self, pointer_y: usize) {
@@ -6664,6 +7218,7 @@ impl BrowserSession {
         let thumb_travel = track_h.saturating_sub(thumb_h).max(1);
         let rel = pointer_y.saturating_sub(track_y + thumb_h / 2).min(thumb_travel);
         self.scroll_y = (rel * self.max_scroll / thumb_travel).min(self.max_scroll);
+        self.persist_session_if_ready();
     }
 
     /// Hit-testing para cliques do mouse: despacha botões do chrome, barra de endereço, rolagem e links
@@ -6673,6 +7228,30 @@ impl BrowserSession {
         let stage = compute_stage_geometry(w, h);
         let clip_top = stage.viewport_rect.y;
         let clip_bottom = stage.viewport_rect.y + stage.viewport_rect.h;
+
+        if click_y >= TAB_STRIP_Y && click_y < TAB_STRIP_Y + TAB_STRIP_HEIGHT {
+            if self.restore_session_available
+                && click_x >= TAB_RESTORE_BUTTON_X
+                && click_x < TAB_RESTORE_BUTTON_X + 40
+            {
+                return BrowserAction::RestoreSession;
+            }
+            if click_x >= TAB_NEW_BUTTON_X && click_x < TAB_NEW_BUTTON_X + 24 {
+                return BrowserAction::NewTab;
+            }
+            if click_x >= TAB_BUTTON_START_X {
+                let stride = TAB_BUTTON_WIDTH + TAB_BUTTON_GAP;
+                let index = (click_x - TAB_BUTTON_START_X) / stride;
+                let button_x = TAB_BUTTON_START_X + index * stride;
+                if index < self.tabs.count as usize
+                    && click_x < button_x + TAB_BUTTON_WIDTH
+                    && self.switch_tab(index).is_some()
+                {
+                    return BrowserAction::SwitchTab(index);
+                }
+            }
+            return BrowserAction::None;
+        }
 
         // 1. Barra de ferramentas / Chrome (y: 3..24)
         if click_y >= 3 && click_y <= 24 {
@@ -6717,6 +7296,7 @@ impl BrowserSession {
             if self.is_address_focused {
                 self.unfocus_address();
             }
+            self.focused_input_node = u16::MAX;
 
             // Barra de rolagem (track_x = stage.scrollbar_rect.x .. w)
             if click_x >= stage.scrollbar_rect.x.saturating_sub(2) {
@@ -6741,6 +7321,31 @@ impl BrowserSession {
 
             // Hit-test em links e botões interativos (com margem de tolerância de 2px)
             let doc_y = (click_y - clip_top) + self.scroll_y;
+            for idx in 0..self.dom.node_count {
+                let node = &self.dom.nodes[idx];
+                let kind = node.input_kind;
+                let editable = kind == INPUT_KIND_TEXT
+                    || kind == INPUT_KIND_SEARCH
+                    || kind == INPUT_KIND_TEXTAREA;
+                if !editable && kind != INPUT_KIND_SUBMIT {
+                    continue;
+                }
+                let left = node.box_x as usize;
+                let top = node.box_y as usize;
+                if click_x >= left
+                    && click_x < left + node.box_w as usize
+                    && doc_y >= top
+                    && doc_y < top + node.box_h as usize
+                {
+                    if editable {
+                        self.focused_input_node = idx as u16;
+                        return BrowserAction::FocusInput(idx);
+                    }
+                    if self.form_ancestor(idx).is_some() {
+                        return BrowserAction::SubmitForm(idx);
+                    }
+                }
+            }
             for i in 0..self.layout.click_count {
                 let r = &self.layout.click_regions[i];
                 let pad = 2usize;
@@ -6883,6 +7488,96 @@ impl BrowserSession {
             }
         }
 
+        fill_rect(buf, w, h, 0, TAB_STRIP_Y, w, TAB_STRIP_HEIGHT, 0x0011_1827);
+        for index in 0..self.tabs.count as usize {
+            let tab = &self.tabs.entries[index];
+            let x = TAB_BUTTON_START_X + index * (TAB_BUTTON_WIDTH + TAB_BUTTON_GAP);
+            let active = index == self.tabs.active as usize;
+            fill_rounded_rect(
+                buf,
+                w,
+                h,
+                x,
+                TAB_STRIP_Y + 1,
+                TAB_BUTTON_WIDTH,
+                TAB_STRIP_HEIGHT - 2,
+                3,
+                if active { 0x0031_3244 } else { 0x001E_293B },
+            );
+            let mut label = [0u8; 7];
+            label[0] = b'1' + index as u8;
+            label[1] = b':';
+            let title_len = (tab.title_len as usize).min(5);
+            if title_len > 0 {
+                label[2..2 + title_len].copy_from_slice(&tab.title[..title_len]);
+            } else {
+                label[2..5].copy_from_slice(b"New");
+            }
+            font::draw_text_clipped_rect(
+                buf,
+                w,
+                h,
+                x + 4,
+                TAB_STRIP_Y + 3,
+                &label[..if title_len > 0 { title_len + 2 } else { 5 }],
+                if active { 0x00E2_E8F0 } else { 0x0094_A3B8 },
+                None,
+                x + TAB_BUTTON_WIDTH - 3,
+                TAB_STRIP_Y,
+                TAB_STRIP_Y + TAB_STRIP_HEIGHT,
+            );
+        }
+        if self.restore_session_available {
+            fill_rounded_rect(
+                buf,
+                w,
+                h,
+                TAB_RESTORE_BUTTON_X,
+                TAB_STRIP_Y + 1,
+                40,
+                TAB_STRIP_HEIGHT - 2,
+                3,
+                0x0045_3A1D,
+            );
+            font::draw_text_clipped_rect(
+                buf,
+                w,
+                h,
+                TAB_RESTORE_BUTTON_X + 4,
+                TAB_STRIP_Y + 3,
+                b"REST",
+                0x00F9_E2AF,
+                None,
+                TAB_RESTORE_BUTTON_X + 38,
+                TAB_STRIP_Y,
+                TAB_STRIP_Y + TAB_STRIP_HEIGHT,
+            );
+        }
+        fill_rounded_rect(
+            buf,
+            w,
+            h,
+            TAB_NEW_BUTTON_X,
+            TAB_STRIP_Y + 1,
+            22,
+            TAB_STRIP_HEIGHT - 2,
+            3,
+            0x001E_293B,
+        );
+        font::draw_text_clipped_rect(
+            buf,
+            w,
+            h,
+            TAB_NEW_BUTTON_X + 7,
+            TAB_STRIP_Y + 3,
+            b"+",
+            0x0038_BDF8,
+            None,
+            TAB_NEW_BUTTON_X + 19,
+            TAB_STRIP_Y,
+            TAB_STRIP_Y + TAB_STRIP_HEIGHT,
+        );
+
         // 2.5. Pintura immediate-mode de cartões, painéis, inputs e blocos semânticos direto do DomArena (zero array extra de caixas)
         for idx in 0..self.dom.node_count {
             let node = &self.dom.nodes[idx];
@@ -6905,7 +7600,11 @@ impl BrowserSession {
             } else {
                 0
             };
-            let border_color = style.border_color_opt();
+            let border_color = if self.focused_input_node == idx as u16 {
+                Some(0x0038_BDF8)
+            } else {
+                style.border_color_opt()
+            };
             if bg_color == 0 && border_color.is_none() {
                 continue;
             }
@@ -8596,6 +9295,109 @@ pub fn build_http_get_request(parsed: &ParsedHttpUrl, out: &mut [u8]) -> usize {
     pos
 }
 
+pub fn build_http_post_request(parsed: &ParsedHttpUrl, body: &[u8], out: &mut [u8]) -> Option<usize> {
+    let mut pos = 0usize;
+    let mut append = |src: &[u8]| -> bool {
+        let Some(end) = pos.checked_add(src.len()) else {
+            return false;
+        };
+        if end > out.len() {
+            return false;
+        }
+        out[pos..end].copy_from_slice(src);
+        pos = end;
+        true
+    };
+
+    if !append(b"POST ")
+        || !append(&parsed.path[..parsed.path_len])
+        || !append(b" HTTP/1.1\r\nHost: ")
+        || !append(&parsed.host[..parsed.host_len])
+    {
+        return None;
+    }
+    let is_default_port = (!parsed.is_https && parsed.port == 80) || (parsed.is_https && parsed.port == 443);
+    if !is_default_port {
+        if !append(b":") {
+            return None;
+        }
+        let mut port_buf = [0u8; 6];
+        let mut port_val = parsed.port;
+        let mut port_len = 0usize;
+        if port_val == 0 {
+            port_buf[0] = b'0';
+            port_len = 1;
+        } else {
+            let mut reversed = [0u8; 6];
+            let mut count = 0usize;
+            while port_val > 0 {
+                reversed[count] = b'0' + (port_val % 10) as u8;
+                port_val /= 10;
+                count += 1;
+            }
+            while count > 0 {
+                count -= 1;
+                port_buf[port_len] = reversed[count];
+                port_len += 1;
+            }
+        }
+        if !append(&port_buf[..port_len]) {
+            return None;
+        }
+    }
+
+    let mut length_buf = [0u8; 20];
+    let mut length_pos = length_buf.len();
+    let mut value = body.len();
+    if value == 0 {
+        length_pos -= 1;
+        length_buf[length_pos] = b'0';
+    } else {
+        while value > 0 {
+            length_pos -= 1;
+            length_buf[length_pos] = b'0' + (value % 10) as u8;
+            value /= 10;
+        }
+    }
+    if !append(b"\r\nUser-Agent: JinnBrowser/0.4.0 (Jinn OS x86_64; Aladdin Desktop)\r\n")
+        || !append(b"Accept: text/html, text/plain, */*\r\n")
+        || !append(b"Accept-Encoding: identity\r\n")
+        || !append(b"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ")
+        || !append(&length_buf[length_pos..])
+        || !append(b"\r\nConnection: close\r\n\r\n")
+        || !append(body)
+    {
+        return None;
+    }
+    Some(pos)
+}
+
+pub fn self_test_form_encoding_and_post_request() -> bool {
+    let mut encoded = [0u8; 32];
+    let encoded_len = match url_encode_component(b"field name&", &mut encoded) {
+        Some(len) => len,
+        None => return false,
+    };
+    if &encoded[..encoded_len] != b"field+name%26" {
+        return false;
+    }
+
+    let parsed = match parse_http_url(b"https://example.com/submit") {
+        Some(url) => url,
+        None => return false,
+    };
+    let mut request = [0u8; 512];
+    let request_len = match build_http_post_request(&parsed, b"field=hello+world", &mut request) {
+        Some(len) => len,
+        None => return false,
+    };
+    let request = &request[..request_len];
+    request.starts_with(b"POST /submit HTTP/1.1\r\nHost: example.com\r\n")
+        && request.windows(14).any(|window| window == b"Content-Length")
+        && request.ends_with(b"field=hello+world")
+        && build_http_post_request(&parsed, b"body", &mut [0u8; 8]).is_none()
+}
+
 #[derive(Clone, Copy)]
 pub struct HttpResponseHeader {
     pub status_code: u16,
@@ -9574,6 +10376,415 @@ pub mod storage {
 
             if total_read > 0 { Some(total_read) } else { None }
         }
+    }
+
+    pub const LAST_SESSION_PATH: &[u8] = b"/disk/browser/last_session.db";
+    const LAST_SESSION_MAGIC: [u8; 4] = *b"JNS1";
+    const LAST_SESSION_VERSION: u16 = 1;
+    const LAST_SESSION_HEADER_LEN: usize = 12;
+    const LAST_SESSION_ENTRY_LEN: usize = 1 + 2 + 128 + 1 + 64 + 4 + 1;
+    const LAST_SESSION_FILE_LEN: usize =
+        LAST_SESSION_HEADER_LEN + super::MAX_BROWSER_TABS * LAST_SESSION_ENTRY_LEN;
+    const LAST_SESSION_READ_CAPACITY: usize = LAST_SESSION_FILE_LEN + 1;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    pub enum LastSessionLoadStatus {
+        PrimaryValid,
+        BackupRecovered,
+        BackupLoadedRestoreFailed(i64),
+        NotFound,
+        CorruptDiscarded,
+        IoError(i64),
+        CleanupFailed(i64),
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = !0u32;
+        for &byte in bytes {
+            crc ^= byte as u32;
+            for _ in 0..8 {
+                let mask = 0u32.wrapping_sub(crc & 1);
+                crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+            }
+        }
+        !crc
+    }
+
+    fn append_suffix<'a>(path: &[u8], suffix: &[u8], out: &'a mut [u8; 96]) -> Option<&'a [u8]> {
+        let len = path.len().checked_add(suffix.len())?;
+        if len > out.len() {
+            return None;
+        }
+        out[..path.len()].copy_from_slice(path);
+        out[path.len()..len].copy_from_slice(suffix);
+        Some(&out[..len])
+    }
+
+    fn encode_last_session(
+        pool: &super::BrowserTabPool,
+        out: &mut [u8; LAST_SESSION_FILE_LEN],
+    ) -> bool {
+        let count = pool.count as usize;
+        let active = pool.active as usize;
+        if count == 0 || count > super::MAX_BROWSER_TABS || active >= count {
+            return false;
+        }
+        out.fill(0);
+        out[..4].copy_from_slice(&LAST_SESSION_MAGIC);
+        out[4..6].copy_from_slice(&LAST_SESSION_VERSION.to_le_bytes());
+        out[6] = pool.count;
+        out[7] = pool.active;
+
+        let mut offset = LAST_SESSION_HEADER_LEN;
+        for index in 0..super::MAX_BROWSER_TABS {
+            let tab = &pool.entries[index];
+            let url_len = tab.url_len as usize;
+            let title_len = tab.title_len as usize;
+            if index < count {
+                if !tab.is_open
+                    || url_len == 0
+                    || url_len > tab.url.len() - 1
+                    || title_len > tab.title.len()
+                {
+                    return false;
+                }
+            } else if tab.is_open || url_len != 0 || title_len != 0 {
+                return false;
+            }
+            out[offset] = u8::from(tab.is_open);
+            offset += 1;
+            out[offset..offset + 2].copy_from_slice(&tab.url_len.to_le_bytes());
+            offset += 2;
+            out[offset..offset + tab.url.len()].copy_from_slice(&tab.url);
+            offset += tab.url.len();
+            out[offset] = tab.title_len;
+            offset += 1;
+            out[offset..offset + tab.title.len()].copy_from_slice(&tab.title);
+            offset += tab.title.len();
+            out[offset..offset + 4].copy_from_slice(&tab.scroll_y.to_le_bytes());
+            offset += 4;
+            out[offset] = tab.security_status as u8;
+            offset += 1;
+        }
+
+        let checksum = crc32(&out[LAST_SESSION_HEADER_LEN..]);
+        out[8..12].copy_from_slice(&checksum.to_le_bytes());
+        true
+    }
+
+    fn decode_last_session(bytes: &[u8], out: &mut super::BrowserTabPool) -> bool {
+        if bytes.len() != LAST_SESSION_FILE_LEN
+            || bytes[..4] != LAST_SESSION_MAGIC
+            || u16::from_le_bytes([bytes[4], bytes[5]]) != LAST_SESSION_VERSION
+            || u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]])
+                != crc32(&bytes[LAST_SESSION_HEADER_LEN..])
+        {
+            return false;
+        }
+
+        let count = bytes[6] as usize;
+        let active = bytes[7] as usize;
+        if count == 0 || count > super::MAX_BROWSER_TABS || active >= count {
+            return false;
+        }
+
+        let mut pool = super::BrowserTabPool::new();
+        pool.count = count as u8;
+        pool.active = active as u8;
+        let mut offset = LAST_SESSION_HEADER_LEN;
+        for index in 0..super::MAX_BROWSER_TABS {
+            let is_open = match bytes[offset] {
+                0 => false,
+                1 => true,
+                _ => return false,
+            };
+            offset += 1;
+            let url_len = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) as usize;
+            offset += 2;
+            if url_len > pool.entries[index].url.len() - 1 {
+                return false;
+            }
+            pool.entries[index].url.copy_from_slice(&bytes[offset..offset + 128]);
+            pool.entries[index].url_len = url_len as u16;
+            offset += 128;
+            let title_len = bytes[offset] as usize;
+            offset += 1;
+            if title_len > pool.entries[index].title.len() {
+                return false;
+            }
+            pool.entries[index].title.copy_from_slice(&bytes[offset..offset + 64]);
+            pool.entries[index].title_len = title_len as u8;
+            offset += 64;
+            pool.entries[index].scroll_y =
+                u32::from_le_bytes([bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]]);
+            offset += 4;
+            pool.entries[index].security_status = match bytes[offset] {
+                0 => super::BrowserTabSecurityStatus::Local,
+                1 => super::BrowserTabSecurityStatus::Http,
+                2 => super::BrowserTabSecurityStatus::Tls13,
+                3 => super::BrowserTabSecurityStatus::HttpFallback,
+                _ => return false,
+            };
+            offset += 1;
+            if index < count {
+                if !is_open || url_len == 0 {
+                    return false;
+                }
+                pool.entries[index].is_open = true;
+            } else if is_open {
+                return false;
+            }
+        }
+        *out = pool;
+        true
+    }
+
+    fn read_file(path: &[u8], out: &mut [u8]) -> Result<usize, i64> {
+        // SAFETY: `path` and `out` are live user buffers for the duration of each VFS syscall.
+        let fd = unsafe { sys_open(path, O_RDONLY) };
+        if fd < 0 {
+            return Err(fd);
+        }
+
+        let mut total = 0usize;
+        while total < out.len() {
+            // SAFETY: the destination is the remaining initialized writable portion of `out`.
+            let n = unsafe {
+                sys_read(
+                    fd as u64,
+                    out[total..].as_mut_ptr(),
+                    (out.len() - total) as u64,
+                )
+            };
+            if n < 0 {
+                // SAFETY: `fd` was returned by the successful open above.
+                let _ = unsafe { sys_close(fd as u64) };
+                return Err(n);
+            }
+            if n == 0 {
+                break;
+            }
+            let n = n as usize;
+            if n > out.len() - total {
+                // SAFETY: `fd` was returned by the successful open above.
+                let _ = unsafe { sys_close(fd as u64) };
+                return Err(-5);
+            }
+            total += n;
+        }
+
+        // SAFETY: `fd` was returned by the successful open above and is closed exactly once.
+        let close_result = unsafe { sys_close(fd as u64) };
+        if close_result < 0 {
+            return Err(close_result);
+        }
+        Ok(total)
+    }
+
+    fn write_file(path: &[u8], data: &[u8]) -> Result<(), i64> {
+        // SAFETY: `path` and `data` remain valid user buffers during the VFS syscalls.
+        let fd = unsafe { sys_open(path, O_WRONLY | O_CREAT | O_TRUNC) };
+        if fd < 0 {
+            return Err(fd);
+        }
+        let mut written = 0usize;
+        while written < data.len() {
+            // SAFETY: the source slice is bounded to the unwritten suffix of `data`.
+            let n = unsafe {
+                sys_write(
+                    fd as u64,
+                    data[written..].as_ptr(),
+                    (data.len() - written) as u64,
+                )
+            };
+            if n <= 0 || n as usize > data.len() - written {
+                // SAFETY: `fd` was returned by the successful open above.
+                let _ = unsafe { sys_close(fd as u64) };
+                return Err(if n < 0 { n } else { -5 });
+            }
+            written += n as usize;
+        }
+        // SAFETY: `fd` was returned by the successful open above and is closed exactly once.
+        let close_result = unsafe { sys_close(fd as u64) };
+        if close_result < 0 {
+            return Err(close_result);
+        }
+        // SAFETY: the no-argument sync syscall does not dereference user memory.
+        let sync_result = unsafe { sys_sync() };
+        if sync_result < 0 {
+            return Err(sync_result);
+        }
+        Ok(())
+    }
+
+    fn unlink_if_present(path: &[u8]) -> Result<(), i64> {
+        // SAFETY: `path` is a valid borrowed slice for the duration of the unlink syscall.
+        let result = unsafe { sys_unlink(path) };
+        if result >= 0 || result == -2 {
+            Ok(())
+        } else {
+            Err(result)
+        }
+    }
+
+    fn restore_recovered_file(data: &[u8]) -> Result<(), i64> {
+        let mut temp_buf = [0u8; 96];
+        let temp_path = append_suffix(LAST_SESSION_PATH, b".REC", &mut temp_buf).ok_or(-22)?;
+        write_file(temp_path, data)?;
+        unlink_if_present(LAST_SESSION_PATH)?;
+        // SAFETY: both paths are valid, NUL-free slices owned by this function or static storage.
+        let rename_result = unsafe { sys_rename(temp_path, LAST_SESSION_PATH) };
+        if rename_result < 0 {
+            return Err(rename_result);
+        }
+        // SAFETY: the no-argument sync syscall does not dereference user memory.
+        let sync_result = unsafe { sys_sync() };
+        if sync_result < 0 {
+            return Err(sync_result);
+        }
+        Ok(())
+    }
+
+    pub fn save_last_session(pool: &super::BrowserTabPool) -> Result<(), i64> {
+        ensure_storage_hierarchy();
+        let mut data = [0u8; LAST_SESSION_FILE_LEN];
+        if !encode_last_session(pool, &mut data) {
+            return Err(-22);
+        }
+
+        let mut temp_buf = [0u8; 96];
+        let mut backup_buf = [0u8; 96];
+        let temp_path = append_suffix(LAST_SESSION_PATH, b".TMP", &mut temp_buf).ok_or(-22)?;
+        let backup_path = append_suffix(LAST_SESSION_PATH, b".BAK", &mut backup_buf).ok_or(-22)?;
+        write_file(temp_path, &data)?;
+
+        // SAFETY: the path slice is valid during the open syscall.
+        let existing_fd = unsafe { sys_open(LAST_SESSION_PATH, O_RDONLY) };
+        if existing_fd >= 0 {
+            // SAFETY: `existing_fd` is a live descriptor returned by the open above.
+            let close_result = unsafe { sys_close(existing_fd as u64) };
+            if close_result < 0 {
+                let _ = unlink_if_present(temp_path);
+                return Err(close_result);
+            }
+            unlink_if_present(backup_path)?;
+            // SAFETY: both paths are valid NUL-free slices for the duration of the rename syscall.
+            let backup_result = unsafe { sys_rename(LAST_SESSION_PATH, backup_path) };
+            if backup_result < 0 {
+                let _ = unlink_if_present(temp_path);
+                return Err(backup_result);
+            }
+        } else if existing_fd != -2 {
+            let _ = unlink_if_present(temp_path);
+            return Err(existing_fd);
+        }
+
+        // SAFETY: both paths are valid NUL-free slices for the duration of the rename syscall.
+        let rename_result = unsafe { sys_rename(temp_path, LAST_SESSION_PATH) };
+        if rename_result < 0 {
+            let _ = unlink_if_present(temp_path);
+            return Err(rename_result);
+        }
+        // SAFETY: the no-argument sync syscall does not dereference user memory.
+        let sync_result = unsafe { sys_sync() };
+        if sync_result < 0 {
+            return Err(sync_result);
+        }
+        Ok(())
+    }
+
+    pub fn load_last_session(pool: &mut super::BrowserTabPool) -> LastSessionLoadStatus {
+        let mut data = [0u8; LAST_SESSION_READ_CAPACITY];
+        let primary_result = read_file(LAST_SESSION_PATH, &mut data);
+        if let Ok(len) = primary_result {
+            let mut decoded = super::BrowserTabPool::new();
+            if decode_last_session(&data[..len], &mut decoded) {
+                *pool = decoded;
+                return LastSessionLoadStatus::PrimaryValid;
+            }
+        }
+
+        let primary_invalid = matches!(primary_result, Ok(_));
+        let primary_error = match primary_result {
+            Err(code) if code != -2 => Some(code),
+            _ => None,
+        };
+        let mut backup_buf = [0u8; 96];
+        let backup_path = match append_suffix(LAST_SESSION_PATH, b".BAK", &mut backup_buf) {
+            Some(path) => path,
+            None => return LastSessionLoadStatus::IoError(-22),
+        };
+        let backup_result = read_file(backup_path, &mut data);
+        if let Ok(len) = backup_result {
+            let mut decoded = super::BrowserTabPool::new();
+            if decode_last_session(&data[..len], &mut decoded) {
+                *pool = decoded;
+                return match restore_recovered_file(&data[..len]) {
+                    Ok(()) => LastSessionLoadStatus::BackupRecovered,
+                    Err(code) => LastSessionLoadStatus::BackupLoadedRestoreFailed(code),
+                };
+            }
+        }
+
+        if primary_invalid {
+            if let Err(code) = unlink_if_present(LAST_SESSION_PATH) {
+                return LastSessionLoadStatus::CleanupFailed(code);
+            }
+        }
+        if matches!(backup_result, Ok(_)) {
+            if let Err(code) = unlink_if_present(backup_path) {
+                return LastSessionLoadStatus::CleanupFailed(code);
+            }
+        }
+        if primary_invalid || matches!(backup_result, Ok(_)) {
+            // SAFETY: the no-argument sync syscall does not dereference user memory.
+            let sync_result = unsafe { sys_sync() };
+            if sync_result < 0 {
+                return LastSessionLoadStatus::CleanupFailed(sync_result);
+            }
+            return LastSessionLoadStatus::CorruptDiscarded;
+        }
+        if let Some(code) = primary_error {
+            return LastSessionLoadStatus::IoError(code);
+        }
+        match backup_result {
+            Err(code) if code != -2 => LastSessionLoadStatus::IoError(code),
+            _ => LastSessionLoadStatus::NotFound,
+        }
+    }
+
+    pub fn self_test_last_session_codec() -> bool {
+        let mut source = super::BrowserTabPool::new();
+        source.entries[0].is_open = true;
+        source.entries[0].set_url(b"https://jinn-os.dev.br");
+        source.entries[0].title[..4].copy_from_slice(b"Jinn");
+        source.entries[0].title_len = 4;
+        source.entries[0].scroll_y = 123;
+        source.entries[0].security_status = super::BrowserTabSecurityStatus::Tls13;
+        source.count = 2;
+        source.active = 1;
+        source.entries[1].is_open = true;
+        source.entries[1].set_url(b"http://example.com");
+        source.entries[1].security_status = super::BrowserTabSecurityStatus::Http;
+
+        let mut data = [0u8; LAST_SESSION_FILE_LEN];
+        if !encode_last_session(&source, &mut data) {
+            return false;
+        }
+        let mut decoded = super::BrowserTabPool::new();
+        if !decode_last_session(&data, &mut decoded)
+            || decoded.count != source.count
+            || decoded.active != source.active
+            || decoded.entries[0].scroll_y != source.entries[0].scroll_y
+            || decoded.entries[0].security_status != source.entries[0].security_status
+            || decoded.entries[1].url_len != source.entries[1].url_len
+            || decoded.entries[1].url[..decoded.entries[1].url_len as usize]
+                != source.entries[1].url[..source.entries[1].url_len as usize]
+        {
+            return false;
+        }
+        data[LAST_SESSION_HEADER_LEN] ^= 1;
+        !decode_last_session(&data, &mut decoded)
     }
 
     // ── 1. Histórico de Navegação (/disk/browser/history/history.dat) ─────────────
