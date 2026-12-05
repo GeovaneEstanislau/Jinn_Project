@@ -6157,6 +6157,28 @@ pub enum BrowserAction {
     SaveWallpaper([u8; 128], usize),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PendingBrowserInput {
+    None,
+    Navigate {
+        target: [u8; 128],
+        len: usize,
+        input_start_ns: Option<u64>,
+    },
+    SubmitForm {
+        node_idx: usize,
+        input_start_ns: Option<u64>,
+    },
+    Resize {
+        width: usize,
+        height: usize,
+        input_start_ns: Option<u64>,
+    },
+    ToggleFullscreen {
+        input_start_ns: Option<u64>,
+    },
+}
+
 pub const FORM_BODY_CAPACITY: usize = 256;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -6283,6 +6305,7 @@ pub struct BrowserSession {
     pub navigation_status: [u8; 64],
     pub navigation_status_len: usize,
     pub tabs: BrowserTabPool,
+    pub pending_input: PendingBrowserInput,
     saved_tabs: BrowserTabPool,
     restore_session_available: bool,
     persistence_ready: bool,
@@ -6328,6 +6351,7 @@ impl BrowserSession {
             navigation_status: [0; 64],
             navigation_status_len: 0,
             tabs: BrowserTabPool::new(),
+            pending_input: PendingBrowserInput::None,
             saved_tabs: BrowserTabPool::new(),
             restore_session_available: false,
             persistence_ready: false,
@@ -6368,6 +6392,7 @@ impl BrowserSession {
         self.navigation_status = [0; 64];
         self.navigation_status_len = 0;
         self.tabs = BrowserTabPool::new();
+        self.pending_input = PendingBrowserInput::None;
         self.saved_tabs = BrowserTabPool::new();
         self.restore_session_available = false;
         self.persistence_ready = false;

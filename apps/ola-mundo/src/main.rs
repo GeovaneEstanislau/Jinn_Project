@@ -2202,6 +2202,375 @@ enum FetchError {
     TlsHandshakeFailed,
     TlsDecryptFailed,
     RequestTooLarge,
+    CancelledForInput,
+}
+
+struct BrowserInputPump<'a> {
+    session: &'a mut browser::BrowserSession,
+    win_id: usize,
+    frame: &'a mut [u32],
+}
+
+unsafe fn queue_browser_navigation(
+    session: &mut browser::BrowserSession,
+    target: &[u8],
+    input_start_ns: Option<u64>,
+) {
+    if !matches!(session.pending_input, browser::PendingBrowserInput::None) {
+        return;
+    }
+    let len = target.len().min(127);
+    let mut url = [0u8; 128];
+    url[..len].copy_from_slice(&target[..len]);
+    session.pending_input = browser::PendingBrowserInput::Navigate {
+        target: url,
+        len,
+        input_start_ns,
+    };
+}
+
+unsafe fn paint_browser_input_frame(
+    session: &browser::BrowserSession,
+    win_id: usize,
+    frame: &mut [u32],
+    input_start_ns: Option<u64>,
+) {
+    session.render(frame);
+    let update_ret = sys_window_update(win_id, frame);
+    if update_ret < 0 {
+        print_str(b"[BROWSER-INPUT] sys_window_update failed: ");
+        print_i64(update_ret);
+        print_str(b"\n");
+    }
+    let paint_us = elapsed_us(input_start_ns, browser_monotonic_ns());
+    print_str(b"[BROWSER-INPUT-PERF] input_to_photon_us=");
+    print_u64(paint_us);
+    print_str(b"\n");
+}
+
+unsafe fn queue_browser_action_during_fetch(
+    session: &mut browser::BrowserSession,
+    action: browser::BrowserAction,
+    input_start_ns: Option<u64>,
+    win_id: usize,
+    frame: &mut [u32],
+) -> bool {
+    match action {
+        browser::BrowserAction::NavigateTarget(target, len) => {
+            let current = session.current_url;
+            let current_len = session.current_url_len;
+            let mut resolved = [0u8; 128];
+            let resolved_len =
+                browser::resolve_relative_url(&current[..current_len], &target[..len], &mut resolved);
+            session.push_back_current();
+            session.history_fwd_count = 0;
+            queue_browser_navigation(session, &resolved[..resolved_len], input_start_ns);
+            true
+        }
+        browser::BrowserAction::Back => {
+            if let Some((target, len)) = session.go_back() {
+                let target_copy = target;
+                queue_browser_navigation(session, &target_copy[..len], input_start_ns);
+                return true;
+            }
+            false
+        }
+        browser::BrowserAction::Forward => {
+            if let Some((target, len)) = session.go_forward() {
+                let target_copy = target;
+                queue_browser_navigation(session, &target_copy[..len], input_start_ns);
+                return true;
+            }
+            false
+        }
+        browser::BrowserAction::Reload => {
+            let target = session.current_url;
+            let len = session.current_url_len;
+            if len > 0 {
+                queue_browser_navigation(session, &target[..len], input_start_ns);
+                return true;
+            }
+            false
+        }
+        browser::BrowserAction::NewTab => {
+            if session.open_new_tab().is_some() {
+                let target = session.current_url;
+                let len = session.current_url_len;
+                queue_browser_navigation(session, &target[..len], input_start_ns);
+                return true;
+            }
+            false
+        }
+        browser::BrowserAction::SwitchTab(_) => {
+            if let Some(tab) = session.active_tab_descriptor() {
+                let len = tab.url_len as usize;
+                if len > 0 {
+                    queue_browser_navigation(session, &tab.url[..len], input_start_ns);
+                    return true;
+                }
+            }
+            false
+        }
+        browser::BrowserAction::RestoreSession => {
+            if let Some(tab) = session.restore_saved_session() {
+                let len = tab.url_len as usize;
+                if len > 0 {
+                    queue_browser_navigation(session, &tab.url[..len], input_start_ns);
+                    return true;
+                }
+            }
+            false
+        }
+        browser::BrowserAction::SubmitForm(node_idx) => {
+            session.pending_input = browser::PendingBrowserInput::SubmitForm {
+                node_idx,
+                input_start_ns,
+            };
+            true
+        }
+        browser::BrowserAction::ToggleFullscreen | browser::BrowserAction::ExitFullscreen => {
+            session.pending_input =
+                browser::PendingBrowserInput::ToggleFullscreen { input_start_ns };
+            true
+        }
+        browser::BrowserAction::FocusAddress
+        | browser::BrowserAction::FocusInput(_)
+        | browser::BrowserAction::Scroll(_)
+        | browser::BrowserAction::JsAction(_)
+        | browser::BrowserAction::SetWallpaper(_, _)
+        | browser::BrowserAction::SaveWallpaper(_, _)
+        | browser::BrowserAction::None => {
+            match action {
+                browser::BrowserAction::FocusAddress | browser::BrowserAction::FocusInput(_) => {}
+                browser::BrowserAction::Scroll(delta) => session.scroll_by(delta),
+                browser::BrowserAction::JsAction(node_idx) => {
+                    let _ = session.dispatch_js_click(node_idx);
+                }
+                browser::BrowserAction::SetWallpaper(target, len)
+                | browser::BrowserAction::SaveWallpaper(target, len) => {
+                    apply_wallpaper_action(&target[..len]);
+                }
+                _ => {}
+            }
+            paint_browser_input_frame(session, win_id, frame, input_start_ns);
+            false
+        }
+    }
+}
+
+unsafe fn pump_browser_input(pump: &mut BrowserInputPump<'_>) -> bool {
+    if !matches!(pump.session.pending_input, browser::PendingBrowserInput::None) {
+        return true;
+    }
+
+    let mut event = ClientWindowEvent::default();
+    for _ in 0..16 {
+        let polled = sys_window_poll_event(pump.win_id, &mut event);
+        if polled <= 0 {
+            break;
+        }
+        let input_start_ns = browser_monotonic_ns();
+        match event.event_type {
+            EVENT_WINDOW_CLOSE => {
+                save_browser_session_on_exit(pump.session);
+                let _ = sys_window_close(pump.win_id);
+                sys_exit(0);
+            }
+            EVENT_WINDOW_RESIZE => {
+                let width = event.x.max(0) as usize;
+                let height = event.y.max(0) as usize;
+                pump.session.pending_input = browser::PendingBrowserInput::Resize {
+                    width,
+                    height,
+                    input_start_ns,
+                };
+                return true;
+            }
+            EVENT_WINDOW_EXPOSE => {
+                pump.session.render(pump.frame);
+                let _ = sys_window_update(pump.win_id, pump.frame);
+            }
+            EVENT_NAVIGATE_PENDING => {
+                let nav_path = b"/disk/browser/.nav_url";
+                let fd = sys_open(nav_path, O_RDONLY);
+                if fd >= 0 {
+                    let mut url = [0u8; 128];
+                    let count = sys_read(fd as u64, url.as_mut_ptr(), 127);
+                    let _ = sys_close(fd as u64);
+                    let clear_fd = sys_open(nav_path, O_WRONLY | O_CREAT | O_TRUNC);
+                    if clear_fd >= 0 {
+                        let _ = sys_close(clear_fd as u64);
+                    }
+                    if count > 0 {
+                        let mut len = count as usize;
+                        while len > 0
+                            && matches!(url[len - 1], b'\n' | b'\r' | 0)
+                        {
+                            len -= 1;
+                        }
+                        if len > 0 {
+                            queue_browser_navigation(pump.session, &url[..len], input_start_ns);
+                            return true;
+                        }
+                    }
+                }
+            }
+            EVENT_MOUSE_DOWN if event.x >= 0 && event.y >= 0 => {
+                print_str(b"[BROWSER-INPUT] polled_during_fetch event=mouse_down\n");
+                let action = pump
+                    .session
+                    .handle_click(event.x as usize, event.y as usize);
+                if queue_browser_action_during_fetch(
+                    pump.session,
+                    action,
+                    input_start_ns,
+                    pump.win_id,
+                    pump.frame,
+                ) {
+                    return true;
+                }
+            }
+            EVENT_MOUSE_MOVE if pump.session.dragging_scrollbar && event.y >= 0 => {
+                pump.session.scroll_to_track_y(event.y as usize);
+                print_str(b"[BROWSER-INPUT] polled_during_fetch event=mouse_move\n");
+                paint_browser_input_frame(
+                    pump.session,
+                    pump.win_id,
+                    pump.frame,
+                    input_start_ns,
+                );
+            }
+            EVENT_MOUSE_UP => pump.session.dragging_scrollbar = false,
+            EVENT_SCROLL if event.y != 0 => {
+                print_str(b"[BROWSER-INPUT] polled_during_fetch event=scroll\n");
+                pump.session.scroll_by(event.y * 24);
+                paint_browser_input_frame(
+                    pump.session,
+                    pump.win_id,
+                    pump.frame,
+                    input_start_ns,
+                );
+            }
+            EVENT_KEY_DOWN => {
+                let key = event.button_or_key;
+                print_str(b"[BROWSER-INPUT] polled_during_fetch event=key_down code=");
+                print_u64(key as u64);
+                print_str(b"\n");
+                if key == 0x8B {
+                    pump.session.pending_input =
+                        browser::PendingBrowserInput::ToggleFullscreen { input_start_ns };
+                    return true;
+                }
+                if pump.session.has_focused_input() {
+                    let action = pump.session.form_input_key(key);
+                    if queue_browser_action_during_fetch(
+                        pump.session,
+                        action,
+                        input_start_ns,
+                        pump.win_id,
+                        pump.frame,
+                    ) {
+                        return true;
+                    }
+                    paint_browser_input_frame(
+                        pump.session,
+                        pump.win_id,
+                        pump.frame,
+                        input_start_ns,
+                    );
+                } else if pump.session.is_address_focused {
+                    let action = pump.session.address_key(key);
+                    if queue_browser_action_during_fetch(
+                        pump.session,
+                        action,
+                        input_start_ns,
+                        pump.win_id,
+                        pump.frame,
+                    ) {
+                        return true;
+                    }
+                    paint_browser_input_frame(
+                        pump.session,
+                        pump.win_id,
+                        pump.frame,
+                        input_start_ns,
+                    );
+                } else {
+                    match key {
+                        0x50 | 0x6A | 0x4A => pump.session.scroll_by(20),
+                        0x48 | 0x6B | 0x4B => pump.session.scroll_by(-20),
+                        0x51 | 0x20 => pump.session.scroll_by(80),
+                        0x49 => pump.session.scroll_by(-80),
+                        0x0E | 0x08 | 0x62 | 0x68 => {
+                            if queue_browser_action_during_fetch(
+                                pump.session,
+                                browser::BrowserAction::Back,
+                                input_start_ns,
+                                pump.win_id,
+                                pump.frame,
+                            ) {
+                                return true;
+                            }
+                            continue;
+                        }
+                        0x66 | 0x6C => {
+                            if queue_browser_action_during_fetch(
+                                pump.session,
+                                browser::BrowserAction::Forward,
+                                input_start_ns,
+                                pump.win_id,
+                                pump.frame,
+                            ) {
+                                return true;
+                            }
+                            continue;
+                        }
+                        0x72 | 0x52 => {
+                            if queue_browser_action_during_fetch(
+                                pump.session,
+                                browser::BrowserAction::Reload,
+                                input_start_ns,
+                                pump.win_id,
+                                pump.frame,
+                            ) {
+                                return true;
+                            }
+                            continue;
+                        }
+                        0x2F | 0x09 => pump.session.focus_address(),
+                        0x01 | 0x1B | 0x71 => {
+                            if (key == 0x01 || key == 0x1B)
+                                && pump.session.fullscreen_state
+                                    == browser::FullscreenState::Fullscreen
+                            {
+                                pump.session.pending_input =
+                                    browser::PendingBrowserInput::ToggleFullscreen {
+                                        input_start_ns,
+                                    };
+                                return true;
+                            } else {
+                                save_browser_session_on_exit(pump.session);
+                                let _ = sys_window_close(pump.win_id);
+                                sys_exit(0);
+                            }
+                        }
+                        _ => continue,
+                    }
+                    paint_browser_input_frame(
+                        pump.session,
+                        pump.win_id,
+                        pump.frame,
+                        input_start_ns,
+                    );
+                }
+            }
+            _ => {}
+        }
+        if !matches!(pump.session.pending_input, browser::PendingBrowserInput::None) {
+            return true;
+        }
+    }
+    false
 }
 
 unsafe fn fetch_http_document(
@@ -2237,6 +2606,76 @@ unsafe fn fetch_http_document_request_inner(
     final_url_out: &mut [u8; 128],
     final_url_len: &mut usize,
     request_body: Option<&[u8]>,
+) -> Result<usize, FetchError> {
+    fetch_http_document_request_inner_with_pump(
+        initial_url,
+        out_buf,
+        reject_http_errors,
+        final_url_out,
+        final_url_len,
+        request_body,
+        None,
+    )
+}
+
+unsafe fn fetch_http_document_request_with_input(
+    initial_url: &[u8],
+    out_buf: &mut [u8],
+    reject_http_errors: bool,
+    final_url_out: &mut [u8; 128],
+    final_url_len: &mut usize,
+    request_body: Option<&[u8]>,
+    session: &mut browser::BrowserSession,
+    win_id: usize,
+    frame: &mut [u32],
+) -> Result<usize, FetchError> {
+    let mut pump = BrowserInputPump {
+        session,
+        win_id,
+        frame,
+    };
+    fetch_http_document_request_inner_with_pump(
+        initial_url,
+        out_buf,
+        reject_http_errors,
+        final_url_out,
+        final_url_len,
+        request_body,
+        Some(&mut pump),
+    )
+}
+
+unsafe fn fetch_http_document_inner_with_input(
+    initial_url: &[u8],
+    out_buf: &mut [u8],
+    reject_http_errors: bool,
+    final_url_out: &mut [u8; 128],
+    final_url_len: &mut usize,
+    session: &mut browser::BrowserSession,
+    win_id: usize,
+    frame: &mut [u32],
+) -> Result<usize, FetchError> {
+    fetch_http_document_request_with_input(
+        initial_url,
+        out_buf,
+        reject_http_errors,
+        final_url_out,
+        final_url_len,
+        None,
+        session,
+        win_id,
+        frame,
+    )
+}
+
+unsafe fn fetch_http_document_request_inner_with_pump(
+    initial_url: &[u8],
+    out_buf: &mut [u8],
+    reject_http_errors: bool,
+    final_url_out: &mut [u8; 128],
+    final_url_len: &mut usize,
+    request_body: Option<&[u8]>,
+    mut input_pump: Option<&mut BrowserInputPump<'_>>,
 ) -> Result<usize, FetchError> {
     let mut current_target = [0u8; 128];
     let len = initial_url.len().min(127);
@@ -2390,6 +2829,12 @@ unsafe fn fetch_http_document_request_inner(
             while !sess.is_established {
                 // Aguarda pelo menos 5 bytes para o cabeçalho do próximo registro TLS
                 while rx_len < 5 {
+                    if let Some(pump) = input_pump.as_deref_mut() {
+                        if pump_browser_input(pump) {
+                            let _ = sys_close(sockfd);
+                            return Err(FetchError::CancelledForInput);
+                        }
+                    }
                     let space = HTTP_BUF_SIZE.saturating_sub(rx_len);
                     let n = sys_recv(sockfd, rx_ptr.add(rx_len), space.min(4096));
                     if n > 0 {
@@ -2425,6 +2870,12 @@ unsafe fn fetch_http_document_request_inner(
 
                 // Garante recebimento do registro completo antes de processar ou decifrar
                 while rx_len < total_rec_len {
+                    if let Some(pump) = input_pump.as_deref_mut() {
+                        if pump_browser_input(pump) {
+                            let _ = sys_close(sockfd);
+                            return Err(FetchError::CancelledForInput);
+                        }
+                    }
                     let need = total_rec_len - rx_len;
                     let space = HTTP_BUF_SIZE.saturating_sub(rx_len);
                     let n = sys_recv(sockfd, rx_ptr.add(rx_len), need.min(space));
@@ -2678,6 +3129,12 @@ unsafe fn fetch_http_document_request_inner(
 
                 let space = HTTP_BUF_SIZE - rx_total;
                 if space == 0 { break; }
+                if let Some(pump) = input_pump.as_deref_mut() {
+                    if pump_browser_input(pump) {
+                        let _ = sys_close(sockfd);
+                        return Err(FetchError::CancelledForInput);
+                    }
+                }
                 let n = sys_recv(sockfd, rx_ptr.add(rx_total), space);
                 if n > 0 {
                     if first_response_ns.is_none() {
@@ -2731,6 +3188,12 @@ unsafe fn fetch_http_document_request_inner(
                 if space == 0 {
                     print_str(b"[BROWSER-NET] Buffer de recepcao cheio (128 KiB)!\n");
                     break;
+                }
+                if let Some(pump) = input_pump.as_deref_mut() {
+                    if pump_browser_input(pump) {
+                        let _ = sys_close(sockfd);
+                        return Err(FetchError::CancelledForInput);
+                    }
                 }
                 let n = sys_recv(sockfd, rx_ptr.add(rx_total), space);
                 if n > 0 {
@@ -2955,6 +3418,8 @@ unsafe fn prefetch_page_stylesheets(
     session: &mut browser::BrowserSession,
     base_url: &[u8],
     scratch_buf: &mut [u8],
+    win_id: usize,
+    frame: &mut [u32],
 ) {
     // 1. Primeira passagem prioriza <link rel="stylesheet"> do mesmo dominio dentro do buffer reutilizavel de 24 KiB;
     // se nao houver mesmo dominio, usa a primeira folha HTTP/HTTPS elegivel.
@@ -3001,7 +3466,16 @@ unsafe fn prefetch_page_stylesheets(
             print_str(b"\n");
             let mut css_final_url = [0u8; 128];
             let mut css_final_len = 0usize;
-            match fetch_http_document_inner(css_url, scratch_buf, false, &mut css_final_url, &mut css_final_len) {
+            match fetch_http_document_inner_with_input(
+                css_url,
+                scratch_buf,
+                false,
+                &mut css_final_url,
+                &mut css_final_len,
+                session,
+                win_id,
+                frame,
+            ) {
                 Ok(css_bytes) => {
                     if css_bytes > 0 {
                         let store_url = if css_final_len > 0 { &css_final_url[..css_final_len] } else { css_url };
@@ -3021,6 +3495,7 @@ unsafe fn prefetch_page_stylesheets(
                 Err(FetchError::HttpsDowngradeBlocked) => {
                     session.record_downgrade_blocked();
                 }
+                Err(FetchError::CancelledForInput) => return,
                 Err(_) => {}
             }
         }
@@ -3031,6 +3506,8 @@ unsafe fn prefetch_page_images(
     session: &mut browser::BrowserSession,
     base_url: &[u8],
     scratch_buf: &mut [u8],
+    win_id: usize,
+    frame: &mut [u32],
 ) {
     let mut fetched = 0usize;
     let mut updated = false;
@@ -3078,7 +3555,16 @@ unsafe fn prefetch_page_images(
 
         let mut img_final_url = [0u8; 128];
         let mut img_final_len = 0usize;
-        match fetch_http_document_inner(img_url, scratch_buf, true, &mut img_final_url, &mut img_final_len) {
+        match fetch_http_document_inner_with_input(
+            img_url,
+            scratch_buf,
+            true,
+            &mut img_final_url,
+            &mut img_final_len,
+            session,
+            win_id,
+            frame,
+        ) {
             Ok(img_bytes) => {
                 if img_bytes > 0 && img_bytes <= 65536 {
                     let _ = browser::cache_store_remote_image(raw_src, img_url, &scratch_buf[..img_bytes]);
@@ -3091,6 +3577,7 @@ unsafe fn prefetch_page_images(
             Err(FetchError::HttpsDowngradeBlocked) => {
                 session.record_downgrade_blocked();
             }
+            Err(FetchError::CancelledForInput) => return,
             Err(_) => {}
         }
         fetched += 1;
@@ -3436,7 +3923,11 @@ unsafe fn browser_load_and_display_with_request(
                 core::ptr::addr_of_mut!(HTTP_FORMAT_BUF) as *mut u8,
                 HTTP_BUF_SIZE,
             );
-            prefetch_page_stylesheets(doc_slice, session, path, fmt_buf);
+            prefetch_page_stylesheets(doc_slice, session, path, fmt_buf, win_id, buf_slice);
+            if !matches!(session.pending_input, browser::PendingBrowserInput::None) {
+                session.finish_navigation(b"Interrompido para atender input");
+                return false;
+            }
             session.load_document_bytes(doc_slice, path);
             session.record_navigation_current(path);
             session.finish_navigation(b"Carregado do cache");
@@ -3466,14 +3957,22 @@ unsafe fn browser_load_and_display_with_request(
         let mut final_url_buf = [0u8; 128];
         let mut final_url_len = 0usize;
         let mut used_http_fallback = false;
-        let mut fetch_res = fetch_http_document_request_inner(
+        let mut fetch_res = fetch_http_document_request_with_input(
             path,
             out_buf,
             allow_http_fallback,
             &mut final_url_buf,
             &mut final_url_len,
             post_body,
+            session,
+            win_id,
+            buf_slice,
         );
+        if matches!(fetch_res, Err(FetchError::CancelledForInput)) {
+            print_str(b"[BROWSER-INPUT] request_cancelled_for_pending_action\n");
+            session.finish_navigation(b"Interrompido para atender input");
+            return false;
+        }
         let fallback_allowed_err = !matches!(
             fetch_res,
             Err(FetchError::TlsCertHostMismatch | FetchError::TlsCertVerifyFailed)
@@ -3510,7 +4009,21 @@ unsafe fn browser_load_and_display_with_request(
             } else {
                 let mut fb_final = [0u8; 128];
                 let mut fb_final_len = 0usize;
-                fetch_res = fetch_http_document_inner(fb_url, out_buf, false, &mut fb_final, &mut fb_final_len);
+                fetch_res = fetch_http_document_inner_with_input(
+                    fb_url,
+                    out_buf,
+                    false,
+                    &mut fb_final,
+                    &mut fb_final_len,
+                    session,
+                    win_id,
+                    buf_slice,
+                );
+                if matches!(fetch_res, Err(FetchError::CancelledForInput)) {
+                    print_str(b"[BROWSER-INPUT] fallback_cancelled_for_pending_action\n");
+                    session.finish_navigation(b"Interrompido para atender input");
+                    return false;
+                }
                 if fetch_res.is_ok() {
                     used_http_fallback = true;
                     if fb_final_len > 0 {
@@ -3563,7 +4076,21 @@ unsafe fn browser_load_and_display_with_request(
                     print_str(b"\n");
                     let mut m_final = [0u8; 128];
                     let mut m_flen = 0usize;
-                    let r = fetch_http_document_inner(&next_url[..n_len], out_buf, false, &mut m_final, &mut m_flen);
+                    let r = fetch_http_document_inner_with_input(
+                        &next_url[..n_len],
+                        out_buf,
+                        false,
+                        &mut m_final,
+                        &mut m_flen,
+                        session,
+                        win_id,
+                        buf_slice,
+                    );
+                    if matches!(r, Err(FetchError::CancelledForInput)) {
+                        print_str(b"[BROWSER-INPUT] meta_refresh_cancelled_for_pending_action\n");
+                        session.finish_navigation(b"Interrompido para atender input");
+                        return false;
+                    }
                     if r.is_ok() && m_flen > 0 {
                         let flen = m_flen.min(127);
                         active_url_buf[..flen].copy_from_slice(&m_final[..flen]);
@@ -3615,7 +4142,19 @@ unsafe fn browser_load_and_display_with_request(
                     } else {
                         print_str(b"[HTML-INTEGRITY] AVISO: Documento sem tags HTML estruturais padrao (renderizando como texto/bloco).\n");
                     }
-                    prefetch_page_stylesheets(doc_slice, session, active_url, fmt_buf);
+                    prefetch_page_stylesheets(
+                        doc_slice,
+                        session,
+                        active_url,
+                        fmt_buf,
+                        win_id,
+                        buf_slice,
+                    );
+                    if !matches!(session.pending_input, browser::PendingBrowserInput::None) {
+                        print_str(b"[BROWSER-INPUT] stylesheet_prefetch_cancelled_for_pending_action\n");
+                        session.finish_navigation(b"Interrompido para atender input");
+                        return false;
+                    }
                     session.load_document_bytes(doc_slice, active_url);
                     if browser::detect_heavy_js_spa(doc_slice, session.layout.line_count) {
                         let spa_len = browser::format_spa_notice_html(active_url, fmt_buf);
@@ -3638,7 +4177,12 @@ unsafe fn browser_load_and_display_with_request(
                     browser::storage::BrowserCacheStore::store(active_url, final_slice);
                 }
                 // Faz prefetch de imagens remotas (<img src=...>) antes da pintura final
-                prefetch_page_images(session, active_url, out_buf);
+                prefetch_page_images(session, active_url, out_buf, win_id, buf_slice);
+                if !matches!(session.pending_input, browser::PendingBrowserInput::None) {
+                    print_str(b"[BROWSER-INPUT] image_prefetch_cancelled_for_pending_action\n");
+                    session.finish_navigation(b"Interrompido para atender input");
+                    return false;
+                }
 
                 print_str(b"[DIAG-FLOW] RENDER: Desenhando documento na janela do Aladdin...\n");
                 session.finish_navigation(b"Pagina carregada");
@@ -3771,6 +4315,14 @@ unsafe fn browser_load_and_display_with_request(
                             b"Formulario grande demais",
                             b"Os dados do formulario excedem a capacidade fixa de envio do navegador.",
                             b"Limite fixo do corpo POST application/x-www-form-urlencoded excedido",
+                        )
+                    }
+                    FetchError::CancelledForInput => {
+                        diag_push_bytes(&mut stage_buf, &mut stage_len, b"BROWSER_INPUT (Priority)");
+                        (
+                            b"Navegacao interrompida",
+                            b"Um novo evento interativo substituiu a requisicao em andamento.",
+                            b"Requisicao cancelada para priorizar input do usuario",
                         )
                     }
                     FetchError::TooManyRedirects => {
@@ -4718,6 +5270,69 @@ unsafe fn run_browser_interactive(initial_url: Option<&[u8]>) -> ! {
     // 4. Laço Interativo de Eventos do Aladdin (Zero-Idle com bloqueio cooperativo)
     let mut ev: ClientWindowEvent = core::mem::zeroed();
     loop {
+        let pending_input = session.pending_input;
+        if !matches!(pending_input, browser::PendingBrowserInput::None) {
+            session.pending_input = browser::PendingBrowserInput::None;
+            match pending_input {
+                browser::PendingBrowserInput::Navigate {
+                    target,
+                    len,
+                    input_start_ns,
+                } if len > 0 => {
+                    let frame = surface.slice_mut();
+                    browser_load_and_display_from_input(
+                        &mut session,
+                        &target[..len],
+                        win_id,
+                        frame,
+                        input_start_ns,
+                    );
+                }
+                browser::PendingBrowserInput::SubmitForm {
+                    node_idx,
+                    input_start_ns,
+                } => {
+                    let frame = surface.slice_mut();
+                    submit_browser_form(&mut session, node_idx, win_id, frame, input_start_ns);
+                }
+                browser::PendingBrowserInput::Resize {
+                    width,
+                    height,
+                    input_start_ns,
+                }
+                    if width >= 100
+                        && height >= 60
+                        && width <= MAX_WIN_W
+                        && height <= MAX_WIN_H =>
+                {
+                    session.resize(width, height);
+                    // SAFETY: The requested dimensions are range-checked and the surface owns its backing storage.
+                    let _ = unsafe { surface.resize(session.viewport_w, session.viewport_h) };
+                    let frame = surface.slice_mut();
+                    paint_browser_input_frame(&session, win_id, frame, input_start_ns);
+                    let target = session.current_url;
+                    let target_len = session.current_url_len;
+                    if target_len > 0 {
+                        queue_browser_navigation(&mut session, &target[..target_len], None);
+                    }
+                }
+                browser::PendingBrowserInput::ToggleFullscreen { input_start_ns } => {
+                    session.toggle_fullscreen();
+                    // SAFETY: `toggle_fullscreen` selects dimensions bounded by MAX_WIN_W and MAX_WIN_H.
+                    let _ = unsafe { surface.resize(session.viewport_w, session.viewport_h) };
+                    let frame = surface.slice_mut();
+                    paint_browser_input_frame(&session, win_id, frame, input_start_ns);
+                    let target = session.current_url;
+                    let target_len = session.current_url_len;
+                    if target_len > 0 {
+                        queue_browser_navigation(&mut session, &target[..target_len], None);
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+
         let has_ev = sys_window_wait_event(win_id, &mut ev as *mut ClientWindowEvent);
         if has_ev == 0 {
             // Em chamada bloqueante Zero-Idle, se retornar 0 cede CPU cooperativamente para evitar contenção
