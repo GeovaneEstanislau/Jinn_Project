@@ -51,6 +51,20 @@
     </news:news>
   </url>
   <url>
+    <loc>https://jinn-os.dev.br/artigos/jhcs-escalonamento-heterogeneo-orcamento-latencia-simd.html</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <news:news>
+      <news:publication>
+        <news:name>Jinn Engineering Observatory</news:name>
+        <news:language>pt-BR</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-04</news:publication_date>
+      <news:title>JHCS: despacho por latência, kernels SIMD e ensaio de contenção</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://jinn-os.dev.br/artigos/jinn-continuity-architecture-investigation.html</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JHCS: despacho por latência, kernels SIMD e ensaio de contenção — Jinn OS</title>
+  <meta name="description" content="Um ensaio sintético no host Windows x86_64 compara p50, p95 e p99 de vector_add interativo sozinho e durante uma carga background, além de registrar os kernels SIMD adicionados e suas limitações.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jhcs-escalonamento-heterogeneo-orcamento-latencia-simd.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jhcs-escalonamento-heterogeneo-orcamento-latencia-simd.html">
+  <meta property="og:title" content="JHCS: despacho por latência, kernels SIMD e ensaio de contenção">
+  <meta property="og:description" content="Medições p50/p95/p99 de uma carga vetorial interativa no host Windows x86_64, com e sem um worker background.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="article:tag" content="JHCS, COMPUTE, SIMD, LATÊNCIA, BENCHMARK">
+  <meta name="article:published_time" content="2026-12-04T14:15:13-03:00">
+  <meta name="status" content="partial">
+  <meta name="publish" content="true">
+  <meta name="summary_short" content="Um ensaio sintético no Windows x86_64 mediu p50/p95/p99 de vector_add interativo isolado e concorrente com background; o resultado é específico do host e não mede energia nem GPU.">
+  <meta name="evidence" content="docs/benchmarks/JHCS_CONTENTION_AND_SIMD_BENCHMARK.md">
+  <!-- broadcast:
+  publish: true
+  summary_short: "Ensaio sintético de latência interativa JHCS no host Windows x86_64, com limitações explicitadas."
+  evidence: ["docs/benchmarks/JHCS_CONTENTION_AND_SIMD_BENCHMARK.md"]
+  status: partial
+  -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "JHCS: despacho por latência, kernels SIMD e ensaio de contenção",
+  "description": "Um ensaio sintético no host Windows x86_64 compara p50, p95 e p99 de vector_add interativo sozinho e durante uma carga background, além de registrar os kernels SIMD adicionados e suas limitações.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-04T14:15:13-03:00",
+  "dateModified": "2026-12-04T14:15:13-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Compute Lab",
+    "Performance Lab"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/jhcs-escalonamento-heterogeneo-orcamento-latencia-simd.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "SIMD Vectorization"
+    },
+    {
+      "@type": "Thing",
+      "name": "Heterogeneous Compute Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-GPU 2D Compositing"
+    },
+    {
+      "@type": "Thing",
+      "name": "Workload Efficiency"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Organization",
+      "name": "Tenstorrent"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "NVIDIA"
+    },
+    {
+      "@type": "Organization",
+      "name": "SiFive"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Thing",
+      "name": "Sovereign Public Infrastructure"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, JHCS, COMPUTE, SIMD, LATÊNCIA, BENCHMARK, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, AVX2, FMA, Zero-GPU, Heterogeneous Compute, Aladdin Compositor"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/" class="text-xs font-mono text-cyan-300 hover:text-white">Observatory • Jinn OS</a>
+      <a href="/feed.xml" class="text-xs font-mono text-amber-400 hover:underline">RSS</a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-purple-950 border border-purple-800 text-purple-300 px-2.5 py-0.5 rounded-full">JHCS</span>
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">Medição parcial</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-04">04 Dez 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          JHCS: despacho por latência, kernels SIMD e ensaio de contenção
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          O broker passou a aceitar a classe de carga e estimativas de latência total; este artigo registra um ensaio sintético no host e separa o que foi implementado do que ainda não foi medido.
+        </p>
+      </div>
+
+      <section>
+        <h2>O que mudou no código</h2>
+        <p>
+          O workspace real mantém o despacho em <code>jhcs-broker</code>; não existe um crate separado chamado <code>jhcs-runtime</code> nem um tipo preexistente <code>AdaptiveDispatcher</code>. A API adicionada ao <code>ComputeBroker</code> recebe <code>InteractiveForeground</code> ou <code>BackgroundBatch</code>.
+        </p>
+        <p>
+          Para a carga interativa, a seleção compara estimativas de latência total fornecidas para CPU escalar, SIMD e GPU, incluindo transferência e despacho quando esses custos fazem parte da calibração. Se faltar uma estimativa de qualquer backend elegível, o broker mantém sua política anterior em vez de presumir um custo. As políticas de backend forçado e as preferências explícitas da tarefa continuam prevalecendo.
+        </p>
+        <p>
+          A API de <code>vector_add</code> foreground executa sem fragmentação ou espera de agrupamento. A classe background processa fatias limitadas e chama um callback cooperativo entre elas. Com estimativa calibrada para o tamanho completo, o tamanho da fatia é ajustado a um orçamento interno de 2 ms e limitado pelo teto informado pelo chamador; sem estimativa, aplica-se o teto informado.
+        </p>
+        <p>
+          Foram adicionados <code>layer_norm_f32</code> por linha, com AVX2/FMA e fallback escalar, e <code>rgba_blend_over_u8</code> para composição source-over em alfa reto, com AVX2 e fallback escalar. O primeiro não aplica parâmetros gamma/beta. Os testes usam buffers alinhados a 64 bytes, mas as APIs aceitam slices comuns e não dependem desse alinhamento para segurança.
+        </p>
+      </section>
+
+      <section>
+        <h2>Ensaio de contenção no host</h2>
+        <p>
+          Uma execução release no Windows x86_64 mediu 1.000 chamadas foreground de soma vetorial com 16.384 elementos, primeiro sem worker e depois concorrendo com um worker de 1.048.576 elementos. O worker limita cada fragmento a 16.384 elementos e cede a execução com <code>std::thread::yield_now()</code>. A medição envolve a chamada do broker e usa <code>std::time::Instant</code>; os percentis usam o método nearest-rank.
+        </p>
+        <p>
+          Foram concluídos 3 lotes background durante a fase concorrente. A máquina e o modelo de CPU/GPU não foram registrados. Este ensaio não executou um kernel GPU.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Estado da carga interativa</th><th>p50 (µs)</th><th>p95 (µs)</th><th>p99 (µs)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Sem worker concorrente</td><td>2,3</td><td>2,3</td><td>8,8</td></tr>
+            <tr><td>Com worker background</td><td>2,8</td><td>2,9</td><td>9,4</td></tr>
+          </tbody>
+        </table>
+        <p>
+          Neste ensaio, p50, p95 e p99 foram maiores durante a concorrência. A execução é única e sintética, portanto não permite concluir comportamento em outras máquinas, workloads ou escalas de produção. O relatório Markdown e o JSON com valores em nanossegundos estão disponíveis no
+          <a href="https://github.com/GeovaneEstanislau/jhcs-rs/blob/9c4de11/docs/benchmarks/JHCS_CONTENTION_AND_SIMD_BENCHMARK.md">repositório JHCS, commit 9c4de11</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>Paridade numérica e limites do resultado</h2>
+        <p>
+          O teste de <code>layer_norm_f32</code> compara o fallback escalar, o caminho otimizado e uma referência independente com <code>atol=2e-5</code> e <code>rtol=2e-5</code>. O teste de composição alfa exige igualdade byte a byte com a referência escalar, incluindo o processamento da cauda e valores extremos de alfa. Esses testes validam resultados, não velocidade: não foi medido o desempenho isolado dos novos kernels.
+        </p>
+        <p>
+          O seletor consegue recomendar <code>GpuCompute</code> para <code>matmul</code> quando o chamador declara o backend disponível e fornece estimativas completas. Contudo, <code>ComputeBroker</code> ainda não contém uma instância executável de <code>WgpuBackend</code>; os métodos atuais do broker não despacham efetivamente esse trabalho ao WGPU. A recomendação não equivale a execução GPU, e nenhuma latência de GPU está incluída na tabela.
+        </p>
+        <p>
+          Também não houve medição de energia, potência, inferência de modelo, carga industrial, densidade de servidor, Linux ou ARM. Os números não são um SLO, uma garantia temporal ou uma comparação com produtos comerciais.
+        </p>
+      </section>
+
+      <section>
+        <h2>Possíveis usos e próximos passos</h2>
+        <ul>
+          <li><strong>Industrial:</strong> o controle por fatias pode ser avaliado em transformações de telemetria e composição visual, mas ainda requer medições com I/O real, limites temporais e hardware-alvo.</li>
+          <li><strong>Doméstico:</strong> layer normalization pode integrar um pipeline de inferência local e composição RGBA pode servir a interfaces sem GPU dedicada; não foi medido um modelo nem uma aplicação completa.</li>
+          <li><strong>Servidores:</strong> comparar percentis sob concorrência é útil para estudar contenção, mas uma única carga vetorial não demonstra densidade de inferência nem previsibilidade p99 em serviço.</li>
+        </ul>
+        <p>
+          Próximas etapas: conectar uma instância WGPU ao broker com fallback testado; calibrar custos por tamanho e backend; repetir o ensaio em múltiplas execuções e máquinas; medir consumo energético com método declarado; e avaliar workloads reais de inferência, visualização e telemetria.
+        </p>
+      </section>
+
+      <section>
+        <h2>Reprodução</h2>
+        <pre><code>cargo test --workspace
+cargo check -p jhcs-backend-simd --no-default-features
+cargo run --release -p benchmark-breakeven -- benchmark-jrcb-compute</code></pre>
+        <p>
+          O relatório de medição associado a este artigo está arquivado em
+          <a href="https://github.com/GeovaneEstanislau/jhcs-rs/blob/9c4de11/docs/benchmarks/JHCS_CONTENTION_AND_SIMD_BENCHMARK.md">JHCS_CONTENTION_AND_SIMD_BENCHMARK.md</a>.
+        </p>
+      </section>
+      <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=compute-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute Lab</span></a>
+          <a href="/artigos/?lab=performance-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-cyan-950/80 border-cyan-700/70 text-cyan-300 hover:border-cyan-400"><span>Performance Lab</span></a>
+          <a href="/artigos/?eco=compute-simd" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute &amp; SIMD</span><span class="opacity-70">&bull; Heterogeneous Compute, SIMD &amp; Zero-GPU Acceleration</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
+          <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=Tenstorrent" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Tenstorrent</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+          <a href="/artigos/?q=NVIDIA" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">NVIDIA</a>
+          <a href="/artigos/?q=SiFive" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">SiFive</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Visão computacional leve, inspeção em esteira e IHMs sem GPU discreta usando kernels AVX2/FMA e breakeven escalar/GPU no JHCS.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Desktop fluido e navegador nativo em PCs/laptops legados ou sem aceleração 3D via compositor Aladdin Zero-GPU.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Brokers heterogêneos (jhcs-rs) evitando penalidade PCIe em micro-lotes matriciais e pipelines mistos CPU+GPU.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+    </article>
+
+    <footer class="border-t border-slate-800 pt-6 flex items-center justify-between text-xs text-slate-400 font-mono">
+      <span>Jinn Engineering Observatory • 2026</span>
+      <a href="/feed.xml" class="text-amber-400 hover:underline">Assinar feed</a>
+    </footer>
+  </main>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

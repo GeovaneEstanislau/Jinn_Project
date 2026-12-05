@@ -2304,38 +2304,48 @@ pub fn audit_user_task_uids_for_ps() -> bool {
 }
 
 #[inline(never)]
+fn record_task_list_selftest(name: &'static [u8], passed: bool) -> usize {
+    if passed {
+        1
+    } else {
+        crate::serial_write(b"[TASK-LIST] case=");
+        crate::serial_write(name);
+        crate::serial_write(b" FALHA\n");
+        0
+    }
+}
+
+#[inline(never)]
 pub fn run_task_list_selftests() -> (usize, usize) {
     let mut passed = 0usize;
     let total = 5usize;
 
     // 1. Struct layout zeroed (sem lixo no padding)
     let z = TaskInfoUser::zeroed();
-    if core::mem::size_of::<TaskInfoUser>() == 48 && z._pad0 == [0; 2] && z._pad1 == 0 {
-        passed += 1;
-    }
+    passed += record_task_list_selftest(
+        b"struct_layout",
+        core::mem::size_of::<TaskInfoUser>() == 48 && z._pad0 == [0; 2] && z._pad1 == 0,
+    );
 
     // 2. Capacidade acima do limite (> 64) retorna -EINVAL
     let mut out = [TaskInfoUser::zeroed(); 4];
     let mut tot = 0usize;
     let r_over = crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), TASK_LIST_MAX_CAPACITY + 1, 0, &mut tot);
-    if r_over == -22 {
-        passed += 1;
-    }
+    passed += record_task_list_selftest(b"capacity_limit", r_over == -22);
 
     // 3. Ponteiros NULL retornam -EFAULT sem escrita parcial
     let mut tot_guard = 0xDEAD_BEEFusize;
     let r_null_tot = crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), 4, 0, core::ptr::null_mut());
     let r_null_out = crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 4, 0, &mut tot_guard);
-    if r_null_tot == -14 && r_null_out == -14 && tot_guard == 0xDEAD_BEEF {
-        passed += 1;
-    }
+    passed += record_task_list_selftest(
+        b"null_pointer",
+        r_null_tot == -14 && r_null_out == -14 && tot_guard == 0xDEAD_BEEF,
+    );
 
     // 4. capacity == 0 com total_out_ptr válido retorna 0 e preenche total_out
     let mut cnt = 0usize;
     let r_zero = crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 0, 0, &mut cnt);
-    if r_zero == 0 && cnt >= 1 {
-        passed += 1;
-    }
+    passed += record_task_list_selftest(b"zero_capacity", r_zero == 0 && cnt >= 1);
 
     // 5. Filtro por UID e paginação não vazam processos de outro UID
     let mut e0 = TaskInfoUser::zeroed(); e0.pid = 0; e0.uid = 0;
@@ -2343,13 +2353,27 @@ pub fn run_task_list_selftests() -> (usize, usize) {
     let mut e2 = TaskInfoUser::zeroed(); e2.pid = 2; e2.uid = 2000;
     let mut e3 = TaskInfoUser::zeroed(); e3.pid = 3; e3.uid = 1000;
     let sample = [e0, e1, e2, e3];
-    let mut page = [TaskInfoUser::zeroed(); 2];
-    let (w_1000, t_1000) = filter_task_list_slice(&sample, 1000, 1, &mut page);
-    let (_, t_2000) = filter_task_list_slice(&sample, 2000, 0, &mut page);
-    let (_, t_root) = filter_task_list_slice(&sample, 0, 0, &mut page);
-    if t_root == 4 && t_1000 == 2 && t_2000 == 1 && w_1000 == 1 && page[0].pid == 3 && page[0].uid == 1000 {
-        passed += 1;
-    }
+    let mut page_1000 = [TaskInfoUser::zeroed(); 2];
+    let mut page_2000 = [TaskInfoUser::zeroed(); 2];
+    let mut page_root = [TaskInfoUser::zeroed(); 2];
+    let (w_1000, t_1000) = filter_task_list_slice(&sample, 1000, 1, &mut page_1000);
+    let (w_2000, t_2000) = filter_task_list_slice(&sample, 2000, 0, &mut page_2000);
+    let (w_root, t_root) = filter_task_list_slice(&sample, 0, 0, &mut page_root);
+    passed += record_task_list_selftest(
+        b"uid_filter_pagination",
+        t_root == 4
+            && t_1000 == 2
+            && t_2000 == 1
+            && w_1000 == 1
+            && page_1000[0].pid == 3
+            && page_1000[0].uid == 1000
+            && w_2000 == 1
+            && page_2000[0].pid == 2
+            && page_2000[0].uid == 2000
+            && w_root == 2
+            && page_root[0].pid == 0
+            && page_root[1].pid == 1,
+    );
 
     (passed, total)
 }
