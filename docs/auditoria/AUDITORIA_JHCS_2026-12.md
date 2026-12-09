@@ -41,11 +41,14 @@ Classificação utilizada:
 | **(e) Fallback determinístico para CPU escalar** | `docs/JINN_HETEROGENEOUS_COMPUTE_SERVICE.md:19,122-125,192`; `docs/JINN_PROJECT_EXECUTIVE_REPORT.md:86,158` | `D:\Projetos\jhcs-rs\crates\jhcs-broker\src\dispatcher.rs:105-166,262,323-344` faz fallback para `CpuBackend` quando `task.requirements.allow_fallback` é verdadeiro. | **IMPLEMENTADO+TESTADO** |
 | **GPU VirtIO-GPU (`1AF4:1050`) / Bochs BGA no Ring 3 via KDM** | `docs/JINN_HETEROGENEOUS_COMPUTE_SERVICE.md:49,131,204-205` | `apps/jhcs-daemon/src/main.rs:1-547` despacha `OP_MATMUL`, `OP_REDUCE_SUM`, `OP_VECTOR_ADD` e ops SIMD RGBA/box-blur em CPU/SIMD, sem backend GPU Ring 3. | **SÓ DOCUMENTADO** |
 
-**Resumo da Matriz (7 itens auditados):**
+**Resumo da Matriz (7 itens consolidados):**
+- **Critério de cobertura:** A matriz consolida tematicamente os 5 focos obrigatórios da auditoria mais as 2 discrepâncias principais identificadas nos documentos (`NLNET_GRANT_APPLICATION_PROPOSAL.md`, `JINN_PROJECT_EXECUTIVE_REPORT.md`, `JINN_HETEROGENEOUS_COMPUTE_SERVICE.md`, `ENGINEERING_STATUS_AND_LIMITATIONS.md`, `README.md`/`README.en.md`, `jhcs_host_breakeven.md`, `JHCS_CONTENTION_AND_SIMD_BENCHMARK.md`).
 - `IMPLEMENTADO+TESTADO`: 4 (3 integrais no host + 1 misto host/Ring 3)
 - `PARCIAL`: 1 (Ring 3 limitado a SSE2; `wgpu` restrito ao host `std`)
 - `SÓ DOCUMENTADO`: 1 (GPU VirtIO-GPU/Bochs BGA no Ring 3)
 - `CONTRADIZ O CÓDIGO`: 1 (`JINN_PROJECT_EXECUTIVE_REPORT.md` ainda trata WebGPU no `jhcs-rs` como trabalho futuro P3 de 2027–2028)
+
+> **Nota sobre o hardware e metodologia do benchmark (`docs/benchmarks/jhcs_host_breakeven.md`):** O arquivo (commit `5f4adaf`) registra `NVIDIA GeForce GTX 1650` na linha 4 (e não GTX 1060), indicando que foi medido em outra máquina ou há inconsistência de metadado. O relatório separa `Upload / Dispatch / Down (ns)` e `E2E (ns)`, mas não documenta número de iterações de aquecimento (*warmup*), número de repetições nem percentis (P50/P95/P99).
 
 ---
 
