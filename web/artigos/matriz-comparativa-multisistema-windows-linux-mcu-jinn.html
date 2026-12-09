@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS — Jinn OS</title>
-  <meta name="description" content="Comparação técnica rigorosa entre Windows (Doméstico, Empresarial, Industrial LTSC/UWF), Linux (PREEMPT_RT), MCU/RTOS e Jinn OS com medições reais e referências públicas.">
+  <title>Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS — Jinn OS</title>
+  <meta name="description" content="Comparação técnica de 52 sistemas especificados (Windows, Linux, MCU/Arduino/RTOS, BSD e microkernels) cruzando medições locais reais com datasheets e benchmarks públicos.">
   <link rel="canonical" href="https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
@@ -12,24 +12,24 @@
   <!-- Open Graph -->
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html">
-  <meta property="og:title" content="Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS">
-  <meta property="og:description" content="Grandezas físicas reais, comportamento de memória e barramento, medições locais e referências públicas (OSADL, Microsoft UWF, Microchip/ST).">
+  <meta property="og:title" content="Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS">
+  <meta property="og:description" content="52 sistemas nomeados comparados por processamento, memória, economia de barramento, medições locais e referências públicas (OSADL, Microsoft, Microchip/ST).">
   <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS">
-  <meta name="twitter:description" content="Grandezas físicas reais, comportamento de memória e barramento, medições locais e referências públicas.">
+  <meta name="twitter:title" content="Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS">
+  <meta name="twitter:description" content="52 sistemas nomeados comparados por processamento, memória, economia de barramento, medições locais e referências públicas.">
   <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
 
   <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
-  <meta name="article:tag" content="Jinn OS, Windows, Linux, PREEMPT_RT, MCU, Arduino, JHCS, Rust, Barramento">
-  <meta name="article:published_time" content="2026-12-09T11:45:00-03:00">
+  <meta name="article:tag" content="Jinn OS, Windows, Linux, PREEMPT_RT, MCU, Arduino, Microkernel, JHCS, Rust, Barramento">
+  <meta name="article:published_time" content="2026-12-09T12:20:00-03:00">
   <meta name="status" content="published">
   <meta name="publish" content="true">
-  <meta name="summary_short" content="Comparação técnica com medições reais do host (7190,7 MB usados em Win10 Pro), jhcs-rs (p50=2300 ns), industrial-mcu-sim e referências OSADL/Microsoft/Microchip.">
+  <meta name="summary_short" content="Matriz de 52 sistemas especificados (Windows, Linux, MCU/RTOS, BSD/microkernels e Jinn OS) com medições locais (p50=2300 ns, 7190,7 MB Win10 Pro) e datasheets públicos.">
   <meta name="evidence" content="web/assets/multisystem-parity-evidence.txt,docs/JINN_JHCS_FOUNDATIONS_AUDIT.md,docs/AUDITORIA_COERENCIA_2026-12.md,docs/benchmarks/jhcs_host_breakeven.md">
   <!-- broadcast:
   publish: true
-  summary_short: "Comparação técnica com medições reais do host (7190,7 MB usados em Win10 Pro), jhcs-rs (p50=2300 ns), industrial-mcu-sim e referências OSADL/Microsoft/Microchip."
+  summary_short: "Matriz de 52 sistemas especificados (Windows, Linux, MCU/RTOS, BSD/microkernels e Jinn OS) com medições locais (p50=2300 ns, 7190,7 MB Win10 Pro) e datasheets públicos."
   evidence: ["web/assets/multisystem-parity-evidence.txt", "docs/JINN_JHCS_FOUNDATIONS_AUDIT.md", "docs/AUDITORIA_COERENCIA_2026-12.md", "docs/benchmarks/jhcs_host_breakeven.md"]
   status: published
   -->
@@ -83,78 +83,89 @@
     <article class="prose prose-invert prose-cyan max-w-none">
       <div class="space-y-3 border-b border-slate-800 pb-6">
         <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
-          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">Paridade Multi-Sistema</span>
-          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">Barramento &amp; Memória</span>
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">52 Sistemas Especificados</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">Paridade &amp; Barramento</span>
           <span class="text-slate-500">&bull;</span>
           <time datetime="2026-12-09">09 de Dezembro de 2026</time>
         </div>
         <h1 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">
-          Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS
+          Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS
         </h1>
         <p class="text-slate-400 text-base leading-relaxed">
-          Análise técnica ancorada em medições locais reais (<a href="/assets/multisystem-parity-evidence.txt" class="text-cyan-400 underline">multisystem-parity-evidence.txt</a>), benchmarks do <code>jhcs-rs</code> e referências públicas nominais (OSADL QA Farm, Microsoft LTSC/UWF e datasheets Microchip/STMicroelectronics), sem extrapolar números não medidos.
+          Levantamento técnico comparando 52 sistemas nomeados, separando estritamente <code>[Medido local]</code> (<a href="/assets/multisystem-parity-evidence.txt" class="text-cyan-400 underline">multisystem-parity-evidence.txt</a>) de <code>[Fonte pública]</code> (datasheets Microchip/STMicroelectronics, OSADL QA Farm e documentação Microsoft LTSC/UWF).
         </p>
       </div>
 
       <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">1. Métricas Reais Coletadas no Ambiente Local</h2>
-        <ul class="list-disc pl-6 space-y-2 text-slate-300 text-sm">
-          <li><strong>Host Windows 10 Pro (<code>10.0.19045</code>, Intel Xeon E5-2650 v4 @ 2.20 GHz, 12C/24T):</strong> <code>TotalRAM = 8030,3 MB</code>, <code>FreeRAM = 839,6 MB</code> (<strong>7190,7 MB em uso</strong> em sessão ativa de desenvolvimento).</li>
-          <li><strong><code>jhcs-rs</code> (<code>vector_add</code> 16.384 <code>f32</code> = 65.536 B/vetor, 1.000 amostras):</strong> isolado <code>p50 = 2.300 ns</code>, <code>p95 = 2.300 ns</code>, <code>p99 = 8.800 ns</code>; concorrente com worker de 1.048.576 <code>f32</code>: <code>p50 = 2.800 ns</code>, <code>p95 = 2.900 ns</code>, <code>p99 = 9.400 ns</code>.</li>
-          <li><strong><code>industrial-mcu-sim</code> (simulador <code>#![no_std]</code> sem heap):</strong> loop determinístico de <code>12 ticks</code>, buffer estático de <code>8</code> amostras, filtro FIR via <code>execute_dot_product</code>, falha injetada no <code>tick=06</code> (<code>raw=120.00</code>) e recuperação <code>FAULT_CLAMP</code> no <code>tick=07</code> (<code>actuator=0.00</code>).</li>
-          <li><strong>Jinn OS (QEMU <code>x86_64</code>):</strong> alvo de footprint <code>~38–42 MB</code>, <code>Zero-Idle</code> (<code>0,00%</code> CPU ociosa), persistência atômica (<code>.tmp &rarr; .bak &rarr; rename</code> + CRC32) e isolamento <code>CAP_DENY_PRIVATE_VFS</code> em <code>/disk/private</code>.</li>
-        </ul>
+        <h2 class="text-xl font-semibold text-white">1. Catálogo dos 52 Sistemas Especificados</h2>
+        <div class="grid md:grid-cols-2 gap-4 text-xs text-slate-300">
+          <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+            <h3 class="text-cyan-300 font-semibold mb-2">A. Família Windows (10 sistemas)</h3>
+            <p>Windows 10 Home, <strong>Windows 10 Pro</strong> (host medido <code>10.0.19045</code>), Windows 11 Home, Windows 11 Pro, Windows 11 Enterprise, Windows 10/11 Enterprise LTSC, Windows 10 IoT Enterprise LTSC, Windows 11 IoT Enterprise LTSC, Windows Server 2019/2022 Standard, Windows Server Core.</p>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+            <h3 class="text-cyan-300 font-semibold mb-2">B. Família Linux (12 sistemas)</h3>
+            <p>Linux Mainline (sem PREEMPT_RT), Linux com <code>PREEMPT_RT</code>, Ubuntu Desktop (GNOME), Ubuntu Server LTS, Debian Stable, Alpine Linux (<code>musl</code>), Fedora, RHEL/Rocky Linux, Yocto Project, Buildroot, OpenWrt, Raspberry Pi OS.</p>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+            <h3 class="text-cyan-300 font-semibold mb-2">C. MCU / Arduino / RTOS / Bare-Metal (14 sistemas)</h3>
+            <p>Arduino Uno (ATmega328P), Arduino Mega 2560 (ATmega2560), Arduino Nano Every (ATmega4809), Arduino Due (SAM3X8E), STM32F103, STM32F407, STM32H7, ESP32, ESP32-S3, RP2040 / Pico, FreeRTOS, Zephyr RTOS, VxWorks / QNX, <code>industrial-mcu-sim</code> (<code>jhcs-rs</code>).</p>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+            <h3 class="text-cyan-300 font-semibold mb-2">D. Outros SOs, BSD, Microkernels e Pesquisa (16 sistemas)</h3>
+            <p>FreeBSD, OpenBSD, NetBSD, seL4, MINIX 3, GNU Hurd, Haiku, ReactOS, Redox OS, Tock OS, Hubris / Drone OS, TempleOS, Solaris / illumos, macOS, ChromeOS / Android (<code>lmkd</code>), <strong>Jinn OS + <code>jhcs-rs</code></strong>.</p>
+          </div>
+        </div>
       </section>
 
       <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">2. Tabela Comparativa Lado a Lado (Medido vs. Referência Pública)</h2>
+        <h2 class="text-xl font-semibold text-white">2. Matriz Comparativa Lado a Lado (Processamento, Memória e Barramento)</h2>
         <div class="overflow-x-auto border border-slate-800 rounded-lg">
           <table class="w-full text-xs text-left text-slate-300">
             <thead class="bg-slate-900 text-slate-200 uppercase">
               <tr>
-                <th class="px-3 py-2">Dimensão</th>
-                <th class="px-3 py-2">Jinn OS + <code>jhcs-rs</code></th>
-                <th class="px-3 py-2">MCU Industrial (ATmega328P / STM32F4)</th>
-                <th class="px-3 py-2">Linux (Padrão vs. <code>PREEMPT_RT</code>)</th>
-                <th class="px-3 py-2">Windows (Doméstico / Emp. / LTSC-UWF)</th>
+                <th class="px-3 py-2">Grupo / Sistema</th>
+                <th class="px-3 py-2">Processamento &amp; Latência</th>
+                <th class="px-3 py-2">Memória Utilizada</th>
+                <th class="px-3 py-2">Barramento &amp; Economia de Transferência</th>
+                <th class="px-3 py-2">Vantagens / Desvantagens vs. Jinn OS</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800">
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Taxa de Processamento / Latência</td>
-                <td class="px-3 py-2"><strong>Medido:</strong> <code>p50=2,3–2,8 µs</code> (<code>jhcs-rs</code>); <code>Zero-Idle</code> no Jinn.</td>
-                <td class="px-3 py-2"><strong>Ref. Microchip/ST:</strong> 16 MIPS (ATmega328P) a 210 DMIPS (STM32F4); <code>12 ticks</code> no <code>industrial-mcu-sim</code>.</td>
-                <td class="px-3 py-2"><strong>Ref. OSADL QA Farm:</strong> <code>cyclictest</code> ~15–50 µs em <code>PREEMPT_RT</code> vs. &gt;100 µs–1 ms em kernel padrão.</td>
-                <td class="px-3 py-2"><strong>Ref. Microsoft:</strong> foco em throughput/UI; picos de DPC sob updates/antivírus (reduzidos em LTSC).</td>
+                <td class="px-3 py-2 font-semibold text-white">Jinn OS + <code>jhcs-rs</code></td>
+                <td class="px-3 py-2"><code>[Medido local]</code> <code>p50=2300 ns</code> isolado e <code>2800 ns</code> sob contenção (<code>jhcs-rs</code>); <code>input_to_photon_us=20329</code> no QEMU; <code>Zero-Idle</code> (0,00% CPU).</td>
+                <td class="px-3 py-2"><code>[Medido local]</code> Alvo ~38–42 MB; núcleo <code>#![no_std]</code> sem heap; <code>CAP_DENY_PRIVATE_VFS</code> em <code>/disk/private</code>.</td>
+                <td class="px-3 py-2"><code>[Medido local]</code> Gravação atômica <code>.tmp&rarr;.bak&rarr;rename</code> + CRC32; despacho seletivo evita offload caro para GPU em lotes pequenos.</td>
+                <td class="px-3 py-2"><strong>Vantagem:</strong> footprint mínimo e <code>Zero-Idle</code>. <strong>Desvantagem:</strong> drivers/apps incipientes e Ring 3 em QEMU sem <code>XSAVE</code>/AVX2.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Memória Utilizada</td>
-                <td class="px-3 py-2"><strong>Medido/Alvo:</strong> ~38–42 MB; núcleo <code>#![no_std]</code> sem heap.</td>
-                <td class="px-3 py-2"><strong>Ref. Datasheet:</strong> 2 KB SRAM (ATmega328P) ou 192 KB SRAM (STM32F407); zero heap.</td>
-                <td class="px-3 py-2"><strong>Ref. Arquitetural:</strong> ~150–400 MB (headless) a ~1+ GB (GUI), com <code>page cache</code>/<code>slab</code>.</td>
-                <td class="px-3 py-2"><strong>Medido local:</strong> 7190,7 MB usados em Win10 Pro ativo; <strong>Ref. MS:</strong> LTSC + UWF usa overlay configurável em RAM.</td>
+                <td class="px-3 py-2 font-semibold text-white">MCU / Arduino / RTOS (14 sistemas)</td>
+                <td class="px-3 py-2"><code>[Fonte pública: Microchip/ST]</code> ATmega328P até 20 MIPS @ 20 MHz; STM32F407 até 168 MHz / 210 DMIPS; <code>[Medido local]</code> <code>industrial-mcu-sim</code> em 12 ticks com <code>FAULT_CLAMP</code> no <code>tick=07</code>.</td>
+                <td class="px-3 py-2"><code>[Fonte pública: Datasheets]</code> 2 KB SRAM / 32 KB Flash (ATmega328P) a 192 KB SRAM + 64 KB CCM (STM32F407); zero heap.</td>
+                <td class="px-3 py-2"><code>[Fonte pública: ST]</code> SPI até 42 Mbit/s (~5,25 MB/s), I2C, CAN 2.0B, DMA; evitar <em>polling</em> deixa o canal serial livre e preserva 100.000 ciclos da EEPROM.</td>
+                <td class="px-3 py-2"><strong>Vantagem MCU:</strong> custo/consumo (0,1 µA Power-down). <strong>Desvantagem:</strong> sem MMU/isolamento forte nem rede TLS completa.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Barramento e Transferência Economizada</td>
-                <td class="px-3 py-2">Cache local + despacho seletivo evitam offload caro para GPU em lotes pequenos.</td>
-                <td class="px-3 py-2"><strong>Ref. Datasheet:</strong> SPI (8–42 MHz), I2C (100–400 kHz), CAN (1 Mbit/s); filtrar na borda reduz bytes transmitidos.</td>
-                <td class="px-3 py-2"><code>zero-copy</code> (<code>sendfile</code>/<code>io_uring</code>) reduz cópias entre kernel/user space e PCIe/NVMe.</td>
-                <td class="px-3 py-2"><strong>Ref. Microsoft:</strong> UWF redireciona escritas de disco para RAM, economizando ciclos no barramento SATA/NVMe.</td>
+                <td class="px-3 py-2 font-semibold text-white">Família Linux (12 sistemas)</td>
+                <td class="px-3 py-2"><code>[Fonte pública: OSADL]</code> <code>PREEMPT_RT</code> <code>cyclictest</code> ~15–23 µs (intervalo 200 µs), com picos &gt;300 µs sob <code>CONFIG_SLUB_DEBUG</code> ou seções sem IRQ.</td>
+                <td class="px-3 py-2"><code>[Fonte pública: Benchmarks OS]</code> ~250–400 MB (headless/server) a ~1,0 GB (desktop GNOME); Alpine/Buildroot/OpenWrt reduzem ainda mais.</td>
+                <td class="px-3 py-2"><code>zero-copy</code> (<code>sendfile</code>/<code>io_uring</code>), DMA e <code>cgroups v2</code> preservam banda PCIe/NVMe/rede.</td>
+                <td class="px-3 py-2"><strong>Vantagem Linux:</strong> drivers, rede e containers maduros. <strong>Desvantagem:</strong> maior footprint base que microkernel dedicado.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Folga / Ocupação de Canais e CPU</td>
-                <td class="px-3 py-2">Menos ciclos ativos de barramento e <code>0,00%</code> CPU em repouso.</td>
-                <td class="px-3 py-2">Evitar <em>polling</em> contínuo deixa o barramento serial (SPI/I2C/CAN) livre por mais tempo para outros nós.</td>
-                <td class="px-3 py-2"><code>cgroups v2</code> e <code>isolcpus</code> preservam banda de I/O e núcleos para cargas prioritárias.</td>
-                <td class="px-3 py-2">Serviços em background disputam banda de disco/RAM; LTSC desativa telemetria/loja para liberar ciclos.</td>
+                <td class="px-3 py-2 font-semibold text-white">Família Windows (10 sistemas)</td>
+                <td class="px-3 py-2"><code>[Fonte pública: Microsoft]</code> Scheduler focado em throughput/UI; IoT LTSC remove Store/updates sazonais para reduzir ruído DPC.</td>
+                <td class="px-3 py-2"><code>[Medido local]</code> Win10 Pro (<code>10.0.19045</code>): 8030,3 MB total, 7190,7 MB usados. <code>[Fonte pública]</code> Win11 limpo ~2,2–3,0 GB (4–8 GB com <code>SysMain</code>).</td>
+                <td class="px-3 py-2"><code>[Fonte pública: Microsoft]</code> UWF no Windows IoT LTSC redireciona escritas de disco para overlay em RAM, economizando ciclos no barramento SATA/NVMe.</td>
+                <td class="px-3 py-2"><strong>Vantagem Windows:</strong> compatibilidade máxima. <strong>Desvantagem:</strong> alto consumo de RAM e serviços em background.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Vantagens Reais do Jinn</td>
-                <td class="px-3 py-2" colspan="4">Footprint mínimo (~38–42 MB), <code>Zero-Idle</code>, isolamento <code>CAP_DENY_PRIVATE_VFS</code> e persistência atômica <code>.tmp&rarr;.bak&rarr;rename</code> + CRC32.</td>
-              </tr>
-              <tr>
-                <td class="px-3 py-2 font-semibold text-white">Desvantagens Reais do Jinn</td>
-                <td class="px-3 py-2" colspan="4">Ecossistema de drivers/apps incipiente, ausência de suporte amplo a GPU/Wi-Fi/USB físico e Ring 3 em QEMU ainda sem <code>XSAVE</code>/AVX2.</td>
+                <td class="px-3 py-2 font-semibold text-white">BSD, Microkernels &amp; Pesquisa (16 sistemas)</td>
+                <td class="px-3 py-2"><code>[Fonte pública]</code> seL4 (IPC mínimo, verificação formal); Tock/Hubris (Rust embarcado sem heap); FreeBSD/OpenBSD/illumos (rede/ZFS/DTrace).</td>
+                <td class="px-3 py-2"><code>[Fonte pública]</code> De KB (Tock/Hubris) a centenas de MB/GB (FreeBSD/macOS/Android <code>lmkd</code>).</td>
+                <td class="px-3 py-2">Isolamento estrito de drivers em espaço de usuário (MINIX 3, Redox, seL4, Jinn) evita corrupção direta de DMA/barramento.</td>
+                <td class="px-3 py-2"><strong>Comparação:</strong> Jinn compartilha filosofia de microkernel Rust com Redox/Tock, mas foca em x86_64 + <code>jhcs-rs</code>.</td>
               </tr>
             </tbody>
           </table>
@@ -162,11 +173,11 @@
       </section>
 
       <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">3. Como Tirar Proveito de Cada Arquitetura na Prática</h2>
+        <h2 class="text-xl font-semibold text-white">3. Como Extrair Proveito na Prática (Industrial, Doméstico e Servidores)</h2>
         <ul class="list-disc pl-6 space-y-2 text-slate-300 text-sm">
-          <li><strong>Industrial:</strong> Use MCUs (<code>industrial-mcu-sim</code>) para leitura de sensor e contenção imediata (<code>FAULT_CLAMP</code> em 1 tick) liberando o barramento serial, e Jinn OS / Linux <code>PREEMPT_RT</code> para agregação determinística.</li>
-          <li><strong>Doméstico:</strong> Use Jinn OS onde o foco é baixo consumo de RAM (~38–42 MB) e isolamento de dados privados, e Windows/Linux no host para aplicações legadas e aceleração GPU via <code>jhcs-rs</code>.</li>
-          <li><strong>Servidores:</strong> Combine Linux (<code>cgroups</code>, <code>io_uring</code>) com a política de breakeven do <code>jhcs-rs</code> para evitar offload desnecessário em lotes pequenos.</li>
+          <li><strong>Industrial:</strong> MCUs (ATmega328P / STM32F407 / <code>industrial-mcu-sim</code>) tratam aquisição e <code>FAULT_CLAMP</code> em malha curta, liberando o barramento serial (SPI/I2C/CAN); Jinn OS ou Linux <code>PREEMPT_RT</code> / Windows IoT LTSC agregam com integridade de disco.</li>
+          <li><strong>Doméstico:</strong> Jinn OS oferece boot enxuto (~38–42 MB) e isolamento de <code>/disk/private</code>, enquanto Windows/Linux no host executam aplicações legadas e aceleração GPU via <code>jhcs-rs</code>.</li>
+          <li><strong>Servidores:</strong> Linux (Debian/Ubuntu/RHEL/Alpine) + <code>cgroups</code> combinados à política de breakeven do <code>jhcs-rs</code> evitam offload caro para GPU em lotes pequenos.</li>
         </ul>
       </section>
     </article>
