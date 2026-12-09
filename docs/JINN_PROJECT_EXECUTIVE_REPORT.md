@@ -165,7 +165,7 @@ O sistema incorpora mecanismos automáticos de resiliência:
 1. **P1 (Imediata):** Correção do freeze no Gerenciador de Arquivos (`IMP-01`) e renderização da janela do Jinn Browser em Ring 3 (`IMP-02`).
 2. **P1 (Segurança):** Implementação de Kernel Page Table Isolation (`IMP-03`).
 3. **P2 (Integridade):** Log de intenções (WAL) no VFS e Per-CPU Runqueues no escalonador (`IMP-04` e `IMP-05`).
-4. **P3 (Computação):** Suporte a `XSAVE` e AVX/AVX2 no microkernel e backend GPU no JHCS (`IMP-06` e `IMP-07`).
+4. **P3 (Computação):** Suporte a `XSAVE` e AVX/AVX2 no microkernel e backend GPU no JHCS em Ring 3 no Jinn OS (`IMP-06` e `IMP-07`; no host `std`, o backend `wgpu` já existe e foi medido).
 
 ---
 
@@ -173,7 +173,7 @@ O sistema incorpora mecanismos automáticos de resiliência:
 
 * **Curto Prazo (M1–M3 / Nov 26 – Fev 27):** Resolução de falhas de UI, KPTI e estabilização de Ring 3 (Marco: Alpha Funcional).
 * **Médio Prazo (M4–M12 / Mar 27 – Nov 27):** Desacoplamento total do display server, Per-CPU Runqueues e AVX2 no JHCS (Marco: Beta).
-* **Longo Prazo (M13–M24 / Dez 27 – Nov 28):** Suporte a IOMMU de hardware, backend GPU WebGPU e perfil Simbad Server (Marco: Release Candidate).
+* **Longo Prazo (M13–M24 / Dez 27 – Nov 28):** Suporte a IOMMU de hardware, backend GPU no Jinn OS Ring 3 (expandindo o `wgpu` já existente no host) e perfil Simbad Server (Marco: Release Candidate).
 * **Consolidação (M25–M36 / Dez 28 – Nov 29):** Validação em hardware físico real com 256 MB de RAM, auditoria externa independente e lançamento comercial 1.0 (Marco: Release Estável).
 
 ---
