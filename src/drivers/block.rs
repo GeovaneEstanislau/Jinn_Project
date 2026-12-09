@@ -700,8 +700,12 @@ pub fn primary_cache_stats() -> (u64, u64, usize) {
     }
 }
 
-/// Verificação periódica de descarregamento de cache para o perfil Simbad (WriteBack)
+/// Verificação periódica de descarregamento de cache para o perfil Simbad (WriteBack).
+/// Política JCA (`IO_PRIO_BACKGROUND`): cede imediatamente se houver `IO_PRIO_INTERACTIVE` pendente.
 pub fn periodic_flush_check() {
+    if crate::vfs::interactive_io_pending() {
+        return;
+    }
     let policy = get_storage_policy();
     if policy.write_strategy == WriteStrategy::WriteBack {
         let _ = flush_primary_cache();

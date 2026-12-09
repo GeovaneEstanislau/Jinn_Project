@@ -21,6 +21,7 @@ pub const DRIVER_CAP_DMA: u32 = 0x0002;     // DMA físico (rejeitado sem IOMMU)
 pub const DRIVER_CAP_INPUT: u32 = 0x0004;   // Periférico de entrada de usuário
 pub const DRIVER_CAP_STORAGE: u32 = 0x0008; // Controlador de bloco
 pub const DRIVER_CAP_NET: u32 = 0x0010;     // Adaptador de rede
+pub const CAP_DENY_PRIVATE_VFS: u32 = 0x0020; // Nega acesso a /disk/private/ (Ring 0 VFS sandbox)
 
 // Tipos de Eventos de Hardware Brutos do Kernel -> User-Space
 pub const EVENT_TYPE_RAW_BYTE: u16 = 1;     // Byte bruto capturado da porta de dados

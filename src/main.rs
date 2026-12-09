@@ -68,6 +68,23 @@ pub fn serial_write(message: &[u8]) {
     }
 }
 
+pub fn serial_write_usize(mut value: usize) {
+    let mut digits = [0u8; 20];
+    let mut len = 0usize;
+    if value == 0 {
+        digits[0] = b'0';
+        len = 1;
+    } else {
+        while value > 0 {
+            digits[len] = b'0' + (value % 10) as u8;
+            value /= 10;
+            len += 1;
+        }
+        digits[..len].reverse();
+    }
+    serial_write(&digits[..len]);
+}
+
 #[alloc_error_handler]
 fn alloc_error(_layout: core::alloc::Layout) -> ! {
     let mut w = Writer::new();
@@ -242,13 +259,21 @@ pub extern "C" fn _start() -> ! {
 
     // Auto-detecta e monta partições FAT32 e Ext2 do primeiro disco rígido ATA válido (0..=3)
     let mut mounted_hdd_drive = None;
+    let mut disk_present = false;
+    let mut ext2_partition_present = false;
+    let mut ext2_mounted = false;
     for drive_id in 0..4u8 {
         if let Ok(ide_dev) = drivers::block::IdeBlockDevice::new(drive_id) {
             if ide_dev.sectors_total > 0 {
+                disk_present = true;
                 if let Ok(table) = drivers::partition::scan_partitions(&ide_dev) {
                     let mut fat_mounted = false;
-                    let mut ext2_mounted = false;
                     for part in table.partitions.iter().flatten() {
+                        let is_ext2_partition = part.fs_kind == drivers::partition::DetectedFsKind::Ext2
+                            || part.partition_type == 0x83;
+                        if is_ext2_partition {
+                            ext2_partition_present = true;
+                        }
                         if !fat_mounted && (part.fs_kind == drivers::partition::DetectedFsKind::Fat32 || part.partition_type == 0x0B || part.partition_type == 0x0C) {
                             if vfs::fat32::mount_fat32_partition("/disk", drive_id, part.start_lba as u32, part.sector_count).is_ok() {
                                 w.write_string("    Auto-montado FAT32 em /disk (Drive ");
@@ -259,7 +284,7 @@ pub extern "C" fn _start() -> ! {
                                 fat_mounted = true;
                                 mounted_hdd_drive = Some(drive_id);
                             }
-                        } else if !ext2_mounted && (part.fs_kind == drivers::partition::DetectedFsKind::Ext2 || part.partition_type == 0x83) {
+                        } else if !ext2_mounted && is_ext2_partition {
                             if vfs::ext2::mount_ext2_partition("/ext2", drive_id, part.start_lba as u32, part.sector_count).is_ok() {
                                 w.write_string("    Auto-montado Ext2 em /ext2 (Drive ");
                                 w.write_decimal(drive_id as usize);
@@ -285,8 +310,9 @@ pub extern "C" fn _start() -> ! {
     // Inicializa Gerenciador de Volumes (L1 Volume Manager)
     vfs::volume::init_volume_manager();
 
-    // Garante infraestrutura de armazenamento estruturado do Jinn Browser (/disk/browser/)
+    // Garante infraestrutura de armazenamento estruturado (/disk/system, /disk/public, /disk/private, /disk/browser)
     vfs::ensure_browser_directories();
+    let _ = vfs::index::init_or_recover_at_boot();
 
     // Executa bateria de selftests do VFS Block Cache
     w.write_string("[+] VFS Block Cache LRU (32 KiB)...");
@@ -351,6 +377,24 @@ pub extern "C" fn _start() -> ! {
         w.write_line(" PULADO (sem disco)");
     }
     w.set_color(Color::LightGray, Color::Black);
+
+    serial_write(b"[+] Ext2 escrita bloqueada por padr\xc3\xa3o...");
+    if !disk_present {
+        serial_write(b" PULADO (sem disco)\n");
+    } else if !ext2_partition_present {
+        serial_write(b" PULADO (sem particao Ext2)\n");
+    } else if !ext2_mounted {
+        serial_write(b" FALHA (particao Ext2 nao montada)\n");
+    } else {
+        match vfs::ext2::run_write_protection_selftest() {
+            Ok(()) => serial_write(b" OK\n"),
+            Err(reason) => {
+                serial_write(b" FALHA (");
+                serial_write(reason.as_bytes());
+                serial_write(b")\n");
+            }
+        }
+    }
 
     w.write_string("[+] IPC...");
     ipc::register(0);
@@ -769,11 +813,16 @@ pub extern "C" fn _start() -> ! {
     let _shell_pid = sched.add_task("shell[K]", shell::task_entry);
 
     let (tl_passed, tl_total) = scheduler::run_task_list_selftests();
+    serial_write(b"[TASK-LIST] SYS_TASK_LIST=100 Selftests: ");
     if tl_passed == tl_total {
-        serial_write(b"[TASK-LIST] SYS_TASK_LIST=100 Selftests: OK (5/5 aprovados)\n");
+        serial_write(b"OK (");
     } else {
-        serial_write(b"[TASK-LIST] SYS_TASK_LIST=100 Selftests: FALHA\n");
+        serial_write(b"FALHA (");
     }
+    serial_write_usize(tl_passed);
+    serial_write(b"/");
+    serial_write_usize(tl_total);
+    serial_write(b")\n");
     if scheduler::audit_user_task_uids_for_ps() {
         serial_write(b"[PS-UID-AUDIT] OK: todas as tarefas Ring 3 visiveis ao ps.\n");
     } else {

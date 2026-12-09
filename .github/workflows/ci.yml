@@ -33,6 +33,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xorriso mtools gcc make python3
 
+      - name: Test QEMU boot log evaluation
+        run: python3 -m unittest discover -s tests -p "test_ci_qemu_boot.py"
+
       - name: Build Jinn Kernel (Ring 0)
         run: |
           cargo build --release --target x86_64-unknown-none -Zbuild-std=core,alloc

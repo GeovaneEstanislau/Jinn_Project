@@ -88,39 +88,48 @@ python3 scripts/ci_qemu_boot.py --scenario B --memory 512M --iso jinn.iso --disk
 Transferir o comando `ps` para o host Ring 3 (`aladdin-server`) por meio de uma syscall mínima de leitura (`SYS_TASK_LIST = 100`) com validação estrita de ponteiros, isolamento de lock (`SCHED_LOCK` liberado antes de `copy_to_user`) e filtragem por UID no kernel.
 
 ### 2. O que foi feito (em `wip/item2-sys-task-list`, NÃO integrado à `main`)
-- [`src/scheduler.rs`](../../src/scheduler.rs#L2145-L2355): `TASK_LIST_MAX_CAPACITY = 64`, `#[repr(C)] pub struct TaskInfoUser` (48 bytes com padding explícito zerado e `const _: () = assert!(size_of::<TaskInfoUser>() == 48)`), `snapshot_task_list` (ordem crescente de PID, inclui `Zombie`/`Completed`, filtra `total_out` e `offset` por UID, libera `SCHED_LOCK` antes de retornar), `filter_task_list_slice`, `audit_user_task_uids_for_ps` e `run_task_list_selftests` (5 testes).
-- [`src/syscall.rs`](../../src/syscall.rs#L3290-L3375): `sys_task_list` (valida `capacity <= 64` -> `-EINVAL`, `total_out_ptr`/`out_ptr` -> `-EFAULT` antes de escrever, `checked_mul`, permite `capacity == 0` para consulta de contagem, copia após liberar `SCHED_LOCK`) e despacho `100 => sys_task_list(...)`.
-- [`sdk/aladdin-sdk/src/syscall.rs`](../../sdk/aladdin-sdk/src/syscall.rs#L54-L98): `SYS_TASK_LIST = 100`, `SYS_GETUID = 102`, `TaskInfoUser` e wrappers.
-- [`apps/aladdin-server/src/main.rs`](../../apps/aladdin-server/src/main.rs#L1059-L1206): comando `ps [offset]` com `PS_PAGE_SIZE = TERM_HISTORY_MAX - 2` (`4`), rodapé `Mostrando A-B de N (UID <uid>). Use: ps <offset>`, tratamento de offset inválido/além do fim, `N=0`, `TODO(terminal-scrollback)`, `TODO(uid-isolation)` e testes unitários.
-- [`docs/JINN_ABI_HARDENING_REPORT.md`](../../docs/JINN_ABI_HARDENING_REPORT.md#L160-L176): documentação da syscall 100 e layout de 48 bytes.
-- **Commits na branch `wip/item2-sys-task-list`:** `b4b13db`, `0d401e0`, `672db2a`, `23a2835`.
+- [`src/scheduler.rs`](../../src/scheduler.rs#L2143-L2218): limite de 64 entradas, `TaskInfoUser` de 48 bytes com padding zerado, filtro por UID antes da paginação e liberação de `SCHED_LOCK` após o snapshot. O autoteste agora contabiliza 13 casos e imprime nome, esperado e obtido em cada falha.
+- [`src/syscall.rs`](../../src/syscall.rs#L3290-L3375): valida o limite e os ponteiros, usa `checked_mul`, permite consultar só a contagem com `capacity == 0`, obtém o UID da tarefa corrente e copia o snapshot depois da seção protegida pelo scheduler.
+- [`src/main.rs`](../../src/main.rs#L262-L285): imprime resultado do autoteste Ext2 e contagem `SYS_TASK_LIST` no formato `OK (N/N)` ou `FALHA (X/N)`.
+- [`src/vfs/ext2.rs`](../../src/vfs/ext2.rs#L1265-L1315): autoteste dentro do kernel tenta escrever em `/ext2/SERVER.TXT` com Ext2 read-only e confirma que os bytes permanecem iguais.
+- [`scripts/ci_qemu_boot.py`](../../scripts/ci_qemu_boot.py): exige os marcadores FAT32 e Ext2, falha em `FALHA`, panic, exceção não tratada, triple fault, timeout ou saída antecipada do QEMU e grava JSON de evidência também na saída antecipada.
+- [`tests/test_ci_qemu_boot.py`](../../tests/test_ci_qemu_boot.py): seis testes locais de classificação dos logs, incluindo erros fatais e saída prematura.
+- [`sdk/aladdin-sdk/src/syscall.rs`](../../sdk/aladdin-sdk/src/syscall.rs): documentação da ABI e das regras de paginação.
+- **Commits antecedentes na branch:** `b4b13db`, `0d401e0`, `672db2a`, `23a2835`; o merge local da correção de `main` é `166a535`. As alterações desta continuação ainda aguardam commit e execução no CI.
+
+### Auditoria das oito condições de `SYS_TASK_LIST`
+1. **Cópia fora de `SCHED_LOCK`: atendida.** [`src/scheduler.rs`](../../src/scheduler.rs#L2217-L2242) libera o guard ao terminar o snapshot; [`src/syscall.rs`](../../src/syscall.rs#L3337-L3365) copia depois.
+2. **Validação prévia dos ponteiros Ring 3: atendida.** [`src/syscall.rs`](../../src/syscall.rs#L3303-L3334) valida `total_out_ptr` e, quando há capacidade, `out_ptr` antes da primeira cópia.
+3. **Registro zerado e tamanho fixo: atendida.** [`src/scheduler.rs`](../../src/scheduler.rs#L2146-L2159) inicializa registros com `TaskInfoUser::zeroed()` e contém `assert` de 48 bytes.
+4. **Filtro UID antes do offset: atendida.** [`src/scheduler.rs`](../../src/scheduler.rs#L2187-L2214) filtra primeiro e aplica `offset` sobre a lista filtrada.
+5. **UID vindo da tarefa corrente: atendida.** [`src/syscall.rs`](../../src/syscall.rs#L3337-L3340) consulta `current_uid_gid()`.
+6. **Capacidade limitada a 64: atendida.** [`src/syscall.rs`](../../src/syscall.rs#L3297-L3305) rejeita valores acima do limite antes da alocação.
+7. **Multiplicações verificadas: atendida.** [`src/syscall.rs`](../../src/syscall.rs#L3312-L3320) e [`src/syscall.rs`](../../src/syscall.rs#L3343-L3348) usam `checked_mul`.
+8. **Documentação da ABI: atendida.** [`src/syscall.rs`](../../src/syscall.rs#L3289-L3296) e [`sdk/aladdin-sdk/src/syscall.rs`](../../sdk/aladdin-sdk/src/syscall.rs#L443-L451) documentam visibilidade, paginação, limite e erros.
 
 ### 3. Como foi validado
-- **Compilação CI:** o job `Build kernel, apps, disk, and ISO` passou em todas as 4 iterações (`b4b13db`, `0d401e0`, `672db2a`, `23a2835`).
-- **Boot CI (QEMU TCG):** **FALHA** nos cenários A–D em 4 execuções:
-  - [Run `47112327659`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47112327659) (`b4b13db`)
-  - [Run `47113082868`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47113082868) (`0d401e0`)
-  - [Run `47114293904`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47114293904) (`672db2a`)
-  - [Run `47115684402`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47115684402) (`23a2835`)
-- **Não validado:** execução interativa de `ps` no desktop Aladdin, testes unitários de `aladdin-server` em host (`cargo` ausente no Windows) e leitura dos logs seriais do runner (endpoint `/actions/jobs/{id}/logs` retornou `HTTP 403` sem token).
+- **Evidência anterior:** os runs [47112327659](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47112327659), [47113082868](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47113082868), [47114293904](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47114293904) e [47115684402](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47115684402) compilaram, mas a etapa de boot falhou. O diagnóstico serial informado posteriormente confirma `ready=True` nos quatro cenários e falha no autoteste `[TASK-LIST] SYS_TASK_LIST=100 Selftests: FALHA`.
+- **Correção anterior da `main`:** a alteração `fa43bda` deixou `SimulatedFat32` com referências a `write_enabled` sem o campo correspondente; `ed6029f` reverteu a edição incompleta e `46345e7` restabeleceu os checks em branches `wip/**`. A `main` passou nos runs [47209928796](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47209928796) (`ci`) e [47209928912](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47209928912) (QEMU A–D).
+- **Validação local desta continuação:** `python -m unittest discover -s tests -p "test_ci_qemu_boot.py"` aprovou `6/6`; `python -m py_compile scripts/ci_qemu_boot.py tests/test_ci_qemu_boot.py` aprovou; `git -c core.whitespace=cr-at-eol diff --check` aprovou. `cargo` e `rustc` não estão disponíveis neste Windows.
+- **Pendente:** build Rust e testes host no CI, QEMU A–D com o novo teste Ext2 e a automação de `ps`, e inspeção da captura do terminal. Nenhum desses novos comportamentos é declarado validado até a execução.
 
 ### 4. Resultado
-**FALHA (mantido em `wip/item2-sys-task-list`, fora da `main`).** Build compilou, mas `Run boot scenario` falhou em ~40–54 s nos cenários A–D.
+**PARCIAL (mantido em `wip/item2-sys-task-list`, fora da `main`).** A correção do autoteste e as verificações locais da lógica do gate foram feitas; o build Rust e o novo boot QEMU ainda não foram executados nesta continuação.
 
 ### 5. O que deu errado e causa raiz
-- Na 1ª iteração (`b4b13db`), `run_task_list_selftests()` estava posicionado antes do `sched.add_idle_task()`, causando `cnt == 0` no teste de `capacity == 0`.
-- Nas iterações 2–4 (`0d401e0`, `672db2a`, `23a2835`), mesmo após mover os testes para depois do spawn das tarefas Ring 3, proteger `is_current_task_user()` antes do `yield_now()` e mover buffers temporários para `alloc::vec!`, os cenários A–D continuaram falhando em ~40–54 s.
-- **Hipótese (não confirmada por ausência de acesso aos logs de job do CI):** ou `run_task_list_selftests()` / `audit_user_task_uids_for_ps()` emitiu `"FALHA"` no serial, ou ocorreu falha/triple-fault próximo ao fim de `_start` em `src/main.rs` antes de `READY_MARKER`.
+- O diagnóstico serial informado confirma que os quatro boots chegaram ao marcador de pronto e falharam na linha de autoteste `[TASK-LIST] SYS_TASK_LIST=100 Selftests: FALHA`.
+- **Causa provável, não prova de falha na syscall:** o autoteste reutilizava o buffer entre chamadas dos UIDs 1000, 2000 e root; chamadas posteriores sobrescreviam a página antes da asserção do caso UID 1000. O autoteste atualizado usa buffers distintos e relata os resultados individuais; o CI ainda precisa confirmar a correção.
+- A revisão estática das oito condições acima não encontrou uma falha real na syscall. A hipótese anterior de boot incompleto/triple-fault está superada pela evidência `ready=True`; isso ainda não substitui execução dinâmica.
 
 ### 6. Riscos remanescentes e pendências
-- Branch `wip/item2-sys-task-list` (`23a2835`) requer inspeção do log serial `serial-A.log` / `boot-evidence-A` no GitHub Actions para identificar a linha exata da falha antes de qualquer merge na `main`.
+- Testar no CI o autoteste real do Ext2 e a interação de `ps` por monitor, e inspecionar `screenshot-B.png` antes de declarar a saída visual confirmada.
 - `TODO(uid-isolation)`: todos os processos Ring 3 executam com UID `1000`.
 
 ### 7. Como reproduzir
 ```bash
 git checkout wip/item2-sys-task-list
 bash scripts/ci_build.sh
-python3 scripts/ci_qemu_boot.py --scenario A --memory 512M --iso jinn.iso --commit 23a2835 --run-url local
+python3 scripts/ci_qemu_boot.py --scenario B --memory 512M --iso jinn.iso --disk disk.img --commit <sha> --run-url local --test-ps
 ```
 
 ---
@@ -141,13 +150,13 @@ A auditoria apontou contradição entre a documentação ("Ext2 somente leitura"
 - **Não validado:** boot em hardware real/KVM e execução de `cargo test` nos testes de estresse Ext2 no host Windows.
 
 ### 4. Resultado
-**SUCESSO.** Escrita em Ext2 desabilitada por padrão; documentação alinhada; cenários A–D verdes no CI e integrados na `main` (`b8012d1`).
+**PARCIAL.** Escrita em Ext2 está desabilitada por padrão e os cenários A–D anteriores passaram no CI (`b8012d1`), mas a nova prova de boot no kernel ainda não foi executada.
 
 ### 5. O que deu errado e causa raiz
-Nada deu errado no build ou boot.
+A implementação anterior passou nos boots registrados; o novo autoteste dentro do kernel ainda não foi executado.
 
 ### 6. Riscos remanescentes e pendências
-Executar `cargo test` para `tests/vfs_fat32_ext2_stress_tests.rs` em ambiente Linux para confirmar se algum teste unitário offline de `SimulatedExt2` ou `Ext2Fs` precisa de ajuste para o opt-in explícito.
+Executar os testes host do CI e o autoteste Ext2 real em QEMU. Os testes `SimulatedExt2` validam somente o modelo simulado, não o driver do kernel.
 
 ### 7. Como reproduzir
 ```bash
@@ -164,8 +173,8 @@ python3 scripts/ci_qemu_boot.py --scenario B --memory 512M --iso jinn.iso --disk
 |---|---|---|---|---|
 | **0 — Layout & Template** | `main` (`c6efc19`) | [`47110117051`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47110117051) | **SUCESSO** | Sim |
 | **1 — Versão Única `0.0.3-alpha`** | `main` (`d7f814a`) | [`47110843494`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47110843494) | **SUCESSO** | Sim |
-| **2 — `SYS_TASK_LIST=100` + `ps`** | `wip/item2-sys-task-list` (`23a2835`) | [`47115684402`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47115684402) | **FALHA** (Boot A–D) | Não (`wip`) |
-| **3 — Ext2 Read-Only Default** | `main` (`b8012d1`) | [`47117477836`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47117477836) | **SUCESSO** | Sim |
+| **2 — `SYS_TASK_LIST=100` + `ps`** | `wip/item2-sys-task-list` (continuação pendente) | execuções anteriores falharam no autoteste; nova execução pendente | **PARCIAL** | Não (`wip`) |
+| **3 — Ext2 Read-Only Default** | `main` (`b8012d1`) | [`47117477836`](https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47117477836); novo autoteste pendente | **PARCIAL** | Sim |
 
 ---
 
@@ -174,3 +183,28 @@ python3 scripts/ci_qemu_boot.py --scenario B --memory 512M --iso jinn.iso --disk
 1. **Inspeção do log `serial-A.log` do Item 2 (`47115684402`):** baixar o artefato `boot-evidence-A` autenticado no GitHub Actions para confirmar a linha exata da falha em `wip/item2-sys-task-list` (`23a2835`).
 2. **Artigos legados (9 arquivos):** decidir se deseja uma passada dedicada apenas para adicionar `<meta name="article:tag">` / `<meta name="article:published_time">` nos 8 artigos antigos e reconstruir `automacao-publicacao-artigos-multiplataforma-jinn.html`.
 3. **Broadcast (`BROADCAST_DRY_RUN`):** permanece configurado como `'true'` por padrão no workflow; decidir quando habilitar publicação ativa após revisão visual.
+
+---
+
+## Instrumentação do Jinn Browser (continuação)
+
+### O que foi implementado
+- Marcadores `BROWSER-PERF`, `BROWSER-MEM` e `BROWSER-TRUNC` no fluxo de navegação Ring 3.
+- Medidas de DNS, TCP, TLS, TTFB, recebimento, parse, layout, pintura e total usando `sys_clock_gettime(CLOCK_MONOTONIC)`.
+- Protocolo de benchmark para VirtualBox em `docs/benchmarks/BROWSER_PERF_PROTOCOL.md`, com resultados iniciais de smoke test separados e identificados como QEMU TCG.
+- Analisador Python em `scripts/parse_browser_perf.py` e teste sintético em `tests/test_parse_browser_perf.py`.
+
+### Validação executada
+- `python -m unittest tests/test_parse_browser_perf.py -v`: passou `1/1`; `python -m py_compile` também passou.
+- `scripts/run.ps1 -NoRun`: passou com MinGW completo do WinLibs e `RUSTUP_TOOLCHAIN=nightly-x86_64-pc-windows-gnu`; compilou kernel e apps, gerou `disk.img` e `jinn.iso`.
+- QEMU TCG 512 MiB/4 vCPU/e1000/user network: bootou, montou FAT32 `/disk` e Ext2 `/ext2`; FAT32 5/5, DNS 16/16, HotRoute 10/10, `SYS_TASK_LIST` 13/13, e navegação HTTPS de duas URLs com HTTP 200. QEMU encerrou com status 0.
+- `python scripts/test_jaha_12_integrity.py`: passou com `[JAHA-AUDIT-MEM] ... Discrepancy: 0 bytes`.
+- Evidências: `docs/benchmarks/qemu-tcg-browser-perf.log`, `qemu-tcg-browser-perf.json` e `qemu-tcg-browser-perf.md`.
+
+### Medições e limitações
+- Uma amostra por URL, não uma campanha de dez execuções e não VirtualBox: `jinn-os.dev.br` total 1650 ms e `example.com` total 673 ms. Etapas e estatísticas completas estão no relatório do analisador; mínimo/mediana/máximo coincidem porque há apenas uma amostra por URL.
+- Estruturas medidas: sessão 901.904 B, DOM 758.864 B, layout 101.728 B, CSS 8.344 B, buffer 216.000 B. Frames: 8.520 usados de 124.512 antes/depois das cargas; não há medida independente de RSS nem variação de frames observada nesta amostra.
+- Um truncamento `node_text` com limite de 192 foi registrado em `https://jinn-os.dev.br`.
+- O relógio monotônico interpola TSC calibrado em relação aos ticks de 10 ms; erro absoluto não foi calibrado. A linha de benchmark usa milissegundos inteiros e pode exibir 0 para duração menor que 1 ms.
+- ISO gerada: 14.630.912 bytes, SHA-256 `BB15334EF246F59667D80862B3DE99F76B5A6B33B0634C0903B8174133A645EA`.
+- Pendentes: 10 amostras frias/quentes por URL, validação VirtualBox, outros domínios da lista, CI remoto e revisão do estado pré-existente antes de commit/merge. Nada foi enviado à `main`.

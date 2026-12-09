@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -14,6 +15,10 @@ from pathlib import Path
 READY_MARKER = "[SUCCESS] Jinn OS pronto - entregando controle ao Escalonador."
 FAT32_OK = "OK (5/5 aprovados)"
 FAT32_SKIP = "PULADO (sem disco)"
+EXT2_WRITE_OK = "[+] Ext2 escrita bloqueada por padrão... OK"
+EXT2_WRITE_SKIP = "[+] Ext2 escrita bloqueada por padrão... PULADO (sem disco)"
+GUI_READY_MARKER = "[aladdin-server] [OK] Servidor grafico em execucao!"
+PS_COMMAND_MARKER = "[aladdin-server] execute_command: 'ps'"
 
 
 def kvm_accessible() -> bool:
@@ -49,6 +54,87 @@ def take_screenshot(monitor_path: Path, screenshot_path: Path) -> None:
         print(f"Screenshot unavailable: {error}")
 
 
+def wait_for_serial_marker(
+    serial_path: Path,
+    marker: str,
+    process: subprocess.Popen,
+    timeout: int,
+) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if marker in serial_path.read_text(encoding="utf-8", errors="replace"):
+            return True
+        if process.poll() is not None:
+            return False
+        time.sleep(0.25)
+    return False
+
+
+def send_ps_command(monitor_path: Path) -> bool:
+    deadline = time.monotonic() + 10
+    while not monitor_path.exists() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    if not monitor_path.exists():
+        print(f"QEMU monitor unavailable for ps interaction: {monitor_path}")
+        return False
+
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as monitor:
+            monitor.settimeout(3)
+            monitor.connect(str(monitor_path))
+            monitor.recv(4096)
+            for key in ("p", "s", "ret"):
+                monitor.sendall(f"sendkey {key}\n".encode())
+                time.sleep(0.1)
+    except OSError as error:
+        print(f"Could not send ps command through QEMU monitor: {error}")
+        return False
+    return True
+
+
+def evaluate_boot_log(scenario: str, result: str, text: str) -> dict:
+    failure_lines = [line for line in text.splitlines() if "FALHA" in line]
+    fatal_lines = [
+        line
+        for line in text.splitlines()
+        if re.search(r"\bpanic\b|\bunhandled exception\b|\btriple fault\b", line, re.I)
+    ]
+    fat32_status = "not observed"
+    if FAT32_SKIP in text:
+        fat32_status = FAT32_SKIP
+    elif FAT32_OK in text:
+        fat32_status = FAT32_OK
+
+    ext2_status = "not observed"
+    if EXT2_WRITE_SKIP in text:
+        ext2_status = EXT2_WRITE_SKIP
+    elif EXT2_WRITE_OK in text:
+        ext2_status = EXT2_WRITE_OK
+
+    boot_complete = READY_MARKER in text
+    if result != "booted" or failure_lines or fatal_lines or not boot_complete:
+        outcome = "FAIL"
+    elif scenario == "A" and fat32_status != FAT32_SKIP:
+        outcome = "FAIL"
+    elif scenario == "A" and ext2_status != EXT2_WRITE_SKIP:
+        outcome = "FAIL"
+    elif scenario in {"B", "C", "D"} and fat32_status != FAT32_OK:
+        outcome = "FAIL"
+    elif scenario in {"B", "C", "D"} and ext2_status != EXT2_WRITE_OK:
+        outcome = "FAIL"
+    else:
+        outcome = "PASS"
+
+    return {
+        "result": outcome,
+        "boot_complete": boot_complete,
+        "fat32_status": fat32_status,
+        "ext2_status": ext2_status,
+        "failure_lines": failure_lines,
+        "fatal_lines": fatal_lines,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--scenario", required=True)
@@ -59,7 +145,10 @@ def main() -> int:
     parser.add_argument("--idle-seconds", type=int, default=25)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--run-url", required=True)
+    parser.add_argument("--test-ps", action="store_true")
     args = parser.parse_args()
+    if args.test_ps and args.scenario != "B":
+        parser.error("--test-ps is supported only for scenario B")
 
     serial = Path(f"serial-{args.scenario}.log")
     monitor = Path(f"qemu-{args.scenario}.sock")
@@ -91,9 +180,10 @@ def main() -> int:
     qemu.extend(["-enable-kvm"] if kvm_accessible() else ["-accel", "tcg"])
 
     started = time.monotonic()
-    last_size = 0
-    last_change = started
     result = "timeout"
+    qemu_exit_code = None
+    ps_status = "not requested"
+    boot_elapsed = None
     process = None
     with stderr_log.open("wb") as stderr:
         process = subprocess.Popen(qemu, stdout=subprocess.DEVNULL, stderr=stderr)
@@ -101,23 +191,26 @@ def main() -> int:
             while time.monotonic() - started < args.timeout:
                 status = process.poll()
                 if status is not None:
-                    stderr.flush()
-                    details = stderr_log.read_text(encoding="utf-8", errors="replace")
-                    raise RuntimeError(
-                        f"QEMU exited unexpectedly (exit code {status}).\n"
-                        f"QEMU stderr:\n{details}"
-                    )
+                    qemu_exit_code = status
+                    result = "qemu_exit"
+                    break
 
                 text = serial.read_text(encoding="utf-8", errors="replace")
                 if READY_MARKER in text:
                     result = "booted"
+                    boot_elapsed = time.monotonic() - started
+                    if args.test_ps:
+                        if not wait_for_serial_marker(serial, GUI_READY_MARKER, process, 30):
+                            ps_status = "GUI ready marker not observed"
+                        elif not send_ps_command(monitor):
+                            ps_status = "monitor input failed"
+                        elif not wait_for_serial_marker(serial, PS_COMMAND_MARKER, process, 10):
+                            ps_status = "ps command not observed"
+                        else:
+                            ps_status = "ps command observed"
+                            time.sleep(args.idle_seconds)
                     break
 
-                size = serial.stat().st_size
-                now = time.monotonic()
-                if size != last_size:
-                    last_size = size
-                    last_change = now
                 time.sleep(0.25)
         finally:
             if process.poll() is None:
@@ -130,27 +223,12 @@ def main() -> int:
 
     elapsed = time.monotonic() - started
     text = serial.read_text(encoding="utf-8", errors="replace")
-    failure_lines = [line for line in text.splitlines() if "FALHA" in line]
-
-    fat32_status = "not observed"
-    if FAT32_SKIP in text:
-        fat32_status = FAT32_SKIP
-    elif FAT32_OK in text:
-        fat32_status = FAT32_OK
-
-    boot_complete = READY_MARKER in text
-    if result == "timeout":
+    stderr_text = stderr_log.read_text(encoding="utf-8", errors="replace")
+    text = f"{text}\n{stderr_text}"
+    evaluation = evaluate_boot_log(args.scenario, result, text)
+    outcome = evaluation["result"]
+    if args.test_ps and ps_status != "ps command observed":
         outcome = "FAIL"
-    elif failure_lines:
-        outcome = "FAIL"
-    elif not boot_complete:
-        outcome = "FAIL"
-    elif args.scenario == "A" and fat32_status != FAT32_SKIP:
-        outcome = "FAIL"
-    elif args.scenario in {"B", "C", "D"} and fat32_status != FAT32_OK:
-        outcome = "FAIL"
-    else:
-        outcome = "PASS"
 
     evidence = {
         "scenario": args.scenario,
@@ -160,10 +238,15 @@ def main() -> int:
         "commit_sha": args.commit,
         "run_url": args.run_url,
         "date": datetime.now(timezone.utc).isoformat(),
-        "elapsed_seconds": round(elapsed, 3),
-        "boot_complete": boot_complete,
-        "fat32_status": fat32_status,
-        "failure_lines": failure_lines,
+        "boot_elapsed_seconds": round(boot_elapsed, 3) if boot_elapsed is not None else None,
+        "scenario_elapsed_seconds": round(elapsed, 3),
+        "qemu_exit_code": qemu_exit_code,
+        "boot_complete": evaluation["boot_complete"],
+        "fat32_status": evaluation["fat32_status"],
+        "ext2_status": evaluation["ext2_status"],
+        "ps_status": ps_status,
+        "failure_lines": evaluation["failure_lines"],
+        "fatal_lines": evaluation["fatal_lines"],
     }
     Path(f"boot-validation-{args.scenario}.json").write_text(
         json.dumps(evidence, ensure_ascii=False, indent=2),
@@ -172,14 +255,30 @@ def main() -> int:
 
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
+        boot_time = f"{boot_elapsed:.3f} s" if boot_elapsed is not None else "não observado"
+        test_lines = [
+            line
+            for line in text.splitlines()
+            if line.startswith("[+]") or line.startswith("[TASK-LIST]")
+            or line.startswith("[PS-UID-AUDIT]")
+        ]
+        ok_count = sum("OK" in line for line in test_lines)
+        fail_count = sum("FALHA" in line for line in test_lines)
+        skip_count = sum("PULADO" in line for line in test_lines)
         with open(summary, "a", encoding="utf-8") as handle:
             handle.write(
                 f"### Scenario {args.scenario}\n\n"
                 f"| Campo | Valor |\n|---|---|\n"
                 f"| Resultado | {outcome} |\n"
                 f"| Memoria | {args.memory} |\n"
-                f"| Tempo até boot | {elapsed:.3f} s |\n"
-                f"| FAT32 | {fat32_status} |\n"
+                f"| Tempo até boot | {boot_time} |\n"
+                f"| Autotestes OK | {ok_count} |\n"
+                f"| Autotestes FALHA | {fail_count} |\n"
+                f"| Autotestes PULADO | {skip_count} |\n"
+                f"| FAT32 | {evaluation['fat32_status']} |\n"
+                f"| Ext2 | {evaluation['ext2_status']} |\n"
+                f"| ps interativo | {ps_status} |\n"
+                f"| QEMU exit code | {qemu_exit_code if qemu_exit_code is not None else 'em execução até encerramento'} |\n"
                 f"| Disco anexado | {'sim' if args.disk is not None else 'não'} |\n\n"
             )
             plus_lines = [line for line in text.splitlines() if "[+]" in line]
@@ -204,14 +303,18 @@ def main() -> int:
     if outcome == "PASS":
         print(
             f"Scenario {args.scenario}: PASS "
-            f"(ready in {elapsed:.3f}s, FAT32={fat32_status})"
+            f"(ready in {boot_elapsed:.3f}s, FAT32={evaluation['fat32_status']}, "
+            f"Ext2={evaluation['ext2_status']}, ps={ps_status})"
         )
         return 0
 
     print(
         f"Scenario {args.scenario}: FAIL "
-        f"(ready={boot_complete}, FAT32={fat32_status}, "
-        f"failure_lines={failure_lines})"
+        f"(ready={evaluation['boot_complete']}, "
+        f"FAT32={evaluation['fat32_status']}, Ext2={evaluation['ext2_status']}, "
+        f"ps={ps_status}, qemu_exit_code={qemu_exit_code}, "
+        f"failure_lines={evaluation['failure_lines']}, "
+        f"fatal_lines={evaluation['fatal_lines']})"
     )
     return 1
 

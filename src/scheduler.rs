@@ -352,6 +352,26 @@ pub fn current_has_cap(cap: u32) -> bool {
     }
 }
 
+/// Verifica se a tarefa corrente em Ring 3 possui uma flag de restrição (deny-cap).
+/// Tarefas Ring 0 (`pid == 0` ou `Ring::Kernel`) nunca sofrem negação por deny-cap.
+pub fn current_has_deny_cap(cap: u32) -> bool {
+    let pid = current_pid();
+    if pid == 0 {
+        return false;
+    }
+    let _guard = SCHED_LOCK.lock();
+    // SAFETY: SCHED_LOCK garante acesso exclusivo/sincronizado ao array estático SCHEDULER.
+    let sched = unsafe { &*core::ptr::addr_of!(SCHEDULER) };
+    if let Some(Some(ref task)) = sched.tasks.get(pid) {
+        if task.ring == Ring::Kernel {
+            return false;
+        }
+        (task.driver_caps & cap) != 0
+    } else {
+        false
+    }
+}
+
 /// Retorna a tupla (UID, GID) POSIX da tarefa atualmente em execução.
 /// Tarefa 0 (kernel / sistema) retorna rigorosamente (0, 0) [root].
 pub fn current_uid_gid() -> (u32, u32) {
@@ -774,6 +794,12 @@ impl Scheduler {
             let parent_pid = if caller_pid != id { Some(caller_pid) } else { None };
             let gen = self.slot_generation[id];
 
+            let initial_caps = if path.contains("browser") || path.contains("BROWSER") {
+                crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS
+            } else {
+                0
+            };
+
             self.tasks[id] = Some(Task {
                 id,
                 name: task_name,
@@ -800,7 +826,7 @@ impl Scheduler {
                 running_on_cpu: None,
                 parent_pid,
                 generation: gen,
-                driver_caps: 0,
+                driver_caps: initial_caps,
                 uid: 1000,
                 gid: 1000,
             });
@@ -906,6 +932,12 @@ impl Scheduler {
             let parent_pid = if caller_pid != id { Some(caller_pid) } else { None };
             let gen = self.slot_generation[id];
 
+            let initial_caps = if name.contains("browser") || name.contains("BROWSER") {
+                crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS
+            } else {
+                0
+            };
+
             self.tasks[id] = Some(Task {
                 id,
                 name,
@@ -932,7 +964,7 @@ impl Scheduler {
                 running_on_cpu: None,
                 parent_pid,
                 generation: gen,
-                driver_caps: 0,
+                driver_caps: initial_caps,
                 uid: 1000,
                 gid: 1000,
             });
@@ -2184,6 +2216,33 @@ pub const fn task_state_code(state: TaskState) -> u8 {
     }
 }
 
+fn filter_task_list_entries<I>(
+    entries: I,
+    caller_uid: u32,
+    offset: usize,
+    out_buf: &mut [TaskInfoUser],
+) -> (usize, usize)
+where
+    I: Iterator<Item = TaskInfoUser>,
+{
+    let mut written = 0usize;
+    let mut total_filtered = 0usize;
+
+    for entry in entries {
+        if caller_uid != 0 && entry.uid != caller_uid {
+            continue;
+        }
+        let filtered_idx = total_filtered;
+        total_filtered += 1;
+        if filtered_idx >= offset && written < out_buf.len() {
+            out_buf[written] = entry;
+            written += 1;
+        }
+    }
+
+    (written, total_filtered)
+}
+
 /// Coleta snapshot de tarefas visíveis para `caller_uid` em ordem crescente de PID.
 /// Inclui tarefas `Zombie` e `Completed` enquanto ocuparem slot.
 /// Solta `SCHED_LOCK` antes de retornar `(written, total_filtered)`.
@@ -2192,37 +2251,26 @@ pub fn snapshot_task_list(
     offset: usize,
     out_buf: &mut [TaskInfoUser],
 ) -> (usize, usize) {
-    let mut written = 0usize;
-    let mut total_filtered = 0usize;
-
     let _guard = SCHED_LOCK.lock();
     // SAFETY: `SCHED_LOCK` está adquirido exclusivamente nesta seção crítica;
     // nenhuma cópia para espaço de usuário ocorre enquanto o lock está retido.
     let sched = unsafe { &*core::ptr::addr_of!(SCHEDULER) };
-    for slot in 0..MAX_TASKS {
-        if let Some(ref task) = sched.tasks[slot] {
-            if caller_uid != 0 && task.uid != caller_uid {
-                continue;
-            }
-            let filtered_idx = total_filtered;
-            total_filtered += 1;
-            if filtered_idx >= offset && written < out_buf.len() {
-                let mut entry = TaskInfoUser::zeroed();
-                entry.pid = task.id as u32;
-                entry.state = task_state_code(task.state);
-                entry.uid = task.uid;
-                let raw_name = task.name.as_bytes();
-                let copy_len = raw_name.len().min(32);
-                entry.name[..copy_len].copy_from_slice(&raw_name[..copy_len]);
-                entry.name_len = copy_len as u8;
-                out_buf[written] = entry;
-                written += 1;
-            }
-        }
-    }
+    let entries = sched.tasks.iter().filter_map(|slot| {
+        let task = slot.as_ref()?;
+        let mut entry = TaskInfoUser::zeroed();
+        entry.pid = task.id as u32;
+        entry.state = task_state_code(task.state);
+        entry.uid = task.uid;
+        let raw_name = task.name.as_bytes();
+        let copy_len = raw_name.len().min(32);
+        entry.name[..copy_len].copy_from_slice(&raw_name[..copy_len]);
+        entry.name_len = copy_len as u8;
+        Some(entry)
+    });
+    let result = filter_task_list_entries(entries, caller_uid, offset, out_buf);
     drop(_guard);
 
-    (written, total_filtered)
+    result
 }
 
 /// Filtra e pagina uma fatia arbitrária de entradas (helper testável com múltiplos UIDs).
@@ -2232,20 +2280,7 @@ pub fn filter_task_list_slice(
     offset: usize,
     out_buf: &mut [TaskInfoUser],
 ) -> (usize, usize) {
-    let mut written = 0usize;
-    let mut total_filtered = 0usize;
-    for entry in entries {
-        if caller_uid != 0 && entry.uid != caller_uid {
-            continue;
-        }
-        let filtered_idx = total_filtered;
-        total_filtered += 1;
-        if filtered_idx >= offset && written < out_buf.len() {
-            out_buf[written] = *entry;
-            written += 1;
-        }
-    }
-    (written, total_filtered)
+    filter_task_list_entries(entries.iter().copied(), caller_uid, offset, out_buf)
 }
 
 /// Registra via serial o UID de cada tarefa ativa e verifica se todas as tarefas
@@ -2303,53 +2338,296 @@ pub fn audit_user_task_uids_for_ps() -> bool {
     all_visible
 }
 
+fn write_task_list_test_value(value: isize) {
+    if value < 0 {
+        crate::serial_write(b"-");
+        crate::serial_write_usize(0usize.wrapping_sub(value as usize));
+    } else {
+        crate::serial_write_usize(value as usize);
+    }
+}
+
+fn record_task_list_selftest_case(
+    passed: &mut usize,
+    total: &mut usize,
+    name: &[u8],
+    condition: bool,
+    expected: &[isize],
+    actual: &[isize],
+) {
+    *total += 1;
+    if condition {
+        *passed += 1;
+        return;
+    }
+
+    crate::serial_write(b"[TASK-LIST] FALHA case=");
+    crate::serial_write(name);
+    crate::serial_write(b" expected=[");
+    for (index, value) in expected.iter().enumerate() {
+        if index > 0 {
+            crate::serial_write(b",");
+        }
+        write_task_list_test_value(*value);
+    }
+    crate::serial_write(b"] got=[");
+    for (index, value) in actual.iter().enumerate() {
+        if index > 0 {
+            crate::serial_write(b",");
+        }
+        write_task_list_test_value(*value);
+    }
+    crate::serial_write(b"]\n");
+}
+
 #[inline(never)]
 pub fn run_task_list_selftests() -> (usize, usize) {
     let mut passed = 0usize;
-    let total = 5usize;
+    let mut total = 0usize;
 
-    // 1. Struct layout zeroed (sem lixo no padding)
     let z = TaskInfoUser::zeroed();
-    if core::mem::size_of::<TaskInfoUser>() == 48 && z._pad0 == [0; 2] && z._pad1 == 0 {
-        passed += 1;
-    }
+    let layout_actual = [
+        core::mem::size_of::<TaskInfoUser>() as isize,
+        z._pad0[0] as isize,
+        z._pad0[1] as isize,
+        z._pad1 as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"layout/zeroed",
+        layout_actual == [48, 0, 0, 0],
+        &[48, 0, 0, 0],
+        &layout_actual,
+    );
 
-    // 2. Capacidade acima do limite (> 64) retorna -EINVAL
     let mut out = [TaskInfoUser::zeroed(); 4];
     let mut tot = 0usize;
     let r_over = crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), TASK_LIST_MAX_CAPACITY + 1, 0, &mut tot);
-    if r_over == -22 {
-        passed += 1;
-    }
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"capacity/over-limit",
+        r_over == -22,
+        &[-22],
+        &[r_over],
+    );
 
-    // 3. Ponteiros NULL retornam -EFAULT sem escrita parcial
+    out[0].pid = 77;
+    out[0].uid = 88;
+    let r_null_tot =
+        crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), 4, 0, core::ptr::null_mut());
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"null-total/no-partial-write",
+        r_null_tot == -14 && out[0].pid == 77 && out[0].uid == 88,
+        &[-14, 77, 88],
+        &[r_null_tot, out[0].pid as isize, out[0].uid as isize],
+    );
+
     let mut tot_guard = 0xDEAD_BEEFusize;
-    let r_null_tot = crate::syscall::sys_task_list_for_test(out.as_mut_ptr(), 4, 0, core::ptr::null_mut());
-    let r_null_out = crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 4, 0, &mut tot_guard);
-    if r_null_tot == -14 && r_null_out == -14 && tot_guard == 0xDEAD_BEEF {
-        passed += 1;
-    }
+    let r_null_out =
+        crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 4, 0, &mut tot_guard);
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"null-out/no-partial-write",
+        r_null_out == -14 && tot_guard == 0xDEAD_BEEF,
+        &[-14, 0xDEAD_BEEF],
+        &[r_null_out, tot_guard as isize],
+    );
 
-    // 4. capacity == 0 com total_out_ptr válido retorna 0 e preenche total_out
     let mut cnt = 0usize;
     let r_zero = crate::syscall::sys_task_list_for_test(core::ptr::null_mut(), 0, 0, &mut cnt);
-    if r_zero == 0 && cnt >= 1 {
-        passed += 1;
-    }
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"capacity-zero/count-only",
+        r_zero == 0 && cnt >= 1,
+        &[0, 1],
+        &[r_zero, cnt as isize],
+    );
 
-    // 5. Filtro por UID e paginação não vazam processos de outro UID
     let mut e0 = TaskInfoUser::zeroed(); e0.pid = 0; e0.uid = 0;
     let mut e1 = TaskInfoUser::zeroed(); e1.pid = 1; e1.uid = 1000;
     let mut e2 = TaskInfoUser::zeroed(); e2.pid = 2; e2.uid = 2000;
     let mut e3 = TaskInfoUser::zeroed(); e3.pid = 3; e3.uid = 1000;
     let sample = [e0, e1, e2, e3];
-    let mut page = [TaskInfoUser::zeroed(); 2];
-    let (w_1000, t_1000) = filter_task_list_slice(&sample, 1000, 1, &mut page);
-    let (_, t_2000) = filter_task_list_slice(&sample, 2000, 0, &mut page);
-    let (_, t_root) = filter_task_list_slice(&sample, 0, 0, &mut page);
-    if t_root == 4 && t_1000 == 2 && t_2000 == 1 && w_1000 == 1 && page[0].pid == 3 && page[0].uid == 1000 {
-        passed += 1;
-    }
+
+    let mut page_1000 = [TaskInfoUser::zeroed(); 4];
+    let (written_1000, total_1000) = filter_task_list_slice(&sample, 1000, 0, &mut page_1000);
+    let actual_1000 = [
+        written_1000 as isize,
+        total_1000 as isize,
+        page_1000[0].pid as isize,
+        page_1000[0].uid as isize,
+        page_1000[1].pid as isize,
+        page_1000[1].uid as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"uid-1000/filter",
+        actual_1000 == [2, 2, 1, 1000, 3, 1000],
+        &[2, 2, 1, 1000, 3, 1000],
+        &actual_1000,
+    );
+
+    let mut page_2000 = [TaskInfoUser::zeroed(); 2];
+    let (written_2000, total_2000) = filter_task_list_slice(&sample, 2000, 0, &mut page_2000);
+    let actual_2000 = [
+        written_2000 as isize,
+        total_2000 as isize,
+        page_2000[0].pid as isize,
+        page_2000[0].uid as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"uid-2000/isolation",
+        actual_2000 == [1, 1, 2, 2000],
+        &[1, 1, 2, 2000],
+        &actual_2000,
+    );
+
+    let mut page_root = [TaskInfoUser::zeroed(); 4];
+    let (written_root, total_root) = filter_task_list_slice(&sample, 0, 0, &mut page_root);
+    let actual_root = [
+        written_root as isize,
+        total_root as isize,
+        page_root[0].pid as isize,
+        page_root[1].pid as isize,
+        page_root[2].pid as isize,
+        page_root[3].pid as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"uid-root/all",
+        actual_root == [4, 4, 0, 1, 2, 3],
+        &[4, 4, 0, 1, 2, 3],
+        &actual_root,
+    );
+
+    let mut page_short = [TaskInfoUser::zeroed(); 1];
+    let (written_short, total_short) =
+        filter_task_list_slice(&sample, 1000, 0, &mut page_short);
+    let actual_short = [
+        written_short as isize,
+        total_short as isize,
+        page_short[0].pid as isize,
+        page_short[0].uid as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"capacity-short/filtered-total",
+        actual_short == [1, 2, 1, 1000],
+        &[1, 2, 1, 1000],
+        &actual_short,
+    );
+
+    let mut page_offset = [TaskInfoUser::zeroed(); 2];
+    let (written_offset, total_offset) =
+        filter_task_list_slice(&sample, 1000, 1, &mut page_offset);
+    let actual_offset = [
+        written_offset as isize,
+        total_offset as isize,
+        page_offset[0].pid as isize,
+        page_offset[0].uid as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"offset/filtered-list",
+        actual_offset == [1, 2, 3, 1000],
+        &[1, 2, 3, 1000],
+        &actual_offset,
+    );
+
+    let mut page_past_end = [TaskInfoUser::zeroed(); 1];
+    page_past_end[0].pid = 77;
+    let (written_past_end, total_past_end) =
+        filter_task_list_slice(&sample, 1000, 3, &mut page_past_end);
+    let actual_past_end = [
+        written_past_end as isize,
+        total_past_end as isize,
+        page_past_end[0].pid as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"offset/past-filtered-end",
+        actual_past_end == [0, 2, 77],
+        &[0, 2, 77],
+        &actual_past_end,
+    );
+
+    let kernel_out = crate::syscall::validate_user_buffer(
+        out.as_ptr() as *const u8,
+        core::mem::size_of::<TaskInfoUser>(),
+        true,
+    )
+    .err()
+    .unwrap_or(0);
+    let kernel_total = crate::syscall::validate_user_buffer(
+        &tot_guard as *const usize as *const u8,
+        core::mem::size_of::<usize>(),
+        true,
+    )
+    .err()
+    .unwrap_or(0);
+    let actual_kernel_pointer = [
+        kernel_out,
+        kernel_total,
+        out[0].pid as isize,
+        tot_guard as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"pointer/kernel-space/no-partial-write",
+        kernel_out == -14
+            && kernel_total == -14
+            && out[0].pid == 77
+            && tot_guard == 0xDEAD_BEEF,
+        &[-14, -14, 77, 0xDEAD_BEEF],
+        &actual_kernel_pointer,
+    );
+
+    let unmapped = (crate::syscall::USER_SPACE_MAX - 0x1000) as *const u8;
+    let unmapped_out = crate::syscall::validate_user_buffer(
+        unmapped,
+        core::mem::size_of::<TaskInfoUser>(),
+        true,
+    )
+    .err()
+    .unwrap_or(0);
+    let unmapped_total = crate::syscall::validate_user_buffer(
+        unmapped,
+        core::mem::size_of::<usize>(),
+        true,
+    )
+    .err()
+    .unwrap_or(0);
+    let actual_unmapped_pointer = [
+        unmapped_out,
+        unmapped_total,
+        out[0].pid as isize,
+        tot_guard as isize,
+    ];
+    record_task_list_selftest_case(
+        &mut passed,
+        &mut total,
+        b"pointer/unmapped-user/no-partial-write",
+        unmapped_out == -14
+            && unmapped_total == -14
+            && out[0].pid == 77
+            && tot_guard == 0xDEAD_BEEF,
+        &[-14, -14, 77, 0xDEAD_BEEF],
+        &actual_unmapped_pointer,
+    );
 
     (passed, total)
 }

@@ -1261,3 +1261,53 @@ pub fn mount_ext2_partition(prefix: &str, drive: u8, partition_lba: u32, partiti
     }
     Ok(())
 }
+
+pub fn run_write_protection_selftest() -> Result<(), &'static str> {
+    const TEST_PATH: &str = "/ext2/SERVER.TXT";
+    const MAX_TEST_FILE_SIZE: usize = 1024;
+
+    let fs_stats = vfs::statvfs("/ext2").map_err(|_| "statvfs Ext2 falhou")?;
+    if !fs_stats.is_read_only {
+        return Err("Ext2 nao informa modo somente leitura");
+    }
+
+    let stat = vfs::stat(TEST_PATH).map_err(|_| "SERVER.TXT nao pode ser consultado")?;
+    if stat.node_type != NodeType::File || stat.size == 0 || stat.size > MAX_TEST_FILE_SIZE as u64 {
+        return Err("SERVER.TXT tem tipo ou tamanho inesperado");
+    }
+
+    let file_size = stat.size as usize;
+    let handle = vfs::open(TEST_PATH, vfs::O_RDONLY).map_err(|_| "SERVER.TXT nao pode ser aberto")?;
+    let mut before = [0u8; MAX_TEST_FILE_SIZE];
+    let read_result = vfs::read(TEST_PATH, handle, 0, &mut before[..file_size]);
+    let write_result = match read_result {
+        Ok(read) if read == file_size => vfs::write(TEST_PATH, handle, 0, &before[..read]),
+        Ok(_) => Err(VfsError::IoError),
+        Err(error) => Err(error),
+    };
+    let before_len = read_result.map_err(|_| "SERVER.TXT nao pode ser lido antes da escrita");
+    let close_result = vfs::close(TEST_PATH, handle);
+    let before_len = before_len?;
+    close_result.map_err(|_| "handle de leitura inicial nao pode ser fechado")?;
+    if before_len != file_size {
+        return Err("leitura inicial de SERVER.TXT foi incompleta");
+    }
+
+    match write_result {
+        Err(VfsError::ReadOnlyFilesystem) => {}
+        Err(_) => return Err("tentativa de escrita retornou erro inesperado"),
+        Ok(_) => return Err("tentativa de escrita foi aceita"),
+    }
+
+    let after_handle = vfs::open(TEST_PATH, vfs::O_RDONLY).map_err(|_| "SERVER.TXT nao pode ser reaberto")?;
+    let mut after = [0u8; MAX_TEST_FILE_SIZE];
+    let after_read_result = vfs::read(TEST_PATH, after_handle, 0, &mut after[..file_size]);
+    let after_close_result = vfs::close(TEST_PATH, after_handle);
+    let after_len = after_read_result.map_err(|_| "SERVER.TXT nao pode ser lido apos a tentativa")?;
+    after_close_result.map_err(|_| "handle de leitura final nao pode ser fechado")?;
+    if after_len != before_len || before[..before_len] != after[..after_len] {
+        return Err("conteudo de SERVER.TXT mudou apos a tentativa");
+    }
+
+    Ok(())
+}

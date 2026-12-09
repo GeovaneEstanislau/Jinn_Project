@@ -627,7 +627,14 @@ pub extern "C" fn syscall_dispatch(
             arg3 as *mut usize,
         ),
         102 => sys_getuid(),
+        103 => sys_vfs_index_list(
+            arg0 as *mut crate::vfs::index::VfsIndexEntry,
+            arg1,
+            arg2,
+            arg3 as *mut usize,
+        ),
         104 => sys_getgid(),
+        105 => sys_vfs_session_op(arg0, arg1 as *mut u8, arg2),
         107 => sys_geteuid(),
         108 => sys_getegid(),
         _  => ENOSYS,
@@ -792,6 +799,7 @@ fn sys_read(fd: usize, buf: *mut u8, len: usize) -> isize {
 
 /// `open(path_ptr, path_len, flags)` — Open a file from VFS and assign a task FD.
 fn sys_open(path_ptr: *const u8, path_len: usize, flags: u32) -> isize {
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
     let mut path_buf = [0u8; crate::vfs::MAX_PATH_LEN];
     let path_str = match get_user_path(path_ptr, path_len, &mut path_buf) {
         Ok(s) => s,
@@ -954,6 +962,7 @@ fn map_vfs_stat_to_filestat(stat: &crate::vfs::Stat) -> FileStat {
 
 /// `stat(path_ptr, path_len, stat_ptr)` — Consulta metadados de arquivo ou diretório pelo caminho.
 fn sys_stat(path_ptr: *const u8, path_len: usize, stat_ptr: *mut FileStat) -> isize {
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
     if stat_ptr.is_null() {
         return EINVAL;
     }
@@ -3286,7 +3295,14 @@ fn sys_net_hot_route_pin(host_ptr: *const u8, host_len: usize, ip_ptr_opt: *cons
 }
 
 /// `sys_net_hot_route_flush()` — Limpa rotas dinâmicas preservando entradas `PINNED_SEED` (Syscall 99).
-/// `sys_task_list(out_ptr, capacity, offset, total_out_ptr)` — Lista tarefas visíveis (Syscall 100).
+/// Lista tarefas visíveis por `SYS_TASK_LIST` (Syscall 100).
+///
+/// UID diferente de zero vê somente tarefas do próprio UID; UID zero vê todas.
+/// `offset` é aplicado depois do filtro. `capacity` é limitado a 64; zero
+/// consulta apenas a contagem e permite `out_ptr == NULL`. `total_out_ptr` é
+/// sempre obrigatório. Para chamadores Ring 3, os dois buffers de saída são
+/// validados antes de qualquer escrita. Retorna registros escritos ou errno
+/// negativo (`-EFAULT`, `-EINVAL`).
 fn sys_task_list(
     out_ptr: *mut crate::scheduler::TaskInfoUser,
     capacity: usize,
@@ -4395,6 +4411,106 @@ fn sys_readdir(
     }
 
     count as isize
+}
+
+// ── VFS Index & Session Atomic Ops (Syscalls 103 / 105) ───────────────────────
+
+static SESSION_IO_SCRATCH: crate::memory::IrqSafeSpinLock<[u8; 16384]> =
+    crate::memory::IrqSafeSpinLock::new([0u8; 16384]);
+
+/// Syscall 103: `sys_vfs_index_list(out_ptr, offset, max_entries, total_out_ptr)`
+/// Retorna entradas indexadas de `/disk/public/` (`/disk/system/vfs_index.db`).
+fn sys_vfs_index_list(
+    out_ptr: *mut crate::vfs::index::VfsIndexEntry,
+    offset: usize,
+    max_entries: usize,
+    total_out_ptr: *mut usize,
+) -> isize {
+    if !total_out_ptr.is_null() && is_current_task_user() {
+        if let Err(e) = validate_user_buffer(total_out_ptr as *const u8, core::mem::size_of::<usize>(), true) {
+            return e;
+        }
+    }
+    let cap = max_entries.min(64);
+    if cap > 0 {
+        if out_ptr.is_null() {
+            return EINVAL;
+        }
+        let byte_len = match cap.checked_mul(core::mem::size_of::<crate::vfs::index::VfsIndexEntry>()) {
+            Some(n) => n,
+            None => return EINVAL,
+        };
+        if is_current_task_user() {
+            if let Err(e) = validate_user_buffer(out_ptr as *const u8, byte_len, true) {
+                return e;
+            }
+        }
+    }
+
+    let mut local = [crate::vfs::index::VfsIndexEntry::empty(); 64];
+    let (copied, total) = crate::vfs::index::snapshot_entries(offset, &mut local[..cap]);
+    if copied > 0 {
+        let byte_len = copied * core::mem::size_of::<crate::vfs::index::VfsIndexEntry>();
+        // SAFETY: VfsIndexEntry é #[repr(C, align(64))] com 64 bytes sem padding não inicializado.
+        let src = unsafe {
+            core::slice::from_raw_parts(local.as_ptr() as *const u8, byte_len)
+        };
+        if let Err(e) = copy_to_user(out_ptr as *mut u8, src, byte_len) {
+            return e;
+        }
+    }
+    if !total_out_ptr.is_null() {
+        if let Err(e) = copy_to_user(total_out_ptr as *mut u8, &total.to_ne_bytes(), core::mem::size_of::<usize>()) {
+            return e;
+        }
+    }
+    copied as isize
+}
+
+/// Syscall 105: `sys_vfs_session_op(op, buf_ptr, buf_len)`
+/// `op == 0`: carrega `/disk/system/last_session.db` (com recuperação `.bak` via CRC32).
+/// `op == 1`: persiste atomicamente `/disk/system/last_session.db` (com CRC32 + `.bak`).
+fn sys_vfs_session_op(op: usize, buf_ptr: *mut u8, buf_len: usize) -> isize {
+    const SESSION_PATH: &str = "/disk/system/last_session.db";
+    if buf_ptr.is_null() || buf_len == 0 || buf_len > 16384 {
+        return EINVAL;
+    }
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
+    match op {
+        0 => {
+            if is_current_task_user() {
+                if let Err(e) = validate_user_buffer(buf_ptr as *const u8, buf_len, true) {
+                    return e;
+                }
+            }
+            let mut scratch = SESSION_IO_SCRATCH.lock();
+            match crate::vfs::atomic::atomic_read_with_recovery(SESSION_PATH, &mut *scratch) {
+                Ok(n) => {
+                    let copy_n = n.min(buf_len);
+                    let res = copy_to_user(buf_ptr, &scratch[..copy_n], copy_n);
+                    drop(scratch);
+                    match res {
+                        Ok(()) => copy_n as isize,
+                        Err(e) => e,
+                    }
+                }
+                Err(e) => vfs_error_to_errno(e),
+            }
+        }
+        1 => {
+            let mut scratch = SESSION_IO_SCRATCH.lock();
+            if let Err(e) = copy_from_user(&mut scratch[..buf_len], buf_ptr as *const u8, buf_len) {
+                return e;
+            }
+            let res = crate::vfs::atomic::atomic_write_with_crc32(SESSION_PATH, &scratch[..buf_len]);
+            drop(scratch);
+            match res {
+                Ok(()) => 0,
+                Err(e) => vfs_error_to_errno(e),
+            }
+        }
+        _ => EINVAL,
+    }
 }
 
 // ── Kernel-internal invoke ────────────────────────────────────────────────────

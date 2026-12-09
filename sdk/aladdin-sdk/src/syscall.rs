@@ -53,6 +53,60 @@ pub const SYS_NET_HOT_ROUTE_PIN:             u64 = 98;
 pub const SYS_NET_HOT_ROUTE_FLUSH:           u64 = 99;
 pub const SYS_TASK_LIST:                     u64 = 100;
 pub const SYS_GETUID:                        u64 = 102;
+pub const SYS_VFS_INDEX_LIST:                u64 = 103;
+pub const SYS_VFS_SESSION_OP:                u64 = 105;
+
+/// Entrada indexada de `/disk/public/` retornada pela syscall 103 (`SYS_VFS_INDEX_LIST`), 64 bytes `#[repr(C, align(64))]`.
+#[repr(C, align(64))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VfsIndexEntryUser {
+    pub path: [u8; 48],
+    pub size: u64,
+    pub path_len: u8,
+    pub node_type: u8,
+    pub category: u8,
+    pub flags: u8,
+    pub crc32: u32,
+}
+
+const _: () = assert!(core::mem::size_of::<VfsIndexEntryUser>() == 64);
+
+impl VfsIndexEntryUser {
+    pub const fn zeroed() -> Self {
+        Self {
+            path: [0u8; 48],
+            size: 0,
+            path_len: 0,
+            node_type: 0,
+            category: 0,
+            flags: 0,
+            crc32: 0,
+        }
+    }
+}
+
+/// Lista entradas de `/disk/public/` via `/disk/system/vfs_index.db` (Syscall 103).
+#[inline(always)]
+pub unsafe fn sys_vfs_index_list(
+    out_ptr: *mut VfsIndexEntryUser,
+    offset: usize,
+    max_entries: usize,
+    total_out_ptr: *mut usize,
+) -> isize {
+    syscall4(
+        SYS_VFS_INDEX_LIST,
+        out_ptr as u64,
+        offset as u64,
+        max_entries as u64,
+        total_out_ptr as u64,
+    )
+}
+
+/// Carrega (`op = 0`) ou salva atomicamente (`op = 1`) `/disk/system/last_session.db` (Syscall 105).
+#[inline(always)]
+pub unsafe fn sys_vfs_session_op(op: usize, buf_ptr: *mut u8, buf_len: usize) -> isize {
+    syscall4(SYS_VFS_SESSION_OP, op as u64, buf_ptr as u64, buf_len as u64, 0)
+}
 
 pub const TASK_LIST_MAX_CAPACITY: usize = 64;
 
@@ -443,7 +497,11 @@ pub unsafe fn sys_net_hot_route_flush() -> i64 {
 }
 
 /// Lista tarefas visíveis ao UID corrente via `SYS_TASK_LIST` (Syscall 100).
-/// Retorna `>= 0` (número de registros escritos) ou errno negativo (`-EFAULT`, `-EINVAL`).
+/// UID zero vê todas as tarefas; os demais veem somente o próprio UID.
+/// `offset` é aplicado à lista já filtrada; o retorno é o número de registros
+/// escritos e `total_out` recebe a contagem filtrada completa. A capacidade do
+/// slice é limitada a 64, e uma capacidade zero consulta apenas a contagem.
+/// Retorna errno negativo (`-EFAULT`, `-EINVAL`) em caso de erro.
 #[inline(always)]
 pub unsafe fn sys_task_list(
     out: &mut [TaskInfoUser],

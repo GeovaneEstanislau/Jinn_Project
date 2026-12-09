@@ -570,6 +570,26 @@ pub fn init_tables() {
     load_dns_cache_from_vfs();
 }
 
+fn cache_successful_resolution(
+    cache: &mut DnsCacheTable,
+    name: &str,
+    ip: [u8; 4],
+    ttl_secs: u32,
+    source_upstream: [u8; 4],
+    current_tick: u64,
+    now_unix: u64,
+) {
+    cache.insert_with_metadata(
+        name,
+        ip,
+        ttl_secs,
+        source_upstream,
+        current_tick,
+        now_unix,
+        0,
+    );
+}
+
 /// Retorna servidores DNS configurados `(primary, secondary, fallback)`.
 pub fn get_dns_servers() -> ([u8; 4], [u8; 4], [u8; 4]) {
     let st = DNS_TABLE.lock();
@@ -1710,11 +1730,24 @@ pub fn resolve(name: &str) -> Result<[u8; 4], DnsResolveError> {
 
         if let Some(status) = unsafe { PENDING_DNS_TABLE.get_status(tx_id) } {
             match status {
-                DnsQueryStatus::Resolved(ip, ttl_secs, _) => {
-                    let dns_rtt_ticks = crate::timer::ticks().saturating_sub(start_tick).max(1) as u32;
+                DnsQueryStatus::Resolved(ip, ttl_secs, source_upstream) => {
+                    let resolved_tick = crate::timer::ticks();
+                    let dns_rtt_ticks = resolved_tick.saturating_sub(start_tick).max(1) as u32;
                     unsafe {
                         PENDING_QUERY = None;
                         PENDING_DNS_TABLE.remove(tx_id);
+                    }
+                    {
+                        let mut st = DNS_TABLE.lock();
+                        cache_successful_resolution(
+                            &mut st.cache,
+                            name,
+                            ip,
+                            ttl_secs,
+                            source_upstream,
+                            resolved_tick,
+                            crate::drivers::rtc::current_unix_timestamp(),
+                        );
                     }
                     let (nh_ip, nh_mac) = crate::net::ipv4::resolve_route_endpoints(ip);
                     crate::net::hot_routes::record_route_resolved(
@@ -1865,7 +1898,7 @@ pub fn parse_ipv4_literal(s: &str) -> Option<[u8; 4]> {
 /// Retorna `(aprovados, total)`.
 pub fn run_dns_selftests() -> (usize, usize) {
     let mut passed = 0;
-    let total = 15;
+    let total = 16;
 
     // 1. Construção de query RFC 1035 válida
     let mut qbuf = [0u8; 512];
@@ -2049,6 +2082,33 @@ pub fn run_dns_selftests() -> (usize, usize) {
         {
             passed += 1;
         }
+    }
+
+    // 16. Resposta DNS bem-sucedida alimenta a cache consultada no caminho rápido.
+    {
+        let mut cache = SELFTEST_CACHE.lock();
+        cache.clear();
+        cache_successful_resolution(
+            &mut cache,
+            "Warm.Example",
+            [203, 0, 113, 42],
+            300,
+            [10, 0, 2, 3],
+            1000,
+            1_795_000_000,
+        );
+        let hit = cache.lookup("warm.example", 1001);
+        let metadata_ok = cache.entries.iter().any(|entry| {
+            entry.valid
+                && entry.hostname_len as usize == "warm.example".len()
+                && entry.hostname[..entry.hostname_len as usize] == *b"warm.example"
+                && entry.ipv4 == [203, 0, 113, 42]
+                && entry.source_upstream == [10, 0, 2, 3]
+        });
+        if hit == Some([203, 0, 113, 42]) && metadata_ok {
+            passed += 1;
+        }
+        cache.clear();
     }
 
     (passed, total)

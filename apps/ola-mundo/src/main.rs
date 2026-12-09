@@ -2227,6 +2227,7 @@ unsafe fn fetch_http_document_inner(
         final_url_out,
         final_url_len,
         None,
+        None,
     )
 }
 
@@ -2237,6 +2238,7 @@ unsafe fn fetch_http_document_request_inner(
     final_url_out: &mut [u8; 128],
     final_url_len: &mut usize,
     request_body: Option<&[u8]>,
+    stream_file: Option<(&[u8], &[u8])>,
 ) -> Result<usize, FetchError> {
     let mut current_target = [0u8; 128];
     let len = initial_url.len().min(127);
@@ -2522,44 +2524,152 @@ unsafe fn fetch_http_document_request_inner(
             None
         };
 
-        if active_post_body.is_some() {
-            print_str(b"[DIAG-FLOW] HTTP: Transmitindo requisicao POST application/x-www-form-urlencoded...\n");
-        } else {
-            print_str(b"[DIAG-FLOW] HTTP: Transmitindo requisicao GET...\n");
-        }
-        let mut req_buf = [0u8; 768];
-        let req_len = if let Some(body) = active_post_body {
-            match browser::build_http_post_request(&parsed, body, &mut req_buf) {
-                Some(len) => len,
-                None => {
-                    let _ = sys_close(sockfd);
-                    return Err(FetchError::RequestTooLarge);
+        if let Some((field_name, file_path)) = stream_file {
+            print_str(b"[VFS-STREAM] Iniciando upload streaming multipart/form-data (4 KiB chunks)...\n");
+            let fd = sys_open(file_path, 0);
+            if fd < 0 {
+                print_str(b"[VFS-STREAM] ERRO ao abrir arquivo no VFS (errno=");
+                print_dec((-fd) as u64);
+                print_str(b")\n");
+                let _ = sys_close(sockfd);
+                return Err(FetchError::SendFailed);
+            }
+            let mut fst = FileStat { size: 0, node_type: 0, permissions: 0, uid: 0, gid: 0 };
+            if sys_fstat(fd as u64, &mut fst) < 0 {
+                let _ = sys_close(fd as u64);
+                let _ = sys_close(sockfd);
+                return Err(FetchError::SendFailed);
+            }
+            let file_size = fst.size as usize;
+            let mut basename = file_path;
+            for (bi, &ch) in file_path.iter().enumerate() {
+                if ch == b'/' && bi + 1 < file_path.len() {
+                    basename = &file_path[bi + 1..];
                 }
             }
-        } else {
-            browser::build_http_get_request(&parsed, &mut req_buf)
-        };
+            let mut part_hdr = [0u8; 256];
+            let mut ph_len = 0usize;
+            let push_ph = |dst: &mut [u8], p: &mut usize, s: &[u8]| {
+                let n = s.len().min(dst.len().saturating_sub(*p));
+                dst[*p..*p + n].copy_from_slice(&s[..n]);
+                *p += n;
+            };
+            push_ph(&mut part_hdr, &mut ph_len, b"------JinnBoundary7e3a\r\nContent-Disposition: form-data; name=\"");
+            push_ph(&mut part_hdr, &mut ph_len, field_name);
+            push_ph(&mut part_hdr, &mut ph_len, b"\"; filename=\"");
+            push_ph(&mut part_hdr, &mut ph_len, basename);
+            push_ph(&mut part_hdr, &mut ph_len, b"\"\r\nContent-Type: application/octet-stream\r\n\r\n");
+            let part_ftr = b"\r\n------JinnBoundary7e3a--\r\n";
+            let total_body_len = ph_len + file_size + part_ftr.len();
 
-        if let Some(ref mut sess) = tls_sess_opt {
-            if sess.cipher_suite == tls::TLS_AES_128_GCM_SHA256 {
-                print_str(b"[DIAG-FLOW] TLS: Criptografando requisicao HTTP via AES-128-GCM...\n");
+            let mut hdr_buf = [0u8; 512];
+            let mut h_len = 0usize;
+            push_ph(&mut hdr_buf, &mut h_len, b"POST ");
+            let req_path = if parsed.path_len > 0 { &parsed.path[..parsed.path_len] } else { b"/" };
+            push_ph(&mut hdr_buf, &mut h_len, req_path);
+            push_ph(&mut hdr_buf, &mut h_len, b" HTTP/1.1\r\nHost: ");
+            push_ph(&mut hdr_buf, &mut h_len, &parsed.host[..parsed.host_len]);
+            push_ph(&mut hdr_buf, &mut h_len, b"\r\nUser-Agent: JinnBrowser/0.5\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary=----JinnBoundary7e3a\r\nContent-Length: ");
+            let mut num_tmp = [0u8; 20];
+            let mut ni = num_tmp.len();
+            let mut v = total_body_len;
+            if v == 0 {
+                ni -= 1;
+                num_tmp[ni] = b'0';
             } else {
-                print_str(b"[DIAG-FLOW] TLS: Criptografando requisicao HTTP via ChaCha20-Poly1305...\n");
+                while v > 0 && ni > 0 {
+                    ni -= 1;
+                    num_tmp[ni] = b'0' + (v % 10) as u8;
+                    v /= 10;
+                }
             }
-            let mut enc_buf = [0u8; 800];
-            let enc_len = sess.encrypt_application_data(&req_buf[..req_len], &mut enc_buf);
-            let sent = sys_send(sockfd, enc_buf.as_ptr(), enc_len);
-            if sent < 0 {
-                print_str(b"[DIAG-FLOW] TLS: ERRO ao transmitir dados cifrados da requisicao!\n");
+            push_ph(&mut hdr_buf, &mut h_len, &num_tmp[ni..]);
+            push_ph(&mut hdr_buf, &mut h_len, b"\r\n\r\n");
+
+            let send_stream_slice = |sess_opt: &mut Option<tls::Tls13Session>, data: &[u8]| -> Result<(), FetchError> {
+                if let Some(ref mut sess) = sess_opt {
+                    let mut enc_buf = [0u8; 4224];
+                    let enc_len = sess.encrypt_application_data(data, &mut enc_buf);
+                    if sys_send(sockfd, enc_buf.as_ptr(), enc_len) < 0 {
+                        return Err(FetchError::SendFailed);
+                    }
+                } else if sys_send(sockfd, data.as_ptr(), data.len()) < 0 {
+                    return Err(FetchError::SendFailed);
+                }
+                Ok(())
+            };
+
+            if send_stream_slice(&mut tls_sess_opt, &hdr_buf[..h_len]).is_err()
+                || send_stream_slice(&mut tls_sess_opt, &part_hdr[..ph_len]).is_err()
+            {
+                let _ = sys_close(fd as u64);
                 let _ = sys_close(sockfd);
                 return Err(FetchError::SendFailed);
             }
+
+            let mut chunk_4k = [0u8; 4096];
+            let mut streamed = 0usize;
+            loop {
+                let nr = sys_read(fd as u64, chunk_4k.as_mut_ptr(), 4096);
+                if nr <= 0 {
+                    break;
+                }
+                let n = nr as usize;
+                if send_stream_slice(&mut tls_sess_opt, &chunk_4k[..n]).is_err() {
+                    let _ = sys_close(fd as u64);
+                    let _ = sys_close(sockfd);
+                    return Err(FetchError::SendFailed);
+                }
+                streamed += n;
+            }
+            let _ = sys_close(fd as u64);
+            if send_stream_slice(&mut tls_sess_opt, part_ftr).is_err() {
+                let _ = sys_close(sockfd);
+                return Err(FetchError::SendFailed);
+            }
+            print_str(b"[VFS-STREAM] Upload streaming concluido: ");
+            print_dec(streamed as u64);
+            print_str(b" bytes em chunks de 4096 bytes.\n");
         } else {
-            let sent = sys_send(sockfd, req_buf.as_ptr(), req_len);
-            if sent < 0 {
-                print_str(b"[DIAG-FLOW] HTTP: ERRO: sys_send falhou!\n");
-                let _ = sys_close(sockfd);
-                return Err(FetchError::SendFailed);
+            if active_post_body.is_some() {
+                print_str(b"[DIAG-FLOW] HTTP: Transmitindo requisicao POST application/x-www-form-urlencoded...\n");
+            } else {
+                print_str(b"[DIAG-FLOW] HTTP: Transmitindo requisicao GET...\n");
+            }
+            let mut req_buf = [0u8; 768];
+            let req_len = if let Some(body) = active_post_body {
+                match browser::build_http_post_request(&parsed, body, &mut req_buf) {
+                    Some(len) => len,
+                    None => {
+                        let _ = sys_close(sockfd);
+                        return Err(FetchError::RequestTooLarge);
+                    }
+                }
+            } else {
+                browser::build_http_get_request(&parsed, &mut req_buf)
+            };
+
+            if let Some(ref mut sess) = tls_sess_opt {
+                if sess.cipher_suite == tls::TLS_AES_128_GCM_SHA256 {
+                    print_str(b"[DIAG-FLOW] TLS: Criptografando requisicao HTTP via AES-128-GCM...\n");
+                } else {
+                    print_str(b"[DIAG-FLOW] TLS: Criptografando requisicao HTTP via ChaCha20-Poly1305...\n");
+                }
+                let mut enc_buf = [0u8; 800];
+                let enc_len = sess.encrypt_application_data(&req_buf[..req_len], &mut enc_buf);
+                let sent = sys_send(sockfd, enc_buf.as_ptr(), enc_len);
+                if sent < 0 {
+                    print_str(b"[DIAG-FLOW] TLS: ERRO ao transmitir dados cifrados da requisicao!\n");
+                    let _ = sys_close(sockfd);
+                    return Err(FetchError::SendFailed);
+                }
+            } else {
+                let sent = sys_send(sockfd, req_buf.as_ptr(), req_len);
+                if sent < 0 {
+                    print_str(b"[DIAG-FLOW] HTTP: ERRO: sys_send falhou!\n");
+                    let _ = sys_close(sockfd);
+                    return Err(FetchError::SendFailed);
+                }
             }
         }
 
@@ -3268,7 +3378,7 @@ unsafe fn browser_load_and_display(
     win_id: usize,
     buf_slice: &mut [u32],
 ) -> bool {
-    browser_load_and_display_with_request(session, target, win_id, buf_slice, None, None)
+    browser_load_and_display_with_request(session, target, win_id, buf_slice, None, None, None)
 }
 
 unsafe fn browser_load_and_display_from_input(
@@ -3278,7 +3388,7 @@ unsafe fn browser_load_and_display_from_input(
     buf_slice: &mut [u32],
     input_start_ns: Option<u64>,
 ) -> bool {
-    browser_load_and_display_with_request(session, target, win_id, buf_slice, None, input_start_ns)
+    browser_load_and_display_with_request(session, target, win_id, buf_slice, None, None, input_start_ns)
 }
 
 unsafe fn browser_submit_form_and_display(
@@ -3288,6 +3398,7 @@ unsafe fn browser_submit_form_and_display(
     buf_slice: &mut [u32],
     method: browser::FormSubmissionMethod,
     body: &[u8],
+    stream_file: Option<(&[u8], &[u8])>,
     input_start_ns: Option<u64>,
 ) -> bool {
     match method {
@@ -3305,6 +3416,7 @@ unsafe fn browser_submit_form_and_display(
                 win_id,
                 buf_slice,
                 Some(body),
+                stream_file,
                 input_start_ns,
             )
         }
@@ -3337,6 +3449,14 @@ unsafe fn submit_browser_form(
     print_str(b"\n");
     session.push_back_current();
     session.history_fwd_count = 0;
+    let stream_opt = if submission.is_file_upload && submission.file_path_len > 0 {
+        Some((
+            &submission.file_field_name[..submission.file_field_len],
+            &submission.file_path[..submission.file_path_len],
+        ))
+    } else {
+        None
+    };
     browser_submit_form_and_display(
         session,
         &target[..submission.target_len],
@@ -3344,6 +3464,7 @@ unsafe fn submit_browser_form(
         buf_slice,
         submission.method,
         &body[..submission.body_len],
+        stream_opt,
         input_start_ns,
     )
 }
@@ -3354,6 +3475,7 @@ unsafe fn browser_load_and_display_with_request(
     win_id: usize,
     buf_slice: &mut [u32],
     post_body: Option<&[u8]>,
+    stream_file: Option<(&[u8], &[u8])>,
     input_start_ns: Option<u64>,
 ) -> bool {
     let nav_start = browser_monotonic_ns();
@@ -3372,6 +3494,28 @@ unsafe fn browser_load_and_display_with_request(
         allow_http_fallback = false;
     }
     let mut dns_cache_state: &[u8] = b"unknown";
+
+    if path.starts_with(b"jinn://") {
+        let f_ptr = core::ptr::addr_of_mut!(HTML_FILE_BUF) as *mut u8;
+        let out_buf = core::slice::from_raw_parts_mut(f_ptr, HTTP_BUF_SIZE);
+        let content_len = if path == b"jinn://files" || path.starts_with(b"jinn://files/") {
+            browser::format_jinn_files_html(out_buf)
+        } else {
+            let s = b"<html><head><title>jinn://</title></head><body><h1>Jinn Native Routes</h1><p><a href=\"jinn://files\">jinn://files - Espaco Publico (/disk/public/)</a></p></body></html>";
+            out_buf[..s.len()].copy_from_slice(s);
+            s.len()
+        };
+        let doc_slice = &out_buf[..content_len];
+        session.load_document_bytes(doc_slice, path);
+        session.finish_navigation(b"VFS Publico Indexado");
+        let paint_start = browser_monotonic_ns();
+        session.render(buf_slice);
+        let _ = sys_window_update(win_id, buf_slice);
+        let paint_us = elapsed_us(input_start_ns.or(paint_start), browser_monotonic_ns());
+        print_browser_perf(path, b"none", content_len, nav_start, paint_us, input_start_ns.is_some(), LAST_FETCH_DIAG);
+        print_str(b"[BROWSER-VFS] jinn://files rendered\n");
+        return true;
+    }
 
     if path.starts_with(b"about:") {
         let f_ptr = core::ptr::addr_of_mut!(HTML_FILE_BUF) as *mut u8;
@@ -3473,6 +3617,7 @@ unsafe fn browser_load_and_display_with_request(
             &mut final_url_buf,
             &mut final_url_len,
             post_body,
+            stream_file,
         );
         let fallback_allowed_err = !matches!(
             fetch_res,
@@ -4379,8 +4524,8 @@ fn resolve_target_with_mode<'a>(target: &[u8], buf: &'a mut [u8; 128]) -> (&'a [
         return (&buf[..b.len()], false);
     }
 
-    // 1. Esquema interno about:
-    if clean.starts_with(b"about:") {
+    // 1. Esquema interno about: e jinn://
+    if clean.starts_with(b"about:") || clean.starts_with(b"jinn://") {
         let len = clean.len().min(127);
         buf[..len].copy_from_slice(&clean[..len]);
         buf[len] = 0;

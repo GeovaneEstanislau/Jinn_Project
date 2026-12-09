@@ -134,6 +134,9 @@ jobs:
           if [ "${{ matrix.disk }}" = "true" ]; then
             args+=(--disk build/disk.img)
           fi
+          if [ "${{ matrix.scenario }}" = "B" ]; then
+            args+=(--test-ps)
+          fi
           python3 scripts/ci_qemu_boot.py "${args[@]}"
 
       - name: Convert screenshot to PNG
