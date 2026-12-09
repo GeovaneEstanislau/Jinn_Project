@@ -120,52 +120,487 @@
 
       <section class="space-y-4 mt-8">
         <h2 class="text-xl font-semibold text-white">2. Matriz Comparativa Lado a Lado (Processamento, Memória e Barramento)</h2>
-        <div class="overflow-x-auto border border-slate-800 rounded-lg">
+                <div class="overflow-x-auto border border-slate-800 rounded-lg">
           <table class="w-full text-xs text-left text-slate-300">
             <thead class="bg-slate-900 text-slate-200 uppercase">
               <tr>
-                <th class="px-3 py-2">Grupo / Sistema</th>
-                <th class="px-3 py-2">Processamento &amp; Latência</th>
-                <th class="px-3 py-2">Memória Utilizada</th>
-                <th class="px-3 py-2">Barramento &amp; Economia de Transferência</th>
-                <th class="px-3 py-2">Vantagens / Desvantagens vs. Jinn OS</th>
+                <th class="px-2 py-2">#</th>
+                <th class="px-2 py-2">Sistema Especificado</th>
+                <th class="px-2 py-2">Clock / Processamento &amp; Latência</th>
+                <th class="px-2 py-2">Memória (SRAM / RAM)</th>
+                <th class="px-2 py-2">Barramento &amp; Taxa</th>
+                <th class="px-2 py-2">Economia &amp; Ocupação de Canal</th>
+                <th class="px-2 py-2">Comparação Direta vs. Jinn OS</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800">
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Jinn OS + <code>jhcs-rs</code></td>
-                <td class="px-3 py-2"><code>[Medido local]</code> <code>p50=2300 ns</code> isolado e <code>2800 ns</code> sob contenção (<code>jhcs-rs</code>); <code>input_to_photon_us=20329</code> no QEMU; <code>Zero-Idle</code> (0,00% CPU).</td>
-                <td class="px-3 py-2"><code>[Medido local]</code> Alvo ~38–42 MB; núcleo <code>#![no_std]</code> sem heap; <code>CAP_DENY_PRIVATE_VFS</code> em <code>/disk/private</code>.</td>
-                <td class="px-3 py-2"><code>[Medido local]</code> Gravação atômica <code>.tmp&rarr;.bak&rarr;rename</code> + CRC32; despacho seletivo evita offload caro para GPU em lotes pequenos.</td>
-                <td class="px-3 py-2"><strong>Vantagem:</strong> footprint mínimo e <code>Zero-Idle</code>. <strong>Desvantagem:</strong> drivers/apps incipientes e Ring 3 em QEMU sem <code>XSAVE</code>/AVX2.</td>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">01</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 10 Home (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] 1 GHz+; scheduler interativo/UI</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 2 GB RAM (64-bit)</td>
+                <td class="px-2 py-1.5">x86_64 DDR4 / PCIe / SATA-NVMe</td>
+                <td class="px-2 py-1.5">Serviços/telemetria ativos em repouso</td>
+                <td class="px-2 py-1.5">Vantagem: ecossistema amplo. Desvantagem: RAM >50x maior que Jinn (~38–42 MB)</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">MCU / Arduino / RTOS (14 sistemas)</td>
-                <td class="px-3 py-2"><code>[Fonte pública: Microchip/ST]</code> ATmega328P até 20 MIPS @ 20 MHz; STM32F407 até 168 MHz / 210 DMIPS; <code>[Medido local]</code> <code>industrial-mcu-sim</code> em 12 ticks com <code>FAULT_CLAMP</code> no <code>tick=07</code>.</td>
-                <td class="px-3 py-2"><code>[Fonte pública: Datasheets]</code> 2 KB SRAM / 32 KB Flash (ATmega328P) a 192 KB SRAM + 64 KB CCM (STM32F407); zero heap.</td>
-                <td class="px-3 py-2"><code>[Fonte pública: ST]</code> SPI até 42 Mbit/s (~5,25 MB/s), I2C, CAN 2.0B, DMA; evitar <em>polling</em> deixa o canal serial livre e preserva 100.000 ciclos da EEPROM.</td>
-                <td class="px-3 py-2"><strong>Vantagem MCU:</strong> custo/consumo (0,1 µA Power-down). <strong>Desvantagem:</strong> sem MMU/isolamento forte nem rede TLS completa.</td>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">02</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 10 Pro (x86_64 host 10.0.19045)</td>
+                <td class="px-2 py-1.5">[Medido local] Xeon E5-2650 v4 @ 2,20 GHz (12C/24T)</td>
+                <td class="px-2 py-1.5">[Medido local] 7.190,7 MB usados / 8.030,3 MB total (839,6 MB livres)</td>
+                <td class="px-2 py-1.5">x86_64 DDR4 / PCIe / SATA-NVMe</td>
+                <td class="px-2 py-1.5">Sessão ativa consome banda de RAM/disco em background</td>
+                <td class="px-2 py-1.5">Vantagem: ferramentas/drivers. Desvantagem: 7,19 GB usados vs ~38–42 MB Jinn</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Família Linux (12 sistemas)</td>
-                <td class="px-3 py-2"><code>[Fonte pública: OSADL]</code> <code>PREEMPT_RT</code> <code>cyclictest</code> ~15–23 µs (intervalo 200 µs), com picos &gt;300 µs sob <code>CONFIG_SLUB_DEBUG</code> ou seções sem IRQ.</td>
-                <td class="px-3 py-2"><code>[Fonte pública: Benchmarks OS]</code> ~250–400 MB (headless/server) a ~1,0 GB (desktop GNOME); Alpine/Buildroot/OpenWrt reduzem ainda mais.</td>
-                <td class="px-3 py-2"><code>zero-copy</code> (<code>sendfile</code>/<code>io_uring</code>), DMA e <code>cgroups v2</code> preservam banda PCIe/NVMe/rede.</td>
-                <td class="px-3 py-2"><strong>Vantagem Linux:</strong> drivers, rede e containers maduros. <strong>Desvantagem:</strong> maior footprint base que microkernel dedicado.</td>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">03</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 11 Home (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] 1 GHz+ 2+ cores; TPM 2.0</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 4 GB RAM; ~2,2–3,0 GB limpo (4–8 GB SysMain)</td>
+                <td class="px-2 py-1.5">x86_64 DDR4/DDR5 / PCIe / NVMe</td>
+                <td class="px-2 py-1.5">SysMain pré-carrega blocos em RAM; telemetria ativa</td>
+                <td class="px-2 py-1.5">Vantagem: UI/GPU moderna. Desvantagem: >2 GB RAM em repouso vs Zero-Idle Jinn</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Família Windows (10 sistemas)</td>
-                <td class="px-3 py-2"><code>[Fonte pública: Microsoft]</code> Scheduler focado em throughput/UI; IoT LTSC remove Store/updates sazonais para reduzir ruído DPC.</td>
-                <td class="px-3 py-2"><code>[Medido local]</code> Win10 Pro (<code>10.0.19045</code>): 8030,3 MB total, 7190,7 MB usados. <code>[Fonte pública]</code> Win11 limpo ~2,2–3,0 GB (4–8 GB com <code>SysMain</code>).</td>
-                <td class="px-3 py-2"><code>[Fonte pública: Microsoft]</code> UWF no Windows IoT LTSC redireciona escritas de disco para overlay em RAM, economizando ciclos no barramento SATA/NVMe.</td>
-                <td class="px-3 py-2"><strong>Vantagem Windows:</strong> compatibilidade máxima. <strong>Desvantagem:</strong> alto consumo de RAM e serviços em background.</td>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">04</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 11 Pro (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] 1 GHz+ 2+ cores; VBS/TPM 2.0</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 4 GB RAM; BitLocker/VBS elevam RAM base</td>
+                <td class="px-2 py-1.5">x86_64 DDR4/DDR5 / PCIe / NVMe</td>
+                <td class="px-2 py-1.5">Criptografia/VBS adicionam ciclos de CPU e I/O</td>
+                <td class="px-2 py-1.5">Vantagem: domínio/BitLocker. Desvantagem: maior overhead que Ring 3 Jinn</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">BSD, Microkernels &amp; Pesquisa (16 sistemas)</td>
-                <td class="px-3 py-2"><code>[Fonte pública]</code> seL4 (IPC mínimo, verificação formal); Tock/Hubris (Rust embarcado sem heap); FreeBSD/OpenBSD/illumos (rede/ZFS/DTrace).</td>
-                <td class="px-3 py-2"><code>[Fonte pública]</code> De KB (Tock/Hubris) a centenas de MB/GB (FreeBSD/macOS/Android <code>lmkd</code>).</td>
-                <td class="px-3 py-2">Isolamento estrito de drivers em espaço de usuário (MINIX 3, Redox, seL4, Jinn) evita corrupção direta de DMA/barramento.</td>
-                <td class="px-3 py-2"><strong>Comparação:</strong> Jinn compartilha filosofia de microkernel Rust com Redox/Tock, mas foca em x86_64 + <code>jhcs-rs</code>.</td>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">05</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 11 Enterprise (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] 1 GHz+ 2+ cores; agentes EDR</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 4 GB RAM; agentes corporativos ampliam footprint</td>
+                <td class="px-2 py-1.5">x86_64 DDR4/DDR5 / PCIe / NVMe</td>
+                <td class="px-2 py-1.5">Agentes EDR/políticas geram I/O contínuo</td>
+                <td class="px-2 py-1.5">Vantagem: gestão corporativa. Desvantagem: ruído DPC e RAM muito acima do Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">06</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 10/11 Enterprise LTSC (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Canal LTSC sem Store/updates sazonais</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 2–4 GB RAM; menor ruído que Home/Pro</td>
+                <td class="px-2 py-1.5">x86_64 DDR4 / PCIe / SATA-NVMe</td>
+                <td class="px-2 py-1.5">Menos serviços em background liberam ciclos de CPU</td>
+                <td class="px-2 py-1.5">Vantagem: estabilidade LTSC. Desvantagem: ainda exige GBs de RAM vs ~38–42 MB</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">07</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 10 IoT Enterprise LTSC (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] x86_64 industrial/IHM; DPC reduzido</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 2 GB RAM + overlay UWF (256 MB–1 GB)</td>
+                <td class="px-2 py-1.5">x86_64 SATA/NVMe com Unified Write Filter (UWF)</td>
+                <td class="px-2 py-1.5">UWF redireciona escritas para RAM, poupando ciclos SATA/NVMe</td>
+                <td class="px-2 py-1.5">Vantagem: protege SSD industrial. Desvantagem: UWF usa RAM extra vs .bak+CRC32 Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">08</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows 11 IoT Enterprise LTSC (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] x86_64 industrial; lockdown</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 4 GB RAM (2 GB em configs IoT específicas)</td>
+                <td class="px-2 py-1.5">x86_64 PCIe / NVMe + UWF</td>
+                <td class="px-2 py-1.5">UWF + bloqueio de Store reduzem escritas em disco</td>
+                <td class="px-2 py-1.5">Vantagem: drivers industriais x86. Desvantagem: footprint ~50x maior que Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">09</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows Server 2019/2022 Standard</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] 1,4 GHz 64-bit; serviços AD/SMB</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 2 GB RAM (Desktop Experience)</td>
+                <td class="px-2 py-1.5">x86_64 PCIe / NVMe / NIC 10GbE+</td>
+                <td class="px-2 py-1.5">Serviços de rede/GUI disputam banda de memória</td>
+                <td class="px-2 py-1.5">Vantagem: AD/SMB nativos. Desvantagem: overhead alto vs microkernel enxuto</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">10</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Windows Server Core 2019/2022</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] 1,4 GHz 64-bit sem GUI</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microsoft] Mín. 512 MB RAM (sem Desktop Experience)</td>
+                <td class="px-2 py-1.5">x86_64 PCIe / NVMe / NIC</td>
+                <td class="px-2 py-1.5">Ausência de GUI economiza tráfego gráfico e RAM</td>
+                <td class="px-2 py-1.5">Vantagem: menor que Server GUI. Desvantagem: ainda >10x maior que Jinn OS</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">11</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Linux Mainline (sem PREEMPT_RT)</td>
+                <td class="px-2 py-1.5">[Fonte pública: OSADL] Scheduler CFS/EEVDF; picos cyclictest >100 µs–1 ms</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] ~250 MB–1+ GB conforme serviços</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 DDR4 / PCIe / NVMe (io_uring)</td>
+                <td class="px-2 py-1.5">zero-copy (sendfile/io_uring) reduz cópias kernel/user</td>
+                <td class="px-2 py-1.5">Vantagem: drivers/rede maduros. Desvantagem: jitter >100 µs sem PREEMPT_RT</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">12</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Linux com PREEMPT_RT (x86_64/ARM64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: OSADL] cyclictest ~15–23 µs máx. (picos >300 µs c/ SLUB_DEBUG)</td>
+                <td class="px-2 py-1.5">[Fonte pública: OSADL] ~250–500 MB RAM + mlockall</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 PCIe / DMA / isolcpus</td>
+                <td class="px-2 py-1.5">Threads de IRQ e isolcpus preservam banda para RT</td>
+                <td class="px-2 py-1.5">Vantagem: determinismo RT maduro. Desvantagem: footprint maior que Jinn OS</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">13</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Ubuntu Desktop (GNOME, x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] Kernel Linux + Wayland/X11</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] ~1,0 GB RAM em boot limpo</td>
+                <td class="px-2 py-1.5">x86_64 DDR4 / PCIe / GPU / NVMe</td>
+                <td class="px-2 py-1.5">Compositor GNOME/Wayland consome banda de RAM/GPU</td>
+                <td class="px-2 py-1.5">Vantagem: desktop completo. Desvantagem: ~25x mais RAM que Jinn (~38–42 MB)</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">14</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Ubuntu Server LTS (x86_64/ARM64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] Kernel Linux headless</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] ~250–400 MB RAM em modo headless</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 PCIe / NVMe / NIC (io_uring)</td>
+                <td class="px-2 py-1.5">Sem GUI; cgroups v2 controlam banda de I/O</td>
+                <td class="px-2 py-1.5">Vantagem: ecossistema servidor. Desvantagem: ~6–10x mais RAM que Jinn OS</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">15</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Debian Stable (Server/CLI)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] Kernel Linux estável</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] ~150–300 MB RAM headless</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 PCIe / NVMe / cgroups v2</td>
+                <td class="px-2 py-1.5">Poucos daemons em repouso liberam ciclos de CPU</td>
+                <td class="px-2 py-1.5">Vantagem: estabilidade ABI. Desvantagem: ainda exige centenas de MB de RAM</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">16</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Alpine Linux (musl + BusyBox)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Alpine Docs] Kernel Linux + musl leve</td>
+                <td class="px-2 py-1.5">[Fonte pública: Alpine Docs] Imagem ~5–8 MB; ~15–40 MB RAM em repouso</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 veth / virtio / overlayfs</td>
+                <td class="px-2 py-1.5">musl + BusyBox reduzem tráfego de disco e RAM</td>
+                <td class="px-2 py-1.5">Vantagem: containers mínimos. Desvantagem: kernel monolítico vs Ring 3 Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">17</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Fedora Workstation/Server</td>
+                <td class="px-2 py-1.5">[Fonte pública: Fedora Docs] Kernel/toolchain recentes</td>
+                <td class="px-2 py-1.5">[Fonte pública: Benchmarks OS] ~800 MB–1,2 GB (WS) / ~300 MB (Server)</td>
+                <td class="px-2 py-1.5">x86_64 DDR4 / PCIe / Btrfs / PipeWire</td>
+                <td class="px-2 py-1.5">Btrfs/zram comprimem páginas em RAM</td>
+                <td class="px-2 py-1.5">Vantagem: stack atualizado. Desvantagem: footprint muito maior que Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">18</td>
+                <td class="px-2 py-1.5 font-semibold text-white">RHEL / Rocky Linux (x86_64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Red Hat] Kernel enterprise + SELinux</td>
+                <td class="px-2 py-1.5">[Fonte pública: Red Hat] Mín. 1,5–2 GB RAM recomendada</td>
+                <td class="px-2 py-1.5">x86_64 PCIe / NVMe / cgroups v2</td>
+                <td class="px-2 py-1.5">cgroups v2 e tuned reservam banda I/O e CPU</td>
+                <td class="px-2 py-1.5">Vantagem: suporte 10 anos. Desvantagem: pesado para edge/microkernel</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">19</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Yocto Project Embedded Linux</td>
+                <td class="px-2 py-1.5">[Fonte pública: Yocto] Imagem Linux customizada ARM/x86</td>
+                <td class="px-2 py-1.5">[Fonte pública: Yocto] ~32–128 MB RAM típica embarcada</td>
+                <td class="px-2 py-1.5">ARM/x86 SPI / I2C / CAN / Ethernet</td>
+                <td class="px-2 py-1.5">Serviços sob medida evitam polling desnecessário</td>
+                <td class="px-2 py-1.5">Vantagem: customização total. Desvantagem: complexidade de build vs #![no_std]</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">20</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Buildroot Embedded Linux</td>
+                <td class="px-2 py-1.5">[Fonte pública: Buildroot] Rootfs minimalista ARM/RISC-V/x86</td>
+                <td class="px-2 py-1.5">[Fonte pública: Buildroot] ~16–64 MB RAM típica sem pkg manager</td>
+                <td class="px-2 py-1.5">ARM/RISC-V/x86 SPI / I2C / UART / Ethernet</td>
+                <td class="px-2 py-1.5">Sem gerenciador de pacotes em runtime economiza Flash/RAM</td>
+                <td class="px-2 py-1.5">Vantagem: boot rápido. Desvantagem: kernel monolítico sem isolamento Ring 3</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">21</td>
+                <td class="px-2 py-1.5 font-semibold text-white">OpenWrt (MIPS/ARM/x86)</td>
+                <td class="px-2 py-1.5">[Fonte pública: OpenWrt] Roteamento/netfilter embarcado</td>
+                <td class="px-2 py-1.5">[Fonte pública: OpenWrt] 32–128 MB RAM / 8–16 MB Flash</td>
+                <td class="px-2 py-1.5">Ethernet / Wi-Fi / SPI Flash</td>
+                <td class="px-2 py-1.5">Fast-path de pacotes reduz ciclos de CPU por frame</td>
+                <td class="px-2 py-1.5">Vantagem: rede embarcada. Desvantagem: foco restrito a roteamento</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">22</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Raspberry Pi OS (Debian ARM)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Raspberry Pi] Kernel Linux ARM32/ARM64</td>
+                <td class="px-2 py-1.5">[Fonte pública: Raspberry Pi] ~200–500 MB RAM (Lite/Desktop)</td>
+                <td class="px-2 py-1.5">ARM GPIO / SPI / I2C / UART / SDIO</td>
+                <td class="px-2 py-1.5">Acesso direto a GPIO/SPI/I2C com overhead de syscalls Linux</td>
+                <td class="px-2 py-1.5">Vantagem: comunidade SBC. Desvantagem: maior jitter que MCU/RTOS</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">23</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Arduino Uno / ATmega328P (AVR 8-bit)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] Até 20 MIPS @ 20 MHz</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 2 KB SRAM / 32 KB Flash / 1 KB EEPROM</td>
+                <td class="px-2 py-1.5">AVR 8-bit SPI / I2C / UART; EEPROM 100k ciclos</td>
+                <td class="px-2 py-1.5">0,1 µA Power-down (1,8V); evitar polling libera canal serial</td>
+                <td class="px-2 py-1.5">Vantagem: 0,1 µA e determinismo. Desvantagem: 2 KB SRAM sem MMU/TLS</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">24</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Arduino Mega 2560 / ATmega2560</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 16 MIPS @ 16 MHz</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 8 KB SRAM / 256 KB Flash / 4 KB EEPROM</td>
+                <td class="px-2 py-1.5">AVR 8-bit 4x UART + SPI + I2C</td>
+                <td class="px-2 py-1.5">Múltiplas UARTs dedicadas reduzem contenção serial</td>
+                <td class="px-2 py-1.5">Vantagem: pinos/UARTs. Desvantagem: 8-bit sem MMU nem computação pesada</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">25</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Arduino Nano Every / ATmega4809</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 20 MIPS @ 20 MHz</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 6 KB SRAM / 48 KB Flash / 256 B EEPROM</td>
+                <td class="px-2 py-1.5">AVR 8-bit Event System + SPI/I2C/UART</td>
+                <td class="px-2 py-1.5">Event System roteia sinais entre periféricos sem acordar CPU</td>
+                <td class="px-2 py-1.5">Vantagem: Event System. Desvantagem: 6 KB SRAM inviável para SO geral</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">26</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Arduino Due / SAM3X8E (Cortex-M3)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 84 MHz (~105 DMIPS)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Microchip] 96 KB SRAM / 512 KB Flash (sem FPU)</td>
+                <td class="px-2 py-1.5">ARM 32-bit DMA + CAN + SPI + I2C</td>
+                <td class="px-2 py-1.5">DMA transfere dados de periféricos sem ocupar CPU</td>
+                <td class="px-2 py-1.5">Vantagem: 32-bit + DMA. Desvantagem: sem FPU hardware nem MMU</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">27</td>
+                <td class="px-2 py-1.5 font-semibold text-white">STMicroelectronics STM32F103</td>
+                <td class="px-2 py-1.5">[Fonte pública: ST] 72 MHz (90 DMIPS, Cortex-M3)</td>
+                <td class="px-2 py-1.5">[Fonte pública: ST] 20 KB SRAM / 64–128 KB Flash</td>
+                <td class="px-2 py-1.5">ARM 32-bit SPI até 18 Mbit/s / I2C / CAN / DMA</td>
+                <td class="px-2 py-1.5">DMA + SPI 18 Mbit/s liberam ciclos da CPU</td>
+                <td class="px-2 py-1.5">Vantagem: baixo custo industrial. Desvantagem: 20 KB SRAM sem MMU</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">28</td>
+                <td class="px-2 py-1.5 font-semibold text-white">STMicroelectronics STM32F407</td>
+                <td class="px-2 py-1.5">[Fonte pública: ST] 168 MHz (210 DMIPS + FPU, Cortex-M4F)</td>
+                <td class="px-2 py-1.5">[Fonte pública: ST] 192 KB SRAM + 64 KB CCM / 1 MB Flash</td>
+                <td class="px-2 py-1.5">ARM 32-bit SPI até 42 Mbit/s (~5,25 MB/s) / CAN 2.0B / DMA</td>
+                <td class="px-2 py-1.5">CCM SRAM dedicada (0 wait-state) + DMA poupam barramento AHB</td>
+                <td class="px-2 py-1.5">Vantagem: FPU + 210 DMIPS. Desvantagem: sem MMU para processos isolados</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">29</td>
+                <td class="px-2 py-1.5 font-semibold text-white">STMicroelectronics STM32H743</td>
+                <td class="px-2 py-1.5">[Fonte pública: ST] Até 480 MHz (1.027 DMIPS + FPU DP)</td>
+                <td class="px-2 py-1.5">[Fonte pública: ST] 1 MB SRAM / 2 MB Flash / L1 16+16 KB</td>
+                <td class="px-2 py-1.5">ARM 32-bit barramentos AXI/AHB multi-camada + DMA</td>
+                <td class="px-2 py-1.5">Caches L1 + TCM reduzem acessos à Flash/SRAM externa</td>
+                <td class="px-2 py-1.5">Vantagem: 1.027 DMIPS em MCU. Desvantagem: sem MMU x86_64/POSIX</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">30</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Espressif ESP32 (Xtensa LX6)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Espressif] Até 240 MHz (~600 DMIPS dual-core)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Espressif] 520 KB SRAM interna</td>
+                <td class="px-2 py-1.5">Xtensa 32-bit Wi-Fi 802.11 + BLE + SPI/I2C/CAN</td>
+                <td class="px-2 py-1.5">Sleep modes e offload Wi-Fi/BLE; stack RF gera ruído RT</td>
+                <td class="px-2 py-1.5">Vantagem: Wi-Fi/BLE integrados. Desvantagem: jitter RF vs MCU puro</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">31</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Espressif ESP32-S3 (Xtensa LX7+SIMD)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Espressif] Até 240 MHz + instruções vetoriais</td>
+                <td class="px-2 py-1.5">[Fonte pública: Espressif] 512 KB SRAM + PSRAM Octal SPI</td>
+                <td class="px-2 py-1.5">Xtensa 32-bit Octal SPI PSRAM + USB OTG + SPI/I2C</td>
+                <td class="px-2 py-1.5">Instruções SIMD aceleram DSP/IA na borda reduzindo tráfego</td>
+                <td class="px-2 py-1.5">Vantagem: SIMD embarcado. Desvantagem: PSRAM externa tem latência maior</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">32</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Raspberry Pi Pico / RP2040</td>
+                <td class="px-2 py-1.5">[Fonte pública: Raspberry Pi] 133 MHz Dual Cortex-M0+</td>
+                <td class="px-2 py-1.5">[Fonte pública: Raspberry Pi] 264 KB SRAM (QSPI Flash externa)</td>
+                <td class="px-2 py-1.5">ARM 32-bit 8x máquinas de estado PIO + SPI/I2C/DMA</td>
+                <td class="px-2 py-1.5">PIO implementa protocolos seriais sem bit-banging na CPU</td>
+                <td class="px-2 py-1.5">Vantagem: PIO flexível. Desvantagem: sem FPU nem MMU</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">33</td>
+                <td class="px-2 py-1.5 font-semibold text-white">FreeRTOS (Cortex-M / RISC-V / ESP32)</td>
+                <td class="px-2 py-1.5">[Fonte pública: FreeRTOS] Troca de contexto em dezenas de ciclos</td>
+                <td class="px-2 py-1.5">[Fonte pública: FreeRTOS] Kernel ~6–12 KB Flash + poucos KB RAM</td>
+                <td class="px-2 py-1.5">Depende do MCU (SPI/I2C/CAN/DMA)</td>
+                <td class="px-2 py-1.5">Tickless idle coloca MCU em sleep entre tarefas</td>
+                <td class="px-2 py-1.5">Vantagem: leveza RTOS. Desvantagem: sem isolamento forte de memória</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">34</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Zephyr RTOS (ARM / RISC-V / x86)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Zephyr] Escalonamento determinístico configurável</td>
+                <td class="px-2 py-1.5">[Fonte pública: Zephyr] Pegada mínima ~8–16 KB RAM</td>
+                <td class="px-2 py-1.5">DeviceTree / CAN / BLE / SPI / I2C</td>
+                <td class="px-2 py-1.5">Drivers assíncronos + PM reduzem ocupação de barramento</td>
+                <td class="px-2 py-1.5">Vantagem: DeviceTree/IoT. Desvantagem: foco embarcado, não desktop/browser</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">35</td>
+                <td class="px-2 py-1.5 font-semibold text-white">VxWorks / QNX Neutrino</td>
+                <td class="px-2 py-1.5">[Fonte pública: WindRiver/BlackBerry] WCET limitado; microkernel/RTOS</td>
+                <td class="px-2 py-1.5">[Fonte pública: Certificação] Poucos MB de footprint base</td>
+                <td class="px-2 py-1.5">x86_64/ARM PCIe / CAN / ARINC / Ethernet</td>
+                <td class="px-2 py-1.5">Passagem de mensagens determinística sem bloqueio global</td>
+                <td class="px-2 py-1.5">Vantagem: certificação DO-178C/ISO 26262. Desvantagem: proprietário/comercial</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">36</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Simulador industrial-mcu-sim (jhcs-rs)</td>
+                <td class="px-2 py-1.5">[Medido local] Loop determinístico de 12 ticks</td>
+                <td class="px-2 py-1.5">[Medido local] Buffer estático de 8 amostras (zero heap)</td>
+                <td class="px-2 py-1.5">Simulação #![no_std] sem alocador dinâmico</td>
+                <td class="px-2 py-1.5">FAULT_CLAMP no tick=07 (após raw=120.00 no tick=06) evita propagação</td>
+                <td class="px-2 py-1.5">Vantagem: valida lógica #![no_std] no host. Desvantagem: simulação em host</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">37</td>
+                <td class="px-2 py-1.5 font-semibold text-white">FreeBSD (x86_64 / ARM64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: FreeBSD] Pilha TCP/IP e Jails de baixo overhead</td>
+                <td class="px-2 py-1.5">[Fonte pública: FreeBSD] ~100–300 MB base; ZFS ARC usa RAM livre</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 PCIe / NVMe / ZFS / NIC</td>
+                <td class="px-2 py-1.5">ZFS ARC em RAM evita leituras repetidas no barramento de disco</td>
+                <td class="px-2 py-1.5">Vantagem: rede/ZFS/Jails. Desvantagem: footprint maior que Jinn OS</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">38</td>
+                <td class="px-2 py-1.5 font-semibold text-white">OpenBSD (x86_64 / ARM64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: OpenBSD] pledge/unveil restringem syscalls</td>
+                <td class="px-2 py-1.5">[Fonte pública: OpenBSD] ~64–200 MB RAM base CLI</td>
+                <td class="px-2 py-1.5">x86_64/ARM64 PCIe / NVMe / NIC</td>
+                <td class="px-2 py-1.5">Simplicidade e menos daemons padrão reduzem ruído</td>
+                <td class="px-2 py-1.5">Vantagem: segurança/auditoria. Desvantagem: menor foco em SIMD/GPU</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">39</td>
+                <td class="px-2 py-1.5 font-semibold text-white">NetBSD (50+ arquiteturas)</td>
+                <td class="px-2 py-1.5">[Fonte pública: NetBSD] Rump kernels modularizados</td>
+                <td class="px-2 py-1.5">[Fonte pública: NetBSD] Roda a partir de ~16–64 MB RAM</td>
+                <td class="px-2 py-1.5">50+ arquiteturas e barramentos legados/embarcados</td>
+                <td class="px-2 py-1.5">Drivers isolados via rump kernels</td>
+                <td class="px-2 py-1.5">Vantagem: portabilidade extrema. Desvantagem: ecossistema menor que Linux</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">40</td>
+                <td class="px-2 py-1.5 font-semibold text-white">seL4 (Microkernel Verificado)</td>
+                <td class="px-2 py-1.5">[Fonte pública: seL4 Docs] IPC rápido em centenas de ciclos</td>
+                <td class="px-2 py-1.5">[Fonte pública: seL4 Docs] ~10.000 linhas de C; KB de núcleo</td>
+                <td class="px-2 py-1.5">ARM/x86/RISC-V capacidades estritas</td>
+                <td class="px-2 py-1.5">Zero alocação dinâmica no núcleo após boot</td>
+                <td class="px-2 py-1.5">Vantagem: verificação formal. Desvantagem: curva de desenvolvimento alta</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">41</td>
+                <td class="px-2 py-1.5 font-semibold text-white">MINIX 3 (Microkernel POSIX)</td>
+                <td class="px-2 py-1.5">[Fonte pública: MINIX 3] Drivers em user space + reencarnação</td>
+                <td class="px-2 py-1.5">[Fonte pública: MINIX 3] ~64–128 MB RAM mínima</td>
+                <td class="px-2 py-1.5">x86 PCIe / ATA / NIC em user space</td>
+                <td class="px-2 py-1.5">Reinício automático de driver sem derrubar o kernel</td>
+                <td class="px-2 py-1.5">Vantagem: autorrecuperação. Desvantagem: overhead IPC POSIX clássico</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">42</td>
+                <td class="px-2 py-1.5 font-semibold text-white">GNU Hurd (Microkernel Mach)</td>
+                <td class="px-2 py-1.5">[Fonte pública: GNU Hurd] Tradutores FS em user space</td>
+                <td class="px-2 py-1.5">[Fonte pública: GNU Hurd] ~128–256 MB RAM mínima</td>
+                <td class="px-2 py-1.5">x86 Mach IPC + servidores externos</td>
+                <td class="px-2 py-1.5">Múltiplas trocas de contexto IPC aumentam latência</td>
+                <td class="px-2 py-1.5">Vantagem: tradutores flexíveis. Desvantagem: maturidade/desempenho</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">43</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Haiku (x86_64 desktop modular)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Haiku] Boot rápido; mensagens assíncronas</td>
+                <td class="px-2 py-1.5">[Fonte pública: Haiku] ~250–400 MB RAM em repouso</td>
+                <td class="px-2 py-1.5">x86_64 PCIe / SATA / BFS indexado</td>
+                <td class="px-2 py-1.5">BFS indexado acelera buscas sem varredura total de disco</td>
+                <td class="px-2 py-1.5">Vantagem: desktop responsivo. Desvantagem: ~6–10x mais RAM que Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">44</td>
+                <td class="px-2 py-1.5 font-semibold text-white">ReactOS (NT open-source)</td>
+                <td class="px-2 py-1.5">[Fonte pública: ReactOS] Compatibilidade binária NT/Win32</td>
+                <td class="px-2 py-1.5">[Fonte pública: ReactOS] ~128–256 MB RAM mínima</td>
+                <td class="px-2 py-1.5">x86/x86_64 PCIe / IDE / SATA</td>
+                <td class="px-2 py-1.5">Menor quantidade de serviços que Windows moderno</td>
+                <td class="px-2 py-1.5">Vantagem: compatibilidade Win32. Desvantagem: estágio alpha/estabilidade</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">45</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Redox OS (Microkernel Rust)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Redox OS] Drivers/schemes em user space Rust</td>
+                <td class="px-2 py-1.5">[Fonte pública: Redox OS] ~128–256 MB RAM típica</td>
+                <td class="px-2 py-1.5">x86_64 PCIe / NVMe / VirtIO via schemes</td>
+                <td class="px-2 py-1.5">Comunicação via URLs/schemes em Rust seguro</td>
+                <td class="px-2 py-1.5">Vantagem: microkernel Rust POSIX. Desvantagem: maior que alvo 38–42 MB Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">46</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Tock OS (Rust embarcado)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Tock OS] Kernel sem heap; cápsulas + MPU</td>
+                <td class="px-2 py-1.5">[Fonte pública: Tock OS] Dezenas de KB de SRAM/Flash</td>
+                <td class="px-2 py-1.5">ARM Cortex-M / RISC-V SPI / I2C / UART</td>
+                <td class="px-2 py-1.5">MPU hardware isola processos sem MMU nem heap</td>
+                <td class="px-2 py-1.5">Vantagem: segurança Rust em MCU. Desvantagem: restrito a MCUs</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">47</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Hubris / Drone OS (Rust embarcado)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Oxide/Drone] Tarefas estáticas; IPC síncrono</td>
+                <td class="px-2 py-1.5">[Fonte pública: Oxide] Poucos KB SRAM; zero alocador dinâmico</td>
+                <td class="px-2 py-1.5">ARM Cortex-M / RISC-V barramentos embarcados</td>
+                <td class="px-2 py-1.5">Zero heap elimina fragmentação e overhead de alocação</td>
+                <td class="px-2 py-1.5">Vantagem: determinismo estático. Desvantagem: sem carga dinâmica de apps</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">48</td>
+                <td class="px-2 py-1.5 font-semibold text-white">TempleOS (x86_64 Ring 0)</td>
+                <td class="px-2 py-1.5">[Fonte pública: TempleOS] Execução direta em Ring 0</td>
+                <td class="px-2 py-1.5">[Fonte pública: TempleOS] Footprint de poucos MB em Ring 0</td>
+                <td class="px-2 py-1.5">x86_64 acesso direto sem isolamento</td>
+                <td class="px-2 py-1.5">Sem troca de anel Ring 0/3, mas sem proteção alguma</td>
+                <td class="px-2 py-1.5">Vantagem: simplicidade extrema. Desvantagem: zero isolamento vs Ring 3 Jinn</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">49</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Solaris / illumos (x86_64/SPARC)</td>
+                <td class="px-2 py-1.5">[Fonte pública: illumos] DTrace + ZFS CoW</td>
+                <td class="px-2 py-1.5">[Fonte pública: illumos] ~512 MB–2+ GB RAM (ZFS ARC)</td>
+                <td class="px-2 py-1.5">x86_64/SPARC PCIe / SAS / NVMe / 10GbE</td>
+                <td class="px-2 py-1.5">ZFS CoW com checksum end-to-end garante integridade</td>
+                <td class="px-2 py-1.5">Vantagem: observabilidade DTrace. Desvantagem: pesado para edge</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">50</td>
+                <td class="px-2 py-1.5 font-semibold text-white">macOS (Darwin / XNU ARM64)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Apple] QoS por thread; Apple Silicon</td>
+                <td class="px-2 py-1.5">[Fonte pública: Apple] 8–16+ GB RAM unificada</td>
+                <td class="px-2 py-1.5">ARM64 LPDDR5 unificada (100+ GB/s)</td>
+                <td class="px-2 py-1.5">Memória unificada elimina cópias CPU↔GPU via PCIe</td>
+                <td class="px-2 py-1.5">Vantagem: banda unificada. Desvantagem: hardware fechado e GBs de RAM</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">51</td>
+                <td class="px-2 py-1.5 font-semibold text-white">ChromeOS / Android (lmkd)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Android] PSI (Pressure Stall Information)</td>
+                <td class="px-2 py-1.5">[Fonte pública: Android] 2–8+ GB RAM; lmkd encerra apps</td>
+                <td class="px-2 py-1.5">ARM64/x86_64 LPDDR / UFS / eMMC</td>
+                <td class="px-2 py-1.5">lmkd libera RAM antes de thrashing no barramento UFS/eMMC</td>
+                <td class="px-2 py-1.5">Vantagem: gestão agressiva OOM. Desvantagem: footprint de GBs</td>
+              </tr>
+              <tr>
+                <td class="px-2 py-1.5 font-mono text-cyan-400">52</td>
+                <td class="px-2 py-1.5 font-semibold text-white">Jinn OS + jhcs-rs (#![no_std] Rust)</td>
+                <td class="px-2 py-1.5">[Medido local] p50=2.300 ns (isolado) / 2.800 ns (contenção); 20.329 µs QEMU; Zero-Idle</td>
+                <td class="px-2 py-1.5">[Medido local] Alvo ~38–42 MB RAM; sem heap no núcleo; /disk/private isolado</td>
+                <td class="px-2 py-1.5">x86_64 QEMU / host AVX2+FMA+wgpu; .tmp→.bak→rename + CRC32</td>
+                <td class="px-2 py-1.5">0,00% CPU em repouso; despacho seletivo evita offload caro GPU</td>
+                <td class="px-2 py-1.5">Referência do projeto: menor footprint + isolamento + persistência atômica</td>
               </tr>
             </tbody>
           </table>
