@@ -8,6 +8,20 @@
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <atom:link href="https://jinn-os.dev.br/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>JHCS (jhcs-rs): Escalonamento Heterogêneo com Orçamento de Latência, Kernels SIMD #![no_std] e Contenção p99</title>
+      <link>https://jinn-os.dev.br/artigos/jhcs-escalonamento-heterogeneo-orcamento-latencia-simd.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-jhcs-escalonamento-heterogeneo-orcamento-latencia-simd</guid>
+      <pubDate>Tue, 08 Dec 2026 23:55:00 -0300</pubDate>
+      <description>Extensão do broker heterogêneo jhcs-rs com WorkloadClass (InteractiveForeground vs BackgroundBatch), kernels no_std layer_norm_f32 e rgba_blend_over_u8 e benchmark reproduzível benchmark-jrcb-compute. [Ganho técnico: Indicadores citados no relatório: 64 bytes] [Ecossistemas &amp; Menções: AMD, NVIDIA, Intel, Tenstorrent, Academic Systems Research Labs, Arm, RISC-V International, SiFive] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, ARQUITETURA &amp; PERFORMANCE, JHCS, SIMD, AVX2, FMA, RUST] [Evidências visuais: JHCS (jhcs-rs): Escalonamento Heterogêneo com Orçamento de Latência, Kernels SIMD #![no_std] e Contenção p99 (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>compute-lab</category>
+      <category>performance-lab</category>
+      <category>SIMD Vectorization</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <category>Zero-GPU 2D Compositing</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>Jinn Browser no QEMU: navegação, abas e sessão</title>
       <link>https://jinn-os.dev.br/artigos/evolucao-jinn-browser-latencia-abas-sessao-38mb.html</link>
       <guid isPermaLink="false">jinn-os-artigo-evolucao-jinn-browser-latencia-abas-sessao-38mb</guid>
@@ -20,20 +34,6 @@
       <category>Microkernel Architecture</category>
       <category>TLS 1.3 Cryptography</category>
       <category>Deterministic Scheduling</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>JHCS: despacho por latência, kernels SIMD e ensaio de contenção</title>
-      <link>https://jinn-os.dev.br/artigos/jhcs-escalonamento-heterogeneo-orcamento-latencia-simd.html</link>
-      <guid isPermaLink="false">jinn-os-artigo-jhcs-escalonamento-heterogeneo-orcamento-latencia-simd</guid>
-      <pubDate>Fri, 04 Dec 2026 14:15:13 -0300</pubDate>
-      <description>Um ensaio sintético no host Windows x86_64 compara p50, p95 e p99 de vector_add interativo sozinho e durante uma carga background, além de registrar os kernels SIMD adicionados e suas limitações. [Ganho técnico: Indicadores citados no relatório: 2 ms, 64 bytes] [Ecossistemas &amp; Menções: AMD, Intel, Tenstorrent, Academic Systems Research Labs, Arm, NVIDIA, SiFive, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JHCS, COMPUTE, SIMD, LATÊNCIA, BENCHMARK, SIMD Vectorization] [Evidências visuais: JHCS: despacho por latência, kernels SIMD e ensaio de contenção (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>compute-simd</category>
-      <category>compute-lab</category>
-      <category>performance-lab</category>
-      <category>SIMD Vectorization</category>
-      <category>Heterogeneous Compute Scheduling</category>
-      <category>Zero-GPU 2D Compositing</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
