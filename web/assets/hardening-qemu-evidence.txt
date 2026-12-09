@@ -1,0 +1,13 @@
+﻿[+] Hardware Profiler & Resource Manager (JAHA 1.0)... OK (COMPACT)
+[+] Driver Supervisor & Fault Isolation (JAHA 1.0)... OK (5/5 aprovados)
+[+] Auditoria JAHA 1.2 (Reconciliacao de Memoria)...[JAHA-AUDIT-MEM] Total: 13156410368 bytes | Usable: 255090688 bytes | Kernel: 21181235 bytes | Services: 4194304 bytes | Compositor: 4299161 bytes | Free: 225415988 bytes | Discrepancy: 0 bytes
+[JAHA-AUDIT-MEM] Status: INVARIANT PASSED (0 bytes discrepancy)
+[+] Multiprocessamento Simetrico (SMP)...[APIC-CAL] one_shot=1 pit_irq0_masked=1 cal=PIT_CH2 lapic_ticks_ms=62473 tsc_ticks_ms=2197874
+[SMP] AP CPU [SMP] AP CPU 3[SMP] AP CPU 2 on1line (LAPIC  O2 online (LAPIC 1)
+[jhcs-daemon] Modo Zero-Idle Ativado: Aguardando requisicoes IPC...
+idle[K-0][GUI] Aguardando execucao do compositor Ring 3 (Zero-Idle wait_on)...
+[NET-ARP] Gateway 10.0.2.2 resolvido para MAC 52:55:0a:00:02:02
+[NET-RESILIENCE] nic=e1000 gw_mac_resolved=true dns_retries=0
+[COMPOSITOR-SIMD] backend=scalar pixels=931221 blend_us=107145
+[COMPOSITOR-SIMD] backend=scalar pixels=931221 blend_us=106507
+[COMPOSITOR-SIMD] backend=scalar pixels=931221 blend_us=105817

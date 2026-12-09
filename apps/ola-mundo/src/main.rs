@@ -2456,6 +2456,15 @@ unsafe fn pump_browser_input(pump: &mut BrowserInputPump<'_>) -> bool {
                 print_str(b"[BROWSER-INPUT] polled_during_fetch event=key_down code=");
                 print_u64(key as u64);
                 print_str(b"\n");
+                if key == 0x1B {
+                    paint_browser_input_frame(
+                        pump.session,
+                        pump.win_id,
+                        pump.frame,
+                        input_start_ns,
+                    );
+                    return true;
+                }
                 if key == 0x8B {
                     pump.session.pending_input =
                         browser::PendingBrowserInput::ToggleFullscreen { input_start_ns };
@@ -2726,6 +2735,11 @@ unsafe fn fetch_http_document_request_inner_with_pump(
         print_str(&parsed.host[..parsed.host_len]);
         print_str(b"\n");
 
+        if let Some(pump) = input_pump.as_deref_mut() {
+            if pump_browser_input(pump) {
+                return Err(FetchError::CancelledForInput);
+            }
+        }
         let mut ip = [0u8; 4];
         let dns_start = browser_monotonic_ns();
         let dns_res = sys_dns_resolve(parsed.host.as_ptr(), parsed.host_len, ip.as_mut_ptr());
@@ -2781,6 +2795,12 @@ unsafe fn fetch_http_document_request_inner_with_pump(
             sin_zero: [0; 8],
         };
 
+        if let Some(pump) = input_pump.as_deref_mut() {
+            if pump_browser_input(pump) {
+                let _ = sys_close(sockfd);
+                return Err(FetchError::CancelledForInput);
+            }
+        }
         print_str(b"[DIAG-FLOW] TCP: Estabelecendo 3-way handshake com servidor remoto...\n");
         let tcp_start = browser_monotonic_ns();
         let conn_res = sys_connect(sockfd, &addr);

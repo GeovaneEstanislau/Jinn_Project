@@ -390,6 +390,16 @@ impl FramebufferDevice for UserFramebuffer {
             unsafe {
                 aladdin_sdk::syscall::ring_doorbell(DOORBELL_FLUSH_GFX);
             }
+            let (simd_be, simd_px, simd_us) = aladdin::compositor::color::take_simd_telemetry();
+            if simd_px > 0 {
+                print("[COMPOSITOR-SIMD] backend=");
+                print(simd_be);
+                print(" pixels=");
+                print_num(simd_px as u64);
+                print(" blend_us=");
+                print_num(simd_us);
+                println("");
+            }
             return;
         }
 
@@ -401,6 +411,16 @@ impl FramebufferDevice for UserFramebuffer {
         };
         unsafe {
             sys_present(&present_rect, buffer.as_ptr(), buffer.len() * 4);
+        }
+        let (simd_be, simd_px, simd_us) = aladdin::compositor::color::take_simd_telemetry();
+        if simd_px > 0 {
+            print("[COMPOSITOR-SIMD] backend=");
+            print(simd_be);
+            print(" pixels=");
+            print_num(simd_px as u64);
+            print(" blend_us=");
+            print_num(simd_us);
+            println("");
         }
     }
 }

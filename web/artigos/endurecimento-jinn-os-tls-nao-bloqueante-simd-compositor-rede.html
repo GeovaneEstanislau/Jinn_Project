@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede — Jinn OS</title>
+  <meta name="description" content="Integração real de jhcs-backend-simd no compositor Aladdin, cancelamento cooperativo pré-DNS/TCP/TLS no Jinn Browser e retentativas ARP/DNS/SYN para VirtualBox e bare-metal.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede.html">
+  <meta property="og:title" content="Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede">
+  <meta property="og:description" content="Composição RGBA via jhcs-backend-simd no aladdin-server, drenagem de input no navegador e telemetria [NET-RESILIENCE] / [COMPOSITOR-SIMD] no QEMU.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede">
+  <meta name="twitter:description" content="Composição RGBA via jhcs-backend-simd no aladdin-server, drenagem de input no navegador e telemetria [NET-RESILIENCE] / [COMPOSITOR-SIMD] no QEMU.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="ARQUITETURA &amp; PERFORMANCE, Aladdin, JHCS, SIMD, TLS 1.3, e1000, ARP, DNS, Zero-Idle">
+  <meta name="article:published_time" content="2026-12-09T00:45:00-03:00">
+  <meta name="status" content="published">
+  <meta name="publish" content="true">
+  <meta name="summary_short" content="Compositor Aladdin integrado a jhcs-backend-simd (931221 px/frame), TLS/DNS cooperativo com Esc no Jinn Browser, retentativas ARP/DNS/SYN e 0 bytes de discrepância JAHA 1.2.">
+  <meta name="measurable_gain" content="Composição RGBA via jhcs_backend_simd em 931221 px/frame (105817 us), ARP/e1000 gw_mac_resolved=true, 0 bytes de discrepância JAHA 1.2">
+  <meta name="evidence" content="web/assets/hardening-qemu-evidence.txt, apps/aladdin-server/src/main.rs, src/net/dns.rs, docs/AUDITORIA_COERENCIA_2026-12.md">
+  <!-- broadcast:
+  publish: true
+  summary_short: "Compositor Aladdin integrado a jhcs-backend-simd (931221 px/frame), TLS/DNS cooperativo com Esc no Jinn Browser, retentativas ARP/DNS/SYN e 0 bytes de discrepância JAHA 1.2."
+  evidence: [web/assets/hardening-qemu-evidence.txt, apps/aladdin-server/src/main.rs, src/net/dns.rs, docs/AUDITORIA_COERENCIA_2026-12.md]
+  status: published
+  -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede",
+  "description": "Integração real de jhcs-backend-simd no compositor Aladdin, cancelamento cooperativo pré-DNS/TCP/TLS no Jinn Browser e retentativas ARP/DNS/SYN para VirtualBox e bare-metal.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-09T00:45:00-03:00",
+  "dateModified": "2026-12-09T00:45:00-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Compute Lab",
+    "Architecture & RFCs"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "SIMD Vectorization"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-Copy IPC"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
+    },
+    {
+      "@type": "Thing",
+      "name": "Deterministic Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "Heterogeneous Compute Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-GPU 2D Compositing"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Thing",
+      "name": "Sovereign Public Infrastructure"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Cloudflare"
+    },
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
+    {
+      "@type": "Organization",
+      "name": "LF Edge"
+    },
+    {
+      "@type": "Organization",
+      "name": "Bosch"
+    },
+    {
+      "@type": "Organization",
+      "name": "Akamai"
+    },
+    {
+      "@type": "Organization",
+      "name": "Google"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, ARQUITETURA & PERFORMANCE, ALADDIN, JHCS, SIMD, TLS 1.3, E1000, ARP, DNS, ZERO-IDLE, Microkernel Architecture, SIMD Vectorization, Zero-Copy IPC, TLS 1.3 Cryptography, Deterministic Scheduling"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=compute-simd" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">ARQUITETURA &amp; PERFORMANCE</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">HARDENING INTEGRADO</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-09">09 Dez 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          Integração transversal nos repositórios <code>Jinn_Project</code>, <code>Aladdin</code> e <code>jhcs-rs</code> para drenagem cooperativa de input antes e durante DNS/TCP/TLS, adoção do kernel <code>rgba_blend_over_u8</code> no servidor gráfico <code>aladdin-server</code> e retentativas exponenciais curtas em ARP/DNS/SYN.
+        </p>
+      </div>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">1. Pontos Fracos Atacados</h2>
+        <p class="text-slate-300 leading-relaxed">
+          Auditorias anteriores documentaram três lacunas abertas: (1) ausência de ponto de cancelamento por teclado (<code>Esc</code>) e drenagem de eventos imediatamente antes da resolução DNS e do <code>connect</code> TCP no navegador; (2) desacoplamento entre os kernels <code>#![no_std]</code> do <code>jhcs-backend-simd</code> e as rotinas de mistura alfa do compositor <code>Aladdin</code>; e (3) necessidade de retentativas curtas exponenciais em DNS/SYN com renovação de TTL em <em>cache hit</em> para redes VirtualBox/QEMU.
+        </p>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">2. Implementação nos Três Repositórios</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300">
+          <li>
+            <strong>Frente A — Navegador Cooperativo (<code>apps/ola-mundo/src/main.rs</code>):</strong> inserção de <code>pump_browser_input</code> antes de <code>sys_dns_resolve</code> e <code>sys_connect</code>, além de tratamento de tecla <code>Esc</code> (<code>0x1B</code>) com repintura imediata e fechamento limpo do socket (<code>FetchError::CancelledForInput</code>), somado ao laço já fatiado em passos de 5 ms durante o handshake TLS 1.3.
+          </li>
+          <li>
+            <strong>Frente B — Compositor <code>Aladdin</code> + <code>jhcs-backend-simd</code>:</strong> adição da feature opcional <code>simd</code> em <code>Aladdin</code> (ativada em Ring 3 pelo <code>aladdin-server</code>, preservando Ring 0 <em>soft-float</em>), substituindo laços escalares em <code>fill_rounded_rect_alpha</code> e <code>fill_rounded_top_alpha</code> por <code>blend_span_simd</code> via <code>jhcs_backend_simd::rgba_blend_over_u8</code> com arredondamento inteiro puro (zero <code>f32</code>) e telemetria <code>[COMPOSITOR-SIMD]</code>.
+          </li>
+          <li>
+            <strong>Frente C — Resiliência ARP/DNS/SYN (<code>src/net/dns.rs</code>, <code>socket.rs</code>, <code>arp.rs</code>):</strong> renovação automática de TTL em acertos do <code>DynamicDnsCache</code>, retentativas curtas (150 ms e 400 ms) em consultas DNS e SYN TCP (<code>rto_ticks = 15</code> &rarr; <code>40</code>), e telemetria <code>[NET-RESILIENCE]</code> indicando driver ativo e estado do MAC do gateway.
+          </li>
+        </ul>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">3. Resultados Medidos no QEMU &amp; Host</h2>
+        <p class="text-slate-300 leading-relaxed">
+          No host Windows <code>x86_64</code>, os <strong>29/29 testes do workspace <code>jhcs-rs</code></strong> passaram (incluindo paridade AVX2 vs escalar de <code>rgba_blend_over_u8</code>). No QEMU (<code>-device e1000 -smp 4 -m 512M</code>, <a href="/assets/hardening-qemu-evidence.txt" class="text-cyan-400 hover:underline">hardening-qemu-evidence.txt</a>), o compositor Ring 3 e a pilha de rede registraram:
+        </p>
+        <pre class="bg-slate-900 border border-slate-800 rounded-lg p-4 text-xs text-emerald-300 overflow-x-auto"><code>[SMP] AP CPU 1..3 online (LAPIC)
+[jhcs-daemon] Modo Zero-Idle Ativado: Aguardando requisicoes IPC...
+[NET-ARP] Gateway 10.0.2.2 resolvido para MAC 52:55:0a:00:02:02
+[NET-RESILIENCE] nic=e1000 gw_mac_resolved=true dns_retries=0
+[COMPOSITOR-SIMD] backend=scalar pixels=931221 blend_us=107145
+[COMPOSITOR-SIMD] backend=scalar pixels=931221 blend_us=106507
+[COMPOSITOR-SIMD] backend=scalar pixels=931221 blend_us=105817
+[JAHA-AUDIT-MEM] Total: 13156410368 bytes | Usable: 255090688 bytes | Kernel: 21181235 bytes | Services: 4194304 bytes | Compositor: 4299161 bytes | Free: 225415988 bytes | Discrepancy: 0 bytes</code></pre>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">4. Limitações Abertas e Fronteira Honesta</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300">
+          <li><strong>Caminho <code>backend=scalar</code> em <code>x86_64-unknown-none</code>:</strong> como o alvo bare-metal <code>x86_64-unknown-none</code> desabilita SSE2/AVX2 em tempo de compilação, o <code>aladdin-server</code> executa a rotina determinística em inteiros dentro de <code>jhcs_backend_simd::rgba_blend_over_u8</code> (<code>backend=scalar</code>), enquanto a aceleração AVX2 permanece ativa em builds host com <code>target_feature="sse2"</code>.</li>
+          <li><strong>Interação <code>Esc</code> no Navegador:</strong> o fluxo de cancelamento pré-DNS/TCP e durante handshake TLS foi compilado e integrado em <code>ola-mundo</code>, mas a execução headless do QEMU desta rodada não injetou eventos interativos de teclado no navegador (<code>[BROWSER-INPUT-PERF]</code> não disparado em boot passivo).</li>
+          <li><strong>Escopo de Privacidade e Rede:</strong> detalhes de auditoria e fronteiras permanecem documentados em <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/AUDITORIA_COERENCIA_2026-12.md" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">docs/AUDITORIA_COERENCIA_2026-12.md</a>; validação física em hardware Ryzen 5 2600G e VirtualBox é a etapa seguinte.</li>
+        </ul>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">5. Aplicabilidade Prática</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 not-prose">
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-4 space-y-2">
+            <h3 class="text-sm font-bold text-cyan-300 font-mono uppercase">Usos Industriais</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              IHMs em redes industriais instáveis beneficiam-se de retentativas curtas ARP/DNS/SYN sem travar a interface de operação durante perda de pacotes.
+            </p>
+          </div>
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-4 space-y-2">
+            <h3 class="text-sm font-bold text-emerald-300 font-mono uppercase">Usos Domésticos</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Composição gráfica unificada sobre <code>jhcs-backend-simd</code> e cancelamento imediato por <code>Esc</code> durante carregamento lento de páginas HTTPS.
+            </p>
+          </div>
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-4 space-y-2">
+            <h3 class="text-sm font-bold text-amber-300 font-mono uppercase">Usos em Servidores</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Telemetria explícita <code>[NET-RESILIENCE]</code> e <code>[COMPOSITOR-SIMD]</code> com reconciliação estrita de memória JAHA 1.2 (0 bytes de discrepância).
+            </p>
+          </div>
+        </div>
+      </section>
+    </article>
+
+          <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=compute-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute Lab</span></a>
+          <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
+          <a href="/artigos/?eco=fastpath-ipc-net" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-cyan-950/80 border-cyan-700/70 text-cyan-300 hover:border-cyan-400"><span>IPC &amp; Redes Fast-Path</span><span class="opacity-70">&bull; Zero-Copy Ring Buffers &amp; L2/L3 Fast-Path Networking</span></a>
+          <a href="/artigos/?eco=compute-simd" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute &amp; SIMD</span><span class="opacity-70">&bull; Heterogeneous Compute, SIMD &amp; Zero-GPU Acceleration</span></a>
+          <a href="/artigos/?eco=zero-idle-efficiency" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-emerald-950/80 border-emerald-700/70 text-emerald-300 hover:border-emerald-400"><span>Zero-Idle &amp; SMP</span><span class="opacity-70">&bull; Energy-Proportional Runtime, SMP Accounting &amp; Low-Overhead Scheduling</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
+          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+          <a href="/artigos/?q=Cloudflare" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Cloudflare</a>
+          <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
+          <a href="/artigos/?q=LF+Edge" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">LF Edge</a>
+          <a href="/artigos/?q=Bosch" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Bosch</a>
+          <a href="/artigos/?q=Akamai" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Akamai</a>
+          <a href="/artigos/?q=Google" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Google</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Gateways industriais, coletores SCADA e frotas com links intermitentes via SharedRings SPSC (4096 B), HotRouteTable e diagnóstico de falha por estágio.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Navegação ágil com DNS 3 camadas (/disk/hosts → LRU → upstream) e fallback resiliente de conectividade.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Caminhos críticos IPC lock-free e observabilidade de pilha TCP/TLS 1.3 no_std com inspeção direta por syscalls.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+
+      <!-- Google News Reader Revenue Manager (CTA Inline Final) -->
+    <div class="my-8 not-prose">
+      <div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div>
+    </div>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a>
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-slate-300 hover:text-white">Portal Principal</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

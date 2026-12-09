@@ -8,6 +8,22 @@
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <atom:link href="https://jinn-os.dev.br/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede</title>
+      <link>https://jinn-os.dev.br/artigos/endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede</guid>
+      <pubDate>Wed, 09 Dec 2026 00:45:00 -0300</pubDate>
+      <description>Integração real de jhcs-backend-simd no compositor Aladdin, cancelamento cooperativo pré-DNS/TCP/TLS no Jinn Browser e retentativas ARP/DNS/SYN para VirtualBox e bare-metal. [Ganho técnico: Indicadores citados no relatório: 5 ms, 150 ms, 400 ms] [Ecossistemas &amp; Menções: Intel, AMD, Academic Systems Research Labs, Industrial Automation Integrators, Sovereign Public Infrastructure, Arm, Cloudflare, Red Hat] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, ARQUITETURA &amp; PERFORMANCE, ALADDIN, JHCS, SIMD, TLS 1.3, E1000] [Evidências visuais: Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>fastpath-ipc-net</category>
+      <category>compute-simd</category>
+      <category>zero-idle-efficiency</category>
+      <category>compute-lab</category>
+      <category>architecture-rfcs</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Zero-Copy IPC</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>VFS Transacional no Jinn OS: CRC32, .bak, /disk/private e Zero-Idle</title>
       <link>https://jinn-os.dev.br/artigos/vfs-persistencia-transacional-isolamento-private-jinn.html</link>
       <guid isPermaLink="false">jinn-os-artigo-vfs-persistencia-transacional-isolamento-private-jinn</guid>
@@ -635,6 +651,19 @@
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
+      <title>feat(vfs,browser,web): add atomic CRC32 persistence, /disk/private quarantine and [VFS-PERF] report [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/caa1c00a7e3f31d99471734f7fd03caf1cf247e1</link>
+      <guid isPermaLink="false">caa1c00a7e3f31d99471734f7fd03caf1cf247e1</guid>
+      <pubDate>Wed, 9 Dec 2026 00:18:04 -0300</pubDate>
+      <description>feat(vfs,browser,web): add atomic CRC32 persistence, /disk/private quarantine and [VFS-PERF] report [announce] [Ecossistemas &amp; Menções: Sovereign Public Infrastructure, Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Fault-Tolerant VFS Persistence, Microkernel Architecture, W^X Memory Enforcement, Ring 3 Driver Isolation, Supply-Chain Integrity] [Evidências visuais: feat(vfs,browser,web): add atomic CRC32 persistence, /disk/private quarantine and [VFS-PERF] report [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>fastpath-ipc-net</category>
+      <category>architecture-rfcs</category>
+      <category>Fault-Tolerant VFS Persistence</category>
+      <category>Microkernel Architecture</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>docs(web,jhcs): publish JHCS latency-budget and SIMD contention benchmark [announce]</title>
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/ccb97348bff63b44479176d752178df7286bacfe</link>
       <guid isPermaLink="false">ccb97348bff63b44479176d752178df7286bacfe</guid>
@@ -740,24 +769,12 @@ Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecos
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/b8012d18f2d2ec1b2b613295dc3d16a2c5ede519</link>
       <guid isPermaLink="false">b8012d18f2d2ec1b2b613295dc3d16a2c5ede519</guid>
       <pubDate>Thu, 3 Dec 2026 10:36:21 -0300</pubDate>
-      <description>fix(vfs/ext2): disable Ext2 writes by default (explicit opt-in) and align docs [Ecossistemas &amp; Menções: Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Industrial Automation Integrators, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, security-lab, W^X Memory Enforcement, Fault-Tolerant VFS Persistence, Microkernel Architecture, Ring 3 Driver Isolation] [Evidências visuais: fix(vfs/ext2): disable Ext2 writes by default (explicit opt-in) and align docs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <description>---END--- [Ecossistemas &amp; Menções: Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Industrial Automation Integrators, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, security-lab, W^X Memory Enforcement, Fault-Tolerant VFS Persistence, Microkernel Architecture, Ring 3 Driver Isolation] [Evidências visuais: fix(vfs/ext2): disable Ext2 writes by default (explicit opt-in) and align docs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
       <category>microkernel-security</category>
       <category>architecture-rfcs</category>
       <category>security-lab</category>
       <category>W^X Memory Enforcement</category>
       <category>Fault-Tolerant VFS Persistence</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>fix(syscall,scheduler): move TaskInfoUser temporary buffers to heap vec to avoid kernel_main stack overflow</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/23a283522b7035c217e028536bd4dfc9c64ea636</link>
-      <guid isPermaLink="false">23a283522b7035c217e028536bd4dfc9c64ea636</guid>
-      <pubDate>Thu, 3 Dec 2026 10:26:08 -0300</pubDate>
-      <description>---END--- [Ecossistemas &amp; Menções: Academic Systems Research Labs, Intel, AMD, Arm, Qualcomm, Siemens, Bosch, STMicroelectronics] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, Microkernel Architecture, Deterministic Scheduling, Energy-Proportional Computing, SMP Per-CPU Accounting, Lazy TTL Cache Evaluation] [Evidências visuais: fix(syscall,scheduler): move TaskInfoUser temporary buffers to heap vec to avoid kernel_main stack overflow (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>zero-idle-efficiency</category>
-      <category>performance-lab</category>
-      <category>Microkernel Architecture</category>
-      <category>Deterministic Scheduling</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
   </channel>
