@@ -638,4 +638,10 @@
       <news:title>Resolução ARP Dinâmica, DNS em Cascata e Hardening Intel e1000: Do QEMU ao VirtualBox Bare-Metal</news:title>
     </news:news>
   </url>
+  <url>
+    <loc>https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
 </urlset>
