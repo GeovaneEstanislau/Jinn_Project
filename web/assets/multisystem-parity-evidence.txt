@@ -1,0 +1,11 @@
+﻿=== Host Hardware & Windows Metrics (Collected 2026-12-09) ===
+CPU: Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz | Cores: 12 | Threads: 24 | MaxClockMHz: 2201
+OS: Microsoft Windows 10 Pro (10.0.19045)
+TotalRAM_MB: 8030.3
+FreeRAM_MB: 839.6
+UsedRAM_MB: 7190.7
+
+=== Measured JHCS-RS & Industrial MCU Simulator (2026-12-09) ===
+jhcs-rs unit tests: 29 passed, 0 failed (cpu=6, simd=8, wgpu=1, broker=7, core=6, platform-host=1)
+industrial-mcu-sim: 12 ticks deterministic loop, 8-sample static ring, tick=06 fault (raw=120.00), tick=07 FAULT_CLAMP recovery (actuator=0.00)
+jhcs-rs contention benchmark (docs/benchmarks/JHCS_CONTENTION_AND_SIMD_BENCHMARK.md): vector_add 16384 f32 (1000 samples) -> alone p50=2300 ns, p95=2300 ns, p99=8800 ns; with background worker -> p50=2800 ns, p95=2900 ns, p99=9400 ns

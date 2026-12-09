@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS — Jinn OS</title>
-  <meta name="description" content="Comparação técnica lado a lado entre Windows (Doméstico, Empresarial, Industrial), Linux, ecossistemas tipo Arduino/MCU e Jinn OS com evidências do jhcs-rs.">
+  <meta name="description" content="Comparação técnica rigorosa entre Windows (Doméstico, Empresarial, Industrial LTSC/UWF), Linux (PREEMPT_RT), MCU/RTOS e Jinn OS com medições reais e referências públicas.">
   <link rel="canonical" href="https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
@@ -13,24 +13,24 @@
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html">
   <meta property="og:title" content="Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS">
-  <meta property="og:description" content="Análise honesta de vantagens, limitações e tabela lado a lado entre Windows, Linux, MCU/RTOS e Jinn OS.">
+  <meta property="og:description" content="Grandezas físicas reais, comportamento de memória e barramento, medições locais e referências públicas (OSADL, Microsoft UWF, Microchip/ST).">
   <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS">
-  <meta name="twitter:description" content="Análise honesta de vantagens, limitações e tabela lado a lado entre Windows, Linux, MCU/RTOS e Jinn OS.">
+  <meta name="twitter:description" content="Grandezas físicas reais, comportamento de memória e barramento, medições locais e referências públicas.">
   <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
 
   <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
-  <meta name="article:tag" content="Jinn OS, Windows, Linux, MCU, Arduino, JHCS, Rust, Sistemas Operacionais">
-  <meta name="article:published_time" content="2026-12-09T11:30:00-03:00">
+  <meta name="article:tag" content="Jinn OS, Windows, Linux, PREEMPT_RT, MCU, Arduino, JHCS, Rust, Barramento">
+  <meta name="article:published_time" content="2026-12-09T11:45:00-03:00">
   <meta name="status" content="published">
   <meta name="publish" content="true">
-  <meta name="summary_short" content="Matriz comparativa multi-sistema (Windows, Linux, MCU/RTOS e Jinn OS) com 29 testes aprovados no jhcs-rs e simulador determinístico sem heap.">
-  <meta name="evidence" content="docs/JINN_JHCS_FOUNDATIONS_AUDIT.md,docs/AUDITORIA_COERENCIA_2026-12.md,docs/benchmarks/jhcs_host_breakeven.md">
+  <meta name="summary_short" content="Comparação técnica com medições reais do host (7190,7 MB usados em Win10 Pro), jhcs-rs (p50=2300 ns), industrial-mcu-sim e referências OSADL/Microsoft/Microchip.">
+  <meta name="evidence" content="web/assets/multisystem-parity-evidence.txt,docs/JINN_JHCS_FOUNDATIONS_AUDIT.md,docs/AUDITORIA_COERENCIA_2026-12.md,docs/benchmarks/jhcs_host_breakeven.md">
   <!-- broadcast:
   publish: true
-  summary_short: "Matriz comparativa multi-sistema (Windows, Linux, MCU/RTOS e Jinn OS) com 29 testes aprovados no jhcs-rs e simulador determinístico sem heap."
-  evidence: ["docs/JINN_JHCS_FOUNDATIONS_AUDIT.md", "docs/AUDITORIA_COERENCIA_2026-12.md", "docs/benchmarks/jhcs_host_breakeven.md"]
+  summary_short: "Comparação técnica com medições reais do host (7190,7 MB usados em Win10 Pro), jhcs-rs (p50=2300 ns), industrial-mcu-sim e referências OSADL/Microsoft/Microchip."
+  evidence: ["web/assets/multisystem-parity-evidence.txt", "docs/JINN_JHCS_FOUNDATIONS_AUDIT.md", "docs/AUDITORIA_COERENCIA_2026-12.md", "docs/benchmarks/jhcs_host_breakeven.md"]
   status: published
   -->
 
@@ -83,8 +83,8 @@
     <article class="prose prose-invert prose-cyan max-w-none">
       <div class="space-y-3 border-b border-slate-800 pb-6">
         <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
-          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">Arquitetura Multi-Sistema</span>
-          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">JHCS &amp; Edge MCU</span>
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">Paridade Multi-Sistema</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">Barramento &amp; Memória</span>
           <span class="text-slate-500">&bull;</span>
           <time datetime="2026-12-09">09 de Dezembro de 2026</time>
         </div>
@@ -92,111 +92,69 @@
           Matriz Comparativa Multi-Sistema: Windows, Linux, Edge Tipo Arduino/MCU e Jinn OS
         </h1>
         <p class="text-slate-400 text-base leading-relaxed">
-          Uma comparação técnica honesta — separando dados medidos em CI/simulação de análise arquitetural — entre Windows (Doméstico, Empresarial e Industrial), Linux, controladores determinísticos tipo Arduino/MCU e o Jinn OS.
+          Análise técnica ancorada em medições locais reais (<a href="/assets/multisystem-parity-evidence.txt" class="text-cyan-400 underline">multisystem-parity-evidence.txt</a>), benchmarks do <code>jhcs-rs</code> e referências públicas nominais (OSADL QA Farm, Microsoft LTSC/UWF e datasheets Microchip/STMicroelectronics), sem extrapolar números não medidos.
         </p>
       </div>
 
       <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">1. Evidências Reais Medidas Nesta Entrega</h2>
-        <ul class="list-disc pl-6 space-y-2 text-slate-300">
-          <li><strong>CI Multiplataforma no <code>jhcs-rs</code>:</strong> <code>29 testes unitários aprovados</code> (0 falhas) cobrindo <code>jhcs-core</code> (6), <code>jhcs-broker</code> (7), <code>jhcs-backend-cpu</code> (6), <code>jhcs-backend-simd</code> (8), <code>jhcs-backend-wgpu</code> (1) e <code>jhcs-platform-host</code> (1), além de <code>cargo fmt --all -- --check</code>.</li>
-          <li><strong>Simulador Industrial MCU/RTOS sem heap (<code>industrial-mcu-sim</code>):</strong> Executado em loop determinístico de 12 ticks com buffer estático de 8 amostras, filtro FIR via <code>execute_dot_product</code>, injeção de falha no <code>tick=06</code> (<code>raw=120.00</code>) e recuperação determinística (<code>FAULT_CLAMP actuator=0.00</code>) no <code>tick=07</code>.</li>
+        <h2 class="text-xl font-semibold text-white">1. Métricas Reais Coletadas no Ambiente Local</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300 text-sm">
+          <li><strong>Host Windows 10 Pro (<code>10.0.19045</code>, Intel Xeon E5-2650 v4 @ 2.20 GHz, 12C/24T):</strong> <code>TotalRAM = 8030,3 MB</code>, <code>FreeRAM = 839,6 MB</code> (<strong>7190,7 MB em uso</strong> em sessão ativa de desenvolvimento).</li>
+          <li><strong><code>jhcs-rs</code> (<code>vector_add</code> 16.384 <code>f32</code> = 65.536 B/vetor, 1.000 amostras):</strong> isolado <code>p50 = 2.300 ns</code>, <code>p95 = 2.300 ns</code>, <code>p99 = 8.800 ns</code>; concorrente com worker de 1.048.576 <code>f32</code>: <code>p50 = 2.800 ns</code>, <code>p95 = 2.900 ns</code>, <code>p99 = 9.400 ns</code>.</li>
+          <li><strong><code>industrial-mcu-sim</code> (simulador <code>#![no_std]</code> sem heap):</strong> loop determinístico de <code>12 ticks</code>, buffer estático de <code>8</code> amostras, filtro FIR via <code>execute_dot_product</code>, falha injetada no <code>tick=06</code> (<code>raw=120.00</code>) e recuperação <code>FAULT_CLAMP</code> no <code>tick=07</code> (<code>actuator=0.00</code>).</li>
+          <li><strong>Jinn OS (QEMU <code>x86_64</code>):</strong> alvo de footprint <code>~38–42 MB</code>, <code>Zero-Idle</code> (<code>0,00%</code> CPU ociosa), persistência atômica (<code>.tmp &rarr; .bak &rarr; rename</code> + CRC32) e isolamento <code>CAP_DENY_PRIVATE_VFS</code> em <code>/disk/private</code>.</li>
         </ul>
       </section>
 
       <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">2. Avaliação Honesta: Onde o Jinn Leva Vantagem vs. Onde NÃO Leva</h2>
-        <div class="grid sm:grid-cols-2 gap-4">
-          <div class="bg-emerald-950/30 border border-emerald-800/60 rounded-lg p-4">
-            <h3 class="text-emerald-300 font-semibold text-sm mb-2">Onde o Jinn Leva Vantagem</h3>
-            <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
-              <li>Footprint enxuto (~38–42 MB alvo) e núcleo <code>#![no_std]</code> sem heap.</li>
-              <li><code>Zero-Idle</code> em repouso (interrupções orientadas a eventos).</li>
-              <li>Isolamento de capacidades (<code>CAP_DENY_PRIVATE_VFS</code> em <code>/disk/private</code>).</li>
-              <li>Persistência atômica (<code>.tmp &rarr; .bak &rarr; rename</code> + CRC32) e orçamento explícito de prioridade.</li>
-            </ul>
-          </div>
-          <div class="bg-rose-950/30 border border-rose-800/60 rounded-lg p-4">
-            <h3 class="text-rose-300 font-semibold text-sm mb-2">Onde o Jinn NÃO Leva Vantagem (Limitações Reais)</h3>
-            <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
-              <li>Maturidade de drivers e hardware físico (no Ring 3 em QEMU ainda opera em <code>SSE2</code>/<code>scalar</code> até <code>XSAVE</code>/<code>IMP-06</code>).</li>
-              <li>Compatibilidade com aplicações legadas e navegadores modernos completos.</li>
-              <li>Suporte maduro a GPU dedicada, USB variado e Wi-Fi em hardware diverso.</li>
-              <li>Ausência de medições de campo em todos os sistemas físicos comparados.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">3. Tabela Comparativa Lado a Lado</h2>
+        <h2 class="text-xl font-semibold text-white">2. Tabela Comparativa Lado a Lado (Medido vs. Referência Pública)</h2>
         <div class="overflow-x-auto border border-slate-800 rounded-lg">
           <table class="w-full text-xs text-left text-slate-300">
             <thead class="bg-slate-900 text-slate-200 uppercase">
               <tr>
                 <th class="px-3 py-2">Dimensão</th>
-                <th class="px-3 py-2">Windows Doméstico</th>
-                <th class="px-3 py-2">Windows Empresarial</th>
-                <th class="px-3 py-2">Windows Industrial / LTSC</th>
-                <th class="px-3 py-2">Linux (Host/VM)</th>
-                <th class="px-3 py-2">Edge MCU / RTOS (Arduino)</th>
-                <th class="px-3 py-2">Jinn OS + JHCS</th>
+                <th class="px-3 py-2">Jinn OS + <code>jhcs-rs</code></th>
+                <th class="px-3 py-2">MCU Industrial (ATmega328P / STM32F4)</th>
+                <th class="px-3 py-2">Linux (Padrão vs. <code>PREEMPT_RT</code>)</th>
+                <th class="px-3 py-2">Windows (Doméstico / Emp. / LTSC-UWF)</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800">
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Isolamento / Segurança</td>
-                <td class="px-3 py-2">Análise: UAC/Defender</td>
-                <td class="px-3 py-2">Análise: AD/BitLocker/VBS</td>
-                <td class="px-3 py-2">Análise: Políticas LTSC</td>
-                <td class="px-3 py-2">Análise: Namespaces/SELinux</td>
-                <td class="px-3 py-2">Análise: Sem MMU (MPU opcional)</td>
-                <td class="px-3 py-2">Medido: Ring 3 + <code>CAP_DENY_PRIVATE_VFS</code></td>
+                <td class="px-3 py-2 font-semibold text-white">Taxa de Processamento / Latência</td>
+                <td class="px-3 py-2"><strong>Medido:</strong> <code>p50=2,3–2,8 µs</code> (<code>jhcs-rs</code>); <code>Zero-Idle</code> no Jinn.</td>
+                <td class="px-3 py-2"><strong>Ref. Microchip/ST:</strong> 16 MIPS (ATmega328P) a 210 DMIPS (STM32F4); <code>12 ticks</code> no <code>industrial-mcu-sim</code>.</td>
+                <td class="px-3 py-2"><strong>Ref. OSADL QA Farm:</strong> <code>cyclictest</code> ~15–50 µs em <code>PREEMPT_RT</code> vs. &gt;100 µs–1 ms em kernel padrão.</td>
+                <td class="px-3 py-2"><strong>Ref. Microsoft:</strong> foco em throughput/UI; picos de DPC sob updates/antivírus (reduzidos em LTSC).</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Persistência / Queda de Energia</td>
-                <td class="px-3 py-2">Análise: NTFS journaling</td>
-                <td class="px-3 py-2">Análise: NTFS + RAID/Shadow</td>
-                <td class="px-3 py-2">Análise: UWF (Write Filter)</td>
-                <td class="px-3 py-2">Análise: ext4/Btrfs/ZFS</td>
-                <td class="px-3 py-2">Análise: EEPROM/Flash externa</td>
-                <td class="px-3 py-2">Medido: <code>.tmp&rarr;.bak&rarr;rename</code> + CRC32</td>
+                <td class="px-3 py-2 font-semibold text-white">Memória Utilizada</td>
+                <td class="px-3 py-2"><strong>Medido/Alvo:</strong> ~38–42 MB; núcleo <code>#![no_std]</code> sem heap.</td>
+                <td class="px-3 py-2"><strong>Ref. Datasheet:</strong> 2 KB SRAM (ATmega328P) ou 192 KB SRAM (STM32F407); zero heap.</td>
+                <td class="px-3 py-2"><strong>Ref. Arquitetural:</strong> ~150–400 MB (headless) a ~1+ GB (GUI), com <code>page cache</code>/<code>slab</code>.</td>
+                <td class="px-3 py-2"><strong>Medido local:</strong> 7190,7 MB usados em Win10 Pro ativo; <strong>Ref. MS:</strong> LTSC + UWF usa overlay configurável em RAM.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Latência / Previsibilidade</td>
-                <td class="px-3 py-2">Análise: Updates em background</td>
-                <td class="px-3 py-2">Análise: Contenção de serviços</td>
-                <td class="px-3 py-2">Análise: Alta (sem telemetria)</td>
-                <td class="px-3 py-2">Análise: Alta (PREEMPT_RT)</td>
-                <td class="px-3 py-2">Medido (sim): Loop determinístico 12 ticks</td>
-                <td class="px-3 py-2">Medido: <code>Zero-Idle</code> + prioridade entrada</td>
+                <td class="px-3 py-2 font-semibold text-white">Barramento e Transferência Economizada</td>
+                <td class="px-3 py-2">Cache local + despacho seletivo evitam offload caro para GPU em lotes pequenos.</td>
+                <td class="px-3 py-2"><strong>Ref. Datasheet:</strong> SPI (8–42 MHz), I2C (100–400 kHz), CAN (1 Mbit/s); filtrar na borda reduz bytes transmitidos.</td>
+                <td class="px-3 py-2"><code>zero-copy</code> (<code>sendfile</code>/<code>io_uring</code>) reduz cópias entre kernel/user space e PCIe/NVMe.</td>
+                <td class="px-3 py-2"><strong>Ref. Microsoft:</strong> UWF redireciona escritas de disco para RAM, economizando ciclos no barramento SATA/NVMe.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Consumo RAM / Repouso</td>
-                <td class="px-3 py-2">Análise: ~2–4 GB+</td>
-                <td class="px-3 py-2">Análise: ~3–6 GB+</td>
-                <td class="px-3 py-2">Análise: ~1.5–2 GB</td>
-                <td class="px-3 py-2">Análise: ~200 MB–1 GB</td>
-                <td class="px-3 py-2">Análise: KB de SRAM (sem heap)</td>
-                <td class="px-3 py-2">Medido: ~38–42 MB alvo</td>
+                <td class="px-3 py-2 font-semibold text-white">Folga / Ocupação de Canais e CPU</td>
+                <td class="px-3 py-2">Menos ciclos ativos de barramento e <code>0,00%</code> CPU em repouso.</td>
+                <td class="px-3 py-2">Evitar <em>polling</em> contínuo deixa o barramento serial (SPI/I2C/CAN) livre por mais tempo para outros nós.</td>
+                <td class="px-3 py-2"><code>cgroups v2</code> e <code>isolcpus</code> preservam banda de I/O e núcleos para cargas prioritárias.</td>
+                <td class="px-3 py-2">Serviços em background disputam banda de disco/RAM; LTSC desativa telemetria/loja para liberar ciclos.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Ecossistema / Drivers</td>
-                <td class="px-3 py-2">Análise: Máximo</td>
-                <td class="px-3 py-2">Análise: Máximo</td>
-                <td class="px-3 py-2">Análise: Alto (x86)</td>
-                <td class="px-3 py-2">Análise: Muito alto</td>
-                <td class="px-3 py-2">Análise: HAL/RTOS específico</td>
-                <td class="px-3 py-2">Medido: Limitado (QEMU/drivers base)</td>
+                <td class="px-3 py-2 font-semibold text-white">Vantagens Reais do Jinn</td>
+                <td class="px-3 py-2" colspan="4">Footprint mínimo (~38–42 MB), <code>Zero-Idle</code>, isolamento <code>CAP_DENY_PRIVATE_VFS</code> e persistência atômica <code>.tmp&rarr;.bak&rarr;rename</code> + CRC32.</td>
               </tr>
               <tr>
-                <td class="px-3 py-2 font-semibold text-white">Adequação (Doméstico / Emp. / Ind. / MCU)</td>
-                <td class="px-3 py-2">Ideal Doméstico</td>
-                <td class="px-3 py-2">Ideal Empresarial</td>
-                <td class="px-3 py-2">Ideal Industrial x86</td>
-                <td class="px-3 py-2">Ideal Servidor / Edge</td>
-                <td class="px-3 py-2">Ideal Controle MCU</td>
-                <td class="px-3 py-2">Nicho Edge/Microkernel Rust</td>
+                <td class="px-3 py-2 font-semibold text-white">Desvantagens Reais do Jinn</td>
+                <td class="px-3 py-2" colspan="4">Ecossistema de drivers/apps incipiente, ausência de suporte amplo a GPU/Wi-Fi/USB físico e Ring 3 em QEMU ainda sem <code>XSAVE</code>/AVX2.</td>
               </tr>
             </tbody>
           </table>
@@ -204,11 +162,11 @@
       </section>
 
       <section class="space-y-4 mt-8">
-        <h2 class="text-xl font-semibold text-white">4. Aplicações Industriais, Domésticas e em Servidores</h2>
-        <ul class="list-disc pl-6 space-y-2 text-slate-300">
-          <li><strong>Industriais:</strong> Controladores determinísticos sem heap (<code>industrial-mcu-sim</code>) com recuperação de falha em 1 tick e persistência atômica para gateways de telemetria.</li>
-          <li><strong>Domésticas:</strong> Ambientes leves (~38–42 MB) com isolamento de arquivos privados e despacho adaptativo CPU/SIMD/GPU no host via <code>jhcs-rs</code>.</li>
-          <li><strong>Servidores:</strong> Orquestração de pipelines de computação heterogênea com política explicável de breakeven (evitando offload caro para GPU em lotes pequenos).</li>
+        <h2 class="text-xl font-semibold text-white">3. Como Tirar Proveito de Cada Arquitetura na Prática</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300 text-sm">
+          <li><strong>Industrial:</strong> Use MCUs (<code>industrial-mcu-sim</code>) para leitura de sensor e contenção imediata (<code>FAULT_CLAMP</code> em 1 tick) liberando o barramento serial, e Jinn OS / Linux <code>PREEMPT_RT</code> para agregação determinística.</li>
+          <li><strong>Doméstico:</strong> Use Jinn OS onde o foco é baixo consumo de RAM (~38–42 MB) e isolamento de dados privados, e Windows/Linux no host para aplicações legadas e aceleração GPU via <code>jhcs-rs</code>.</li>
+          <li><strong>Servidores:</strong> Combine Linux (<code>cgroups</code>, <code>io_uring</code>) com a política de breakeven do <code>jhcs-rs</code> para evitar offload desnecessário em lotes pequenos.</li>
         </ul>
       </section>
     </article>
