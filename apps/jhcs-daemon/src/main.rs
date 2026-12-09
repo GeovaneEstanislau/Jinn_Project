@@ -232,7 +232,7 @@ pub extern "C" fn _start() -> ! {
 
     println("[jhcs-daemon] ComputeBroker inicializado com sucesso.");
     println("[jhcs-daemon] Politica de Despacho: ZeroGpuOptimized (SIMD / Custo-Zero Ativo)");
-    println("[jhcs-daemon] Suporte Vetorial: SSE2 Ativo (128-bit seguro via fxsave64)");
+    println("[jhcs-daemon] Suporte Vetorial: runtime detectado via CPUID/XCR0 (SSE2/AVX2)");
     println("[jhcs-daemon] Modo Zero-Idle Ativado: Aguardando requisicoes IPC...");
 
     let mut msg = Message::zero();

@@ -125,6 +125,7 @@ pub extern "C" fn _start() -> ! {
     gdt::init();
     unsafe {
         cpu::enable_sse();
+        cpu::enable_xsave();
         cpu::enable_nxe();
     }
     serial_write(b"GDT done\n");

@@ -6160,6 +6160,9 @@ pub enum BrowserAction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PendingBrowserInput {
     None,
+    CancelFetch {
+        input_start_ns: Option<u64>,
+    },
     Navigate {
         target: [u8; 128],
         len: usize,

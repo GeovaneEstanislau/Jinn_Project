@@ -518,7 +518,7 @@ pub struct Task {
     pub pml4_phys: u64,
     /// Código de saída (válido quando state == Zombie).
     pub exit_code: i32,
-    /// Estado arquitetural da FPU/SIMD salvo para esta tarefa (512 bytes alinhados a 16).
+    /// Estado arquitetural da FPU/SIMD salvo para esta tarefa (4096 bytes alinhados a 64).
     pub fpu_state: crate::fpu::FpuState,
     /// Rastreamento preguiçoso de FPU/SIMD (reduz latência de troca de contexto para tarefas de I/O puro).
     pub fpu_used: bool,
@@ -1063,7 +1063,7 @@ impl Scheduler {
         // Reinicializa o estado FPU para o novo executável e carrega registradores zerados
         task.fpu_state = crate::fpu::FpuState::new_user_default();
         unsafe {
-            crate::fpu::fxrstor64(&task.fpu_state);
+            crate::fpu::restore_state(&task.fpu_state);
         }
 
         // Comuta CR3 para o novo espaço de usuário
@@ -1615,7 +1615,7 @@ impl Scheduler {
             sender.saved_rsp = sender_rsp;
             sender.state = TaskState::Blocked; // Bloqueado esperando reply
             if sender.ring == Ring::User {
-                unsafe { crate::fpu::fxsave64(&mut sender.fpu_state); }
+                unsafe { crate::fpu::save_state(&mut sender.fpu_state); }
             }
         } else {
             return None;
@@ -1659,7 +1659,7 @@ impl Scheduler {
         // Se o receptor executa em Ring 3, restaura seu estado FPU
         if receiver_ring == Ring::User {
             if let Some(Some(receiver)) = self.tasks.get(receiver_pid) {
-                unsafe { crate::fpu::fxrstor64(&receiver.fpu_state); }
+                unsafe { crate::fpu::restore_state(&receiver.fpu_state); }
             }
         }
 
@@ -1827,7 +1827,7 @@ impl Scheduler {
             if let Some(task) = &mut self.tasks[cur] {
                 // Salva estado FPU se a tarefa de saída for Ring 3
                 if task.ring == Ring::User && task.fpu_used {
-                    unsafe { crate::fpu::fxsave64(&mut task.fpu_state); }
+                    unsafe { crate::fpu::save_state(&mut task.fpu_state); }
                 }
             }
 
@@ -1914,7 +1914,7 @@ impl Scheduler {
 
                         // 3. Se a tarefa for Ring 3, restaura seu estado FPU/SIMD isolado
                         if task.ring == Ring::User && task.fpu_used {
-                            unsafe { crate::fpu::fxrstor64(&task.fpu_state); }
+                            unsafe { crate::fpu::restore_state(&task.fpu_state); }
                         }
 
                         let elapsed_tsc = read_tsc().saturating_sub(start_tsc);

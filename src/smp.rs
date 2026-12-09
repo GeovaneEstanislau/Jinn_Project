@@ -444,6 +444,7 @@ pub unsafe extern "C" fn ap_entry(info: *const LimineSmpInfo) -> ! {
 
     // 4. Habilita extensões SSE/AVX e NX (No-Execute)
     crate::cpu::enable_sse();
+    crate::cpu::enable_xsave();
     crate::cpu::enable_nxe();
 
     // 5. Inicializa o Local APIC do núcleo em modo One-Shot Tickless (mascarado enquanto ocioso)

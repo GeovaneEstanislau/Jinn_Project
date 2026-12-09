@@ -2456,13 +2456,15 @@ unsafe fn pump_browser_input(pump: &mut BrowserInputPump<'_>) -> bool {
                 print_str(b"[BROWSER-INPUT] polled_during_fetch event=key_down code=");
                 print_u64(key as u64);
                 print_str(b"\n");
-                if key == 0x1B {
+                if key == 0x1B || key == 0x01 {
                     paint_browser_input_frame(
                         pump.session,
                         pump.win_id,
                         pump.frame,
                         input_start_ns,
                     );
+                    pump.session.pending_input =
+                        browser::PendingBrowserInput::CancelFetch { input_start_ns };
                     return true;
                 }
                 if key == 0x8B {
@@ -5301,6 +5303,13 @@ unsafe fn run_browser_interactive(initial_url: Option<&[u8]>) -> ! {
         if !matches!(pending_input, browser::PendingBrowserInput::None) {
             session.pending_input = browser::PendingBrowserInput::None;
             match pending_input {
+                browser::PendingBrowserInput::CancelFetch { input_start_ns } => {
+                    print_str(b"[BROWSER-INPUT] ESC fetch_cancelled input_to_cancel_us=");
+                    print_u64(elapsed_us(input_start_ns, browser_monotonic_ns()));
+                    print_str(b"\n");
+                    let frame = surface.slice_mut();
+                    paint_browser_input_frame(&session, win_id, frame, input_start_ns);
+                }
                 browser::PendingBrowserInput::Navigate {
                     target,
                     len,
