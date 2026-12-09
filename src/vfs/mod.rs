@@ -7,13 +7,159 @@
 /// Mount table: up to MAX_MOUNTS filesystems can be mounted at once.
 /// Path resolution is prefix-based: the longest matching mount point wins.
 
+pub mod atomic;
 pub mod cache;
 pub mod ext2;
 pub mod fat32;
 pub mod ramfs;
 pub mod volume;
 
+use core::sync::atomic::{AtomicU32, Ordering};
 use crate::memory::SpinLock;
+
+/// Prioridade de I/O alinhada à política Zero-Idle (JCA).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoPriority {
+    Interactive = 0,
+    Background = 1,
+}
+
+static INTERACTIVE_IO_PENDING: AtomicU32 = AtomicU32::new(0);
+
+pub struct InteractiveIoGuard;
+
+impl InteractiveIoGuard {
+    #[inline]
+    pub fn enter() -> Self {
+        INTERACTIVE_IO_PENDING.fetch_add(1, Ordering::AcqRel);
+        Self
+    }
+}
+
+impl Drop for InteractiveIoGuard {
+    #[inline]
+    fn drop(&mut self) {
+        INTERACTIVE_IO_PENDING.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+#[inline]
+pub fn interactive_io_pending() -> bool {
+    INTERACTIVE_IO_PENDING.load(Ordering::Acquire) > 0
+}
+
+#[inline]
+pub fn io_yield_if_interactive() {
+    while interactive_io_pending() {
+        crate::scheduler::yield_now();
+    }
+}
+
+/// Canonicaliza um caminho VFS resolvendo `.`, `..` e barras repetidas em buffer estático.
+/// Registra `[VFS-SEC] path_traversal_blocked` se `..` tentar atravessar namespaces.
+pub fn canonicalize_path<'a>(path: &str, out: &'a mut [u8; MAX_PATH_LEN]) -> VfsResult<&'a str> {
+    if path.is_empty() || path.as_bytes().contains(&0) {
+        return Err(VfsError::InvalidPath);
+    }
+
+    let mut seg_starts = [0usize; 32];
+    let mut depth = 0usize;
+    let bytes = path.as_bytes();
+    let mut saw_dotdot = false;
+
+    if bytes[0] != b'/' {
+        let base = b"disk";
+        out[0] = b'/';
+        out[1..5].copy_from_slice(base);
+        seg_starts[0] = 1;
+        depth = 1;
+    }
+
+    let mut pos = if depth == 1 { 5 } else { 0 };
+    let mut i = 0usize;
+    while i < bytes.len() {
+        while i < bytes.len() && bytes[i] == b'/' {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let start = i;
+        while i < bytes.len() && bytes[i] != b'/' {
+            i += 1;
+        }
+        let seg = &bytes[start..i];
+        if seg == b"." {
+            continue;
+        }
+        if seg == b".." {
+            saw_dotdot = true;
+            if depth > 0 {
+                depth -= 1;
+                pos = seg_starts[depth] - 1;
+            }
+            continue;
+        }
+        if depth >= seg_starts.len() || pos + 1 + seg.len() > MAX_PATH_LEN {
+            return Err(VfsError::InvalidPath);
+        }
+        out[pos] = b'/';
+        pos += 1;
+        out[pos..pos + seg.len()].copy_from_slice(seg);
+        seg_starts[depth] = pos;
+        depth += 1;
+        pos += seg.len();
+    }
+
+    let canon = if depth == 0 {
+        out[0] = b'/';
+        core::str::from_utf8(&out[..1]).map_err(|_| VfsError::InvalidPath)?
+    } else {
+        core::str::from_utf8(&out[..pos]).map_err(|_| VfsError::InvalidPath)?
+    };
+
+    if saw_dotdot && path_matches_zone(canon, "/disk/private") {
+        crate::serial_write(b"[VFS-SEC] path_traversal_blocked raw=");
+        crate::serial_write(path.as_bytes());
+        crate::serial_write(b" canon=");
+        crate::serial_write(canon.as_bytes());
+        crate::serial_write(b"\n");
+    }
+
+    Ok(canon)
+}
+
+#[inline]
+fn path_matches_zone(canon_path: &str, zone: &str) -> bool {
+    canon_path == zone
+        || (canon_path.starts_with(zone)
+            && canon_path.as_bytes().get(zone.len()) == Some(&b'/'))
+}
+
+/// Enforça em Ring 0 a política de capacidades do VFS:
+/// 1. Processos com `CAP_DENY_PRIVATE_VFS` (ex.: `browser.elf`) recebem `-EACCES` em `/disk/private`;
+/// 2. `/disk/system/` bloqueia escrita arbitrária por processos não privilegiados (`pid != 0 && uid != 0`).
+pub fn check_vfs_sandbox(canon_path: &str, write_intent: bool) -> VfsResult<()> {
+    if path_matches_zone(canon_path, "/disk/private") {
+        if crate::scheduler::current_has_deny_cap(crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS) {
+            crate::serial_write(b"[VFS-SEC] EACCES cap=CAP_DENY_PRIVATE_VFS path=");
+            crate::serial_write(canon_path.as_bytes());
+            crate::serial_write(b"\n");
+            return Err(VfsError::PermissionDenied);
+        }
+    }
+    if write_intent && path_matches_zone(canon_path, "/disk/system") {
+        let pid = crate::scheduler::current_pid();
+        let (uid, _) = crate::scheduler::current_uid_gid();
+        if pid != 0 && uid != 0 {
+            crate::serial_write(b"[VFS-SEC] EACCES reason=SYSTEM_WRITE_PROTECTED path=");
+            crate::serial_write(canon_path.as_bytes());
+            crate::serial_write(b"\n");
+            return Err(VfsError::PermissionDenied);
+        }
+    }
+    Ok(())
+}
 
 pub const MAX_MOUNTS:    usize = 8;
 pub const MAX_PATH_LEN:  usize = 256;
@@ -349,8 +495,15 @@ pub fn sync_all() -> VfsResult<()> {
 }
 
 pub fn stat(path: &str) -> VfsResult<Stat> {
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    let canon = canonicalize_path(path, &mut canon_buf)?;
+    check_vfs_sandbox(canon, false)?;
+    stat_kernel(canon)
+}
+
+pub(crate) fn stat_kernel(canon: &str) -> VfsResult<Stat> {
     let table = MOUNTS.lock();
-    let (fs, rel) = table.resolve(path).ok_or(VfsError::NotFound)?;
+    let (fs, rel) = table.resolve(canon).ok_or(VfsError::NotFound)?;
     fs.lookup(rel)
 }
 
@@ -409,12 +562,20 @@ pub fn check_permission(
 }
 
 pub fn open(path: &str, flags: u32) -> VfsResult<u64> {
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    let canon = canonicalize_path(path, &mut canon_buf)?;
+    let is_write_intent = (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC | O_APPEND)) != 0;
+    check_vfs_sandbox(canon, is_write_intent)?;
+    open_kernel(canon, flags)
+}
+
+pub(crate) fn open_kernel(canon: &str, flags: u32) -> VfsResult<u64> {
+    let is_write_intent = (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC | O_APPEND)) != 0;
     let (handle, pfx) = {
         let table = MOUNTS.lock();
-        let (fs, rel, pfx) = table.resolve_with_prefix(path).ok_or(VfsError::NotFound)?;
+        let (fs, rel, pfx) = table.resolve_with_prefix(canon).ok_or(VfsError::NotFound)?;
 
         // Proteção de Integridade: se o FS for Read-Only, rejeita qualquer flag de escrita precocemente
-        let is_write_intent = (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC | O_APPEND)) != 0;
         if is_write_intent && fs.capabilities().read_only {
             return Err(VfsError::ReadOnlyFilesystem);
         }
@@ -473,8 +634,11 @@ pub fn readdir<F>(path: &str, mut cb: F) -> VfsResult<()>
 where
     F: FnMut(&str, NodeType),
 {
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    let canon = canonicalize_path(path, &mut canon_buf)?;
+    check_vfs_sandbox(canon, false)?;
     let table = MOUNTS.lock();
-    let (fs, rel) = table.resolve(path).ok_or(VfsError::NotFound)?;
+    let (fs, rel) = table.resolve(canon).ok_or(VfsError::NotFound)?;
     fs.readdir(rel, &mut cb);
     Ok(())
 }
@@ -554,15 +718,29 @@ pub fn write_file(path: &str, buf: &[u8]) -> VfsResult<usize> {
 
 /// Cria um novo arquivo no VFS.
 pub fn create(path: &str) -> VfsResult<()> {
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    let canon = canonicalize_path(path, &mut canon_buf)?;
+    check_vfs_sandbox(canon, true)?;
+    create_kernel(canon)
+}
+
+pub(crate) fn create_kernel(canon: &str) -> VfsResult<()> {
     let table = MOUNTS.lock();
-    let (fs, rel) = table.resolve(path).ok_or(VfsError::NotFound)?;
+    let (fs, rel) = table.resolve(canon).ok_or(VfsError::NotFound)?;
     fs.create(rel)
 }
 
 /// Remove um arquivo existente do VFS.
 pub fn remove(path: &str) -> VfsResult<()> {
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    let canon = canonicalize_path(path, &mut canon_buf)?;
+    check_vfs_sandbox(canon, true)?;
+    remove_kernel(canon)
+}
+
+pub(crate) fn remove_kernel(canon: &str) -> VfsResult<()> {
     let table = MOUNTS.lock();
-    let (fs, rel) = table.resolve(path).ok_or(VfsError::NotFound)?;
+    let (fs, rel) = table.resolve(canon).ok_or(VfsError::NotFound)?;
     fs.remove(rel)
 }
 
@@ -573,29 +751,39 @@ pub fn unlink(path: &str) -> VfsResult<()> {
 
 /// Renomeia ou move um arquivo no VFS
 pub fn rename(old_path: &str, new_path: &str) -> VfsResult<()> {
+    let mut old_buf = [0u8; MAX_PATH_LEN];
+    let mut new_buf = [0u8; MAX_PATH_LEN];
+    let old_canon = canonicalize_path(old_path, &mut old_buf)?;
+    let new_canon = canonicalize_path(new_path, &mut new_buf)?;
+    check_vfs_sandbox(old_canon, true)?;
+    check_vfs_sandbox(new_canon, true)?;
+    rename_kernel(old_canon, new_canon)
+}
+
+pub(crate) fn rename_kernel(old_path: &str, new_path: &str) -> VfsResult<()> {
     // 1. Lê os metadados do arquivo de origem
-    let s = stat(old_path)?;
+    let s = stat_kernel(old_path)?;
     if s.node_type == NodeType::Directory {
         return Err(VfsError::NotSupported);
     }
 
     // Se o destino já existir, remove para permitir substituição atômica POSIX
-    if let Ok(dst_st) = stat(new_path) {
+    if let Ok(dst_st) = stat_kernel(new_path) {
         if dst_st.node_type == NodeType::Directory {
             return Err(VfsError::IsADirectory);
         }
-        let _ = remove(new_path);
+        let _ = remove_kernel(new_path);
     }
 
     // 2. Cria o novo arquivo e copia o conteúdo em blocos seguros
-    create(new_path)?;
+    create_kernel(new_path)?;
     let mut chunk = [0u8; 512];
-    let in_h = open(old_path, O_RDONLY)?;
-    let out_h = match open(new_path, O_WRONLY) {
+    let in_h = open_kernel(old_path, O_RDONLY)?;
+    let out_h = match open_kernel(new_path, O_WRONLY) {
         Ok(h) => h,
         Err(e) => {
             let _ = close(old_path, in_h);
-            let _ = remove(new_path);
+            let _ = remove_kernel(new_path);
             return Err(e);
         }
     };
@@ -608,7 +796,7 @@ pub fn rename(old_path: &str, new_path: &str) -> VfsResult<()> {
                 if let Err(e) = write(new_path, out_h, offset, &chunk[..n]) {
                     let _ = close(old_path, in_h);
                     let _ = close(new_path, out_h);
-                    let _ = remove(new_path);
+                    let _ = remove_kernel(new_path);
                     return Err(e);
                 }
                 offset += n as u64;
@@ -616,7 +804,7 @@ pub fn rename(old_path: &str, new_path: &str) -> VfsResult<()> {
             Err(e) => {
                 let _ = close(old_path, in_h);
                 let _ = close(new_path, out_h);
-                let _ = remove(new_path);
+                let _ = remove_kernel(new_path);
                 return Err(e);
             }
         }
@@ -626,18 +814,28 @@ pub fn rename(old_path: &str, new_path: &str) -> VfsResult<()> {
     let _ = close(new_path, out_h);
 
     // 3. Remove o arquivo original após a cópia com sucesso
-    remove(old_path)
+    remove_kernel(old_path)
 }
 
 /// Cria um novo diretório no VFS.
 pub fn mkdir(path: &str) -> VfsResult<()> {
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    let canon = canonicalize_path(path, &mut canon_buf)?;
+    check_vfs_sandbox(canon, true)?;
     let table = MOUNTS.lock();
-    let (fs, rel) = table.resolve(path).ok_or(VfsError::NotFound)?;
+    let (fs, rel) = table.resolve(canon).ok_or(VfsError::NotFound)?;
     fs.mkdir(rel)
 }
 
-/// Garante a criação da infraestrutura de diretórios dedicada do Jinn Browser (/disk/browser/) e Wallpapers (/disk/wallpapers/)
+/// Garante a criação da infraestrutura de diretórios do Jinn OS (`/disk/system`, `/disk/public`, `/disk/private`, `/disk/browser`, `/disk/wallpapers`).
 pub fn ensure_browser_directories() {
+    let _ = mkdir("/disk/system");
+    let _ = mkdir("/disk/public");
+    let _ = mkdir("/disk/public/midia");
+    let _ = mkdir("/disk/public/documentos");
+    let _ = mkdir("/disk/public/ia_staging");
+    let _ = mkdir("/disk/public/downloads");
+    let _ = mkdir("/disk/private");
     let _ = mkdir("/disk/browser");
     let _ = mkdir("/disk/browser/cache");
     let _ = mkdir("/disk/browser/cookies");

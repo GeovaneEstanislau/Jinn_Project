@@ -628,6 +628,7 @@ pub extern "C" fn syscall_dispatch(
         ),
         102 => sys_getuid(),
         104 => sys_getgid(),
+        105 => sys_vfs_session_op(arg0, arg1 as *mut u8, arg2),
         107 => sys_geteuid(),
         108 => sys_getegid(),
         _  => ENOSYS,
@@ -792,6 +793,7 @@ fn sys_read(fd: usize, buf: *mut u8, len: usize) -> isize {
 
 /// `open(path_ptr, path_len, flags)` — Open a file from VFS and assign a task FD.
 fn sys_open(path_ptr: *const u8, path_len: usize, flags: u32) -> isize {
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
     let mut path_buf = [0u8; crate::vfs::MAX_PATH_LEN];
     let path_str = match get_user_path(path_ptr, path_len, &mut path_buf) {
         Ok(s) => s,
@@ -954,6 +956,7 @@ fn map_vfs_stat_to_filestat(stat: &crate::vfs::Stat) -> FileStat {
 
 /// `stat(path_ptr, path_len, stat_ptr)` — Consulta metadados de arquivo ou diretório pelo caminho.
 fn sys_stat(path_ptr: *const u8, path_len: usize, stat_ptr: *mut FileStat) -> isize {
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
     if stat_ptr.is_null() {
         return EINVAL;
     }
@@ -4395,6 +4398,57 @@ fn sys_readdir(
     }
 
     count as isize
+}
+
+// ── VFS Transactional Session Op (Syscall 105) ───────────────────────────────
+
+static SESSION_IO_SCRATCH: crate::memory::IrqSafeSpinLock<[u8; 16384]> =
+    crate::memory::IrqSafeSpinLock::new([0u8; 16384]);
+
+/// Syscall 105: `sys_vfs_session_op(op, buf_ptr, buf_len)`
+/// `op == 0`: carrega `/disk/browser/last_session.db` (com recuperação `.bak` via CRC32).
+/// `op == 1`: persiste atomicamente `/disk/browser/last_session.db` (com CRC32 + `.bak`).
+fn sys_vfs_session_op(op: usize, buf_ptr: *mut u8, buf_len: usize) -> isize {
+    const SESSION_PATH: &str = "/disk/browser/last_session.db";
+    if buf_ptr.is_null() || buf_len == 0 || buf_len > 16384 {
+        return EINVAL;
+    }
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
+    match op {
+        0 => {
+            if is_current_task_user() {
+                if let Err(e) = validate_user_buffer(buf_ptr as *const u8, buf_len, true) {
+                    return e;
+                }
+            }
+            let mut scratch = SESSION_IO_SCRATCH.lock();
+            match crate::vfs::atomic::atomic_read_with_recovery(SESSION_PATH, &mut *scratch) {
+                Ok(n) => {
+                    let copy_n = n.min(buf_len);
+                    let res = copy_to_user(buf_ptr, &scratch[..copy_n], copy_n);
+                    drop(scratch);
+                    match res {
+                        Ok(()) => copy_n as isize,
+                        Err(e) => e,
+                    }
+                }
+                Err(e) => vfs_error_to_errno(e),
+            }
+        }
+        1 => {
+            let mut scratch = SESSION_IO_SCRATCH.lock();
+            if let Err(e) = copy_from_user(&mut scratch[..buf_len], buf_ptr as *const u8, buf_len) {
+                return e;
+            }
+            let res = crate::vfs::atomic::atomic_write_with_crc32(SESSION_PATH, &scratch[..buf_len]);
+            drop(scratch);
+            match res {
+                Ok(()) => 0,
+                Err(e) => vfs_error_to_errno(e),
+            }
+        }
+        _ => EINVAL,
+    }
 }
 
 // ── Kernel-internal invoke ────────────────────────────────────────────────────

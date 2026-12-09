@@ -285,8 +285,28 @@ pub extern "C" fn _start() -> ! {
     // Inicializa Gerenciador de Volumes (L1 Volume Manager)
     vfs::volume::init_volume_manager();
 
-    // Garante infraestrutura de armazenamento estruturado do Jinn Browser (/disk/browser/)
+    // Garante infraestrutura de armazenamento estruturado (/disk/system, /disk/public, /disk/private, /disk/browser)
     vfs::ensure_browser_directories();
+
+    // Executa bateria de selftests de Escrita Transacional CRC32 & Recuperação .bak
+    w.write_string("[+] VFS Transacional CRC32 & Recuperacao .bak...");
+    let (vtx_p, vtx_t) = vfs::atomic::run_vfs_transactional_selftests();
+    if vtx_p == vtx_t {
+        w.set_color(Color::LightGreen, Color::Black);
+        w.write_string(" OK (");
+        w.write_decimal(vtx_p);
+        w.write_string("/");
+        w.write_decimal(vtx_t);
+        w.write_line(" aprovados)");
+    } else {
+        w.set_color(Color::LightRed, Color::Black);
+        w.write_string(" FALHA (");
+        w.write_decimal(vtx_p);
+        w.write_string("/");
+        w.write_decimal(vtx_t);
+        w.write_line(" aprovados)");
+    }
+    w.set_color(Color::LightGray, Color::Black);
 
     // Executa bateria de selftests do VFS Block Cache
     w.write_string("[+] VFS Block Cache LRU (32 KiB)...");

@@ -352,6 +352,26 @@ pub fn current_has_cap(cap: u32) -> bool {
     }
 }
 
+/// Verifica se a tarefa corrente em Ring 3 possui uma flag de restrição (deny-cap).
+/// Tarefas Ring 0 (`pid == 0` ou `Ring::Kernel`) nunca sofrem negação por deny-cap.
+pub fn current_has_deny_cap(cap: u32) -> bool {
+    let pid = current_pid();
+    if pid == 0 {
+        return false;
+    }
+    let _guard = SCHED_LOCK.lock();
+    // SAFETY: SCHED_LOCK garante acesso exclusivo/sincronizado ao array estático SCHEDULER.
+    let sched = unsafe { &*core::ptr::addr_of!(SCHEDULER) };
+    if let Some(Some(ref task)) = sched.tasks.get(pid) {
+        if task.ring == Ring::Kernel {
+            return false;
+        }
+        (task.driver_caps & cap) != 0
+    } else {
+        false
+    }
+}
+
 /// Retorna a tupla (UID, GID) POSIX da tarefa atualmente em execução.
 /// Tarefa 0 (kernel / sistema) retorna rigorosamente (0, 0) [root].
 pub fn current_uid_gid() -> (u32, u32) {
@@ -774,6 +794,12 @@ impl Scheduler {
             let parent_pid = if caller_pid != id { Some(caller_pid) } else { None };
             let gen = self.slot_generation[id];
 
+            let initial_caps = if path.contains("browser") || path.contains("BROWSER") {
+                crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS
+            } else {
+                0
+            };
+
             self.tasks[id] = Some(Task {
                 id,
                 name: task_name,
@@ -800,7 +826,7 @@ impl Scheduler {
                 running_on_cpu: None,
                 parent_pid,
                 generation: gen,
-                driver_caps: 0,
+                driver_caps: initial_caps,
                 uid: 1000,
                 gid: 1000,
             });
@@ -906,6 +932,12 @@ impl Scheduler {
             let parent_pid = if caller_pid != id { Some(caller_pid) } else { None };
             let gen = self.slot_generation[id];
 
+            let initial_caps = if name.contains("browser") || name.contains("BROWSER") {
+                crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS
+            } else {
+                0
+            };
+
             self.tasks[id] = Some(Task {
                 id,
                 name,
@@ -932,7 +964,7 @@ impl Scheduler {
                 running_on_cpu: None,
                 parent_pid,
                 generation: gen,
-                driver_caps: 0,
+                driver_caps: initial_caps,
                 uid: 1000,
                 gid: 1000,
             });

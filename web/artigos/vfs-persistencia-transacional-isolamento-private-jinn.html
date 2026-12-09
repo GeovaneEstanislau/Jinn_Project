@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VFS Transacional no Jinn OS: CRC32, .bak, /disk/private e Zero-Idle — Jinn OS</title>
+  <meta name="description" content="Persistência transacional atômica (.tmp + sync + .bak + rename + CRC32), isolamento CAP_DENY_PRIVATE_VFS em Ring 0 contra path traversal e telemetria [VFS-PERF] validada no QEMU.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/vfs-persistencia-transacional-isolamento-private-jinn.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/vfs-persistencia-transacional-isolamento-private-jinn.html">
+  <meta property="og:title" content="VFS Transacional no Jinn OS: CRC32, .bak, /disk/private e Zero-Idle">
+  <meta property="og:description" content="Protocolo write-temp/sync/rename com CRC32, recuperação automática [VFS-RECOVERY], bloqueio de path traversal [VFS-SEC] e invariante JAHA 1.2 com 0 bytes de discrepância.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VFS Transacional no Jinn OS: CRC32, .bak, /disk/private e Zero-Idle">
+  <meta name="twitter:description" content="Protocolo write-temp/sync/rename com CRC32, recuperação automática [VFS-RECOVERY], bloqueio de path traversal [VFS-SEC] e invariante JAHA 1.2 com 0 bytes de discrepância.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="ARMAZENAMENTO &amp; KERNEL, VFS, FAT32, CRC32, Rust, no_std, Segurança Ring 0, Zero-Idle">
+  <meta name="article:published_time" content="2026-12-09T00:15:00-03:00">
+  <meta name="status" content="published">
+  <meta name="publish" content="true">
+  <meta name="summary_short" content="VFS do Jinn OS ganha escrita atômica CRC32 (.tmp/.bak), recuperação [VFS-RECOVERY], quarentena CAP_DENY_PRIVATE_VFS em /disk/private e telemetria [VFS-PERF] com 0 bytes de discrepância JAHA 1.2.">
+  <meta name="measurable_gain" content="Recuperação .bak em 53 us (verify_crc 2 us) após corrupção CRC32; 2a escrita transacional em 36 bytes (write 6815 us, sync 20 us); 0 bytes de discrepância JAHA 1.2">
+  <meta name="evidence" content="src/vfs/atomic.rs, src/vfs/mod.rs, web/assets/vfs-qemu-integrity-evidence.txt, docs/AUDITORIA_COERENCIA_2026-12.md">
+  <!-- broadcast:
+  publish: true
+  summary_short: "VFS do Jinn OS ganha escrita atômica CRC32 (.tmp/.bak), recuperação [VFS-RECOVERY], quarentena CAP_DENY_PRIVATE_VFS em /disk/private e telemetria [VFS-PERF] com 0 bytes de discrepância JAHA 1.2."
+  evidence: [src/vfs/atomic.rs, src/vfs/mod.rs, web/assets/vfs-qemu-integrity-evidence.txt, docs/AUDITORIA_COERENCIA_2026-12.md]
+  status: published
+  -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "VFS Transacional no Jinn OS: CRC32, .bak, /disk/private e Zero-Idle",
+  "description": "Persistência transacional atômica (.tmp + sync + .bak + rename + CRC32), isolamento CAP_DENY_PRIVATE_VFS em Ring 0 contra path traversal e telemetria [VFS-PERF] validada no QEMU.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-09T00:15:00-03:00",
+  "dateModified": "2026-12-09T00:15:00-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Architecture & RFCs",
+    "Security Lab"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/vfs-persistencia-transacional-isolamento-private-jinn.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "Deterministic Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "L2/L3 Fast-Path Networking"
+    },
+    {
+      "@type": "Thing",
+      "name": "Fault-Tolerant VFS Persistence"
+    },
+    {
+      "@type": "Thing",
+      "name": "Ring 3 Driver Isolation"
+    },
+    {
+      "@type": "Thing",
+      "name": "Supply-Chain Integrity"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
+    {
+      "@type": "Organization",
+      "name": "RISC-V International"
+    },
+    {
+      "@type": "Organization",
+      "name": "Qualcomm"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Thing",
+      "name": "Sovereign Public Infrastructure"
+    },
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Organization",
+      "name": "Bosch"
+    },
+    {
+      "@type": "Organization",
+      "name": "Canonical"
+    },
+    {
+      "@type": "Organization",
+      "name": "Google"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, ARMAZENAMENTO & KERNEL, VFS, FAT32, CRC32, RUST, NO_STD, SEGURANÇA RING 0, ZERO-IDLE, Microkernel Architecture, Deterministic Scheduling, W^X Memory Enforcement, L2/L3 Fast-Path Networking, Fault-Tolerant VFS Persistence, Ring 3 Drivers"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=microkernel-security" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">ARMAZENAMENTO &amp; KERNEL</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">VFS TRANSACIONAL</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-09">09 Dez 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          VFS Transacional no Jinn OS: CRC32, .bak, /disk/private e Zero-Idle
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          Consolidação da camada de arquivos do microkernel Jinn OS em <code>#![no_std]</code> com gravação transacional (<code>.tmp</code> &rarr; <code>sync</code> &rarr; <code>.bak</code> &rarr; <code>rename</code>), validação CRC32 IEEE 802.3 no boot, quarentena em Ring 0 para <code>/disk/private/</code> contra <em>path traversal</em> e preservação estrita da política Zero-Idle.
+        </p>
+      </div>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">1. Problema Levantado</h2>
+        <p class="text-slate-300 leading-relaxed">
+          Arquivos críticos de estado (como <code>/disk/browser/last_session.db</code> e <code>/disk/system/hot_routes.db</code>) estavam sujeitos a truncamento em caso de corte de energia durante sobrescrita direta. Além disso, a resolução de caminhos do VFS precisava normalizar segmentos <code>..</code> antes de consultar o sistema de arquivos e impor isolamento explícito de capacidades em Ring 0 para impedir que processos de navegação (<code>browser.elf</code>) acessassem o namespace privado <code>/disk/private/</code>.
+        </p>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">2. Arquitetura e Melhorias Implementadas</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300">
+          <li>
+            <strong>Persistência Atômica com CRC32 (<code>src/vfs/atomic.rs</code>):</strong> cabeçalho <code>AtomicFileHeader</code> de 16 bytes (<code>magic = "JNAT"</code>, versão, <code>payload_len</code>, <code>crc32</code> IEEE 802.3). Toda gravação escreve primeiro em <code>&lt;destino&gt;.tmp</code>, executa <code>sync_all()</code>, rotaciona a cópia íntegra anterior para <code>&lt;destino&gt;.bak</code> e promove o temporário via <code>rename</code>. Se a leitura detectar CRC32 inválido ou truncamento, o arquivo corrompido é descartado e o <code>.bak</code> válido é restaurado automaticamente (<code>[VFS-RECOVERY]</code>).
+          </li>
+          <li>
+            <strong>Quarentena <code>/disk/private</code> e Bloqueio de <em>Path Traversal</em> (<code>src/vfs/mod.rs</code>, <code>src/scheduler.rs</code>):</strong> adição de <code>canonicalize_path</code> (em buffer estático de 256 bytes, sem heap) e <code>check_vfs_sandbox</code> na entrada de <code>stat</code>, <code>open</code>, <code>readdir</code>, <code>create</code>, <code>remove</code>, <code>unlink</code>, <code>rename</code> e <code>mkdir</code>. Processos marcados com <code>CAP_DENY_PRIVATE_VFS</code> (incluindo <code>browser.elf</code>) recebem <code>-EACCES</code> imediato e tentativas com <code>..</code> em direção a <code>/disk/private</code> emitem <code>[VFS-SEC] path_traversal_blocked</code>. A zona <code>/disk/system/</code> também bloqueia escrita arbitrária por processos não privilegiados (<code>pid != 0 &amp;&amp; uid != 0</code>), delegando a sessão do navegador à Syscall <code>105</code> (<code>sys_vfs_session_op</code>).
+          </li>
+          <li>
+            <strong>Orçamento de I/O Zero-Idle e Telemetria <code>[VFS-PERF]</code> (<code>src/drivers/block.rs</code>):</strong> introdução do guarda RAII <code>InteractiveIoGuard</code> nas syscalls interativas (<code>sys_open</code>, <code>sys_stat</code>, <code>sys_vfs_session_op</code>) para que o <em>flush</em> periódico em segundo plano (<code>periodic_flush_check</code>) ceda imediatamente quando houver I/O interativo pendente, mantendo zero timers extras em repouso.
+          </li>
+        </ul>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">3. Evidências Reais no QEMU (<code>-device e1000</code>, <code>-smp 4</code>, <code>-m 512M</code>)</h2>
+        <p class="text-slate-300 leading-relaxed">
+          O log serial real capturado em <code>serial_vfs.log</code> (<a href="/assets/vfs-qemu-integrity-evidence.txt" class="text-cyan-400 hover:underline">vfs-qemu-integrity-evidence.txt</a>) comprova o ciclo completo de gravação, corrupção simulada, recuperação automática do <code>.bak</code> e bloqueio de <em>path traversal</em>, além da auditoria <strong>JAHA 1.2</strong> com <strong>0 bytes de discrepância</strong>:
+        </p>
+        <div class="overflow-x-auto not-prose">
+          <table class="w-full text-left border-collapse border border-slate-800 text-sm font-mono">
+            <thead>
+              <tr class="bg-slate-900 text-cyan-300">
+                <th class="p-3 border border-slate-800">Operação (<code>/disk/system/selftest_tx.db</code>)</th>
+                <th class="p-3 border border-slate-800 text-right">Bytes</th>
+                <th class="p-3 border border-slate-800 text-right">open_us</th>
+                <th class="p-3 border border-slate-800 text-right">write_us</th>
+                <th class="p-3 border border-slate-800 text-right">sync_us</th>
+                <th class="p-3 border border-slate-800 text-right">rename_us</th>
+                <th class="p-3 border border-slate-800 text-right">verify_crc_us</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="p-3 border border-slate-800">atomic_write (v1 inicial)</td>
+                <td class="p-3 border border-slate-800 text-right">36</td>
+                <td class="p-3 border border-slate-800 text-right">11477</td>
+                <td class="p-3 border border-slate-800 text-right">14249</td>
+                <td class="p-3 border border-slate-800 text-right">1914</td>
+                <td class="p-3 border border-slate-800 text-right">27194</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+              </tr>
+              <tr class="bg-slate-900/40">
+                <td class="p-3 border border-slate-800">atomic_write (v2 + rotação .bak)</td>
+                <td class="p-3 border border-slate-800 text-right">36</td>
+                <td class="p-3 border border-slate-800 text-right">1150</td>
+                <td class="p-3 border border-slate-800 text-right">6815</td>
+                <td class="p-3 border border-slate-800 text-right">20</td>
+                <td class="p-3 border border-slate-800 text-right">19121</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+              </tr>
+              <tr>
+                <td class="p-3 border border-slate-800">atomic_read (íntegro)</td>
+                <td class="p-3 border border-slate-800 text-right">36</td>
+                <td class="p-3 border border-slate-800 text-right">363</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+                <td class="p-3 border border-slate-800 text-right">197</td>
+              </tr>
+              <tr class="bg-slate-900/40">
+                <td class="p-3 border border-slate-800">atomic_recover (após corrupção CRC32)</td>
+                <td class="p-3 border border-slate-800 text-right">36</td>
+                <td class="p-3 border border-slate-800 text-right">53</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+                <td class="p-3 border border-slate-800 text-right">0</td>
+                <td class="p-3 border border-slate-800 text-right">2</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <pre class="bg-slate-900 border border-slate-800 rounded-lg p-4 text-xs text-emerald-300 overflow-x-auto"><code>[VFS-RECOVERY] Corrupted state file discarded (invalid CRC32/header): /disk/system/selftest_tx.db
+[VFS-RECOVERY] Restored from valid .bak: /disk/system/selftest_tx.db bytes=20
+[VFS-SEC] path_traversal_blocked raw=/disk/browser/../private/secret.txt canon=/disk/private/secret.txt
+[JAHA-AUDIT-MEM] Total: 13156410368 bytes | Usable: 255090688 bytes | Kernel: 21181235 bytes | Services: 4194304 bytes | Compositor: 4299161 bytes | Free: 225415988 bytes | Discrepancy: 0 bytes</code></pre>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">4. Limitações Abertas</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300">
+          <li><strong>Clock no Autoteste Precoce de Boot:</strong> antes da calibração do timer no boot, <code>vfs_now_us()</code> recorre ao contador TSC com divisor nominal de 2 GHz em QEMU TCG; os tempos absolutos em microssegundos refletem essa escala nominal em ambiente emulado.</li>
+          <li><strong>Sem Journal de Metadados Completo no FAT32:</strong> a proteção transacional aplica-se aos arquivos gravados via <code>atomic_write_with_crc32</code> (<code>.tmp</code>/<code>.bak</code>), não substituindo um journal completo de clusters/FAT em toda a partição. O escopo de isolamento por capacidade segue as fronteiras documentadas em <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/AUDITORIA_COERENCIA_2026-12.md" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">docs/AUDITORIA_COERENCIA_2026-12.md</a>.</li>
+        </ul>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-bold text-white">5. Aplicabilidade Prática</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 not-prose">
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-4 space-y-2">
+            <h3 class="text-sm font-bold text-cyan-300 font-mono uppercase">Usos Industriais</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Proteção de logs de calibração e receitas em CLPs e IHMs sujeitos a cortes bruscos de energia, garantindo retorno automático ao último estado <code>.bak</code> com CRC32 válido no religamento.
+            </p>
+          </div>
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-4 space-y-2">
+            <h3 class="text-sm font-bold text-emerald-300 font-mono uppercase">Usos Domésticos</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Preservação de sessões do navegador e isolamento estrito de documentos pessoais em <code>/disk/private/</code> contra acesso indevido pelo navegador em PCs leves de baixo consumo.
+            </p>
+          </div>
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-4 space-y-2">
+            <h3 class="text-sm font-bold text-amber-300 font-mono uppercase">Usos em Servidores</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Segregação de chaves e segredos em <code>/disk/private/</code>, bloqueio determinístico de <em>path traversal</em> no kernel e garantia de que manutenção de cache em disco não disputa latência com requisições interativas.
+            </p>
+          </div>
+        </div>
+      </section>
+    </article>
+      <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
+          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
+          <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
+          <a href="/artigos/?eco=zero-idle-efficiency" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-emerald-950/80 border-emerald-700/70 text-emerald-300 hover:border-emerald-400"><span>Zero-Idle &amp; SMP</span><span class="opacity-70">&bull; Energy-Proportional Runtime, SMP Accounting &amp; Low-Overhead Scheduling</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+          <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
+          <a href="/artigos/?q=RISC-V+International" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">RISC-V International</a>
+          <a href="/artigos/?q=Qualcomm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Qualcomm</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
+          <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
+          <a href="/artigos/?q=Bosch" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Bosch</a>
+          <a href="/artigos/?q=Canonical" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Canonical</a>
+          <a href="/artigos/?q=Google" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Google</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Terminais críticos, PLCs e gateways auditáveis com isolamento Ring 3, W^X em PML4 e integridade offline SHA-256 (.jpkg).</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Navegação isolada, recuperação automática de sistema de arquivos FAT32/Ext2 e operação sem telemetria oculta.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Contenção de falhas de drivers em espaço de usuário, fronteira zero-trust de syscalls e redução de cadeia de suprimentos (0 crates.io no kernel).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+
+      <!-- Google News Reader Revenue Manager (CTA Inline Final) -->
+    <div class="my-8 not-prose">
+      <div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div>
+    </div>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a>
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-slate-300 hover:text-white">Portal Principal</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

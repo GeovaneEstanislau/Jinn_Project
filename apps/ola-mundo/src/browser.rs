@@ -10671,110 +10671,36 @@ pub mod storage {
     }
 
     pub fn save_last_session(pool: &super::BrowserTabPool) -> Result<(), i64> {
-        ensure_storage_hierarchy();
         let mut data = [0u8; LAST_SESSION_FILE_LEN];
         if !encode_last_session(pool, &mut data) {
             return Err(-22);
         }
-
-        let mut temp_buf = [0u8; 96];
-        let mut backup_buf = [0u8; 96];
-        let temp_path = append_suffix(LAST_SESSION_PATH, b".TMP", &mut temp_buf).ok_or(-22)?;
-        let backup_path = append_suffix(LAST_SESSION_PATH, b".BAK", &mut backup_buf).ok_or(-22)?;
-        write_file(temp_path, &data)?;
-
-        // SAFETY: the path slice is valid during the open syscall.
-        let existing_fd = unsafe { sys_open(LAST_SESSION_PATH, O_RDONLY) };
-        if existing_fd >= 0 {
-            // SAFETY: `existing_fd` is a live descriptor returned by the open above.
-            let close_result = unsafe { sys_close(existing_fd as u64) };
-            if close_result < 0 {
-                let _ = unlink_if_present(temp_path);
-                return Err(close_result);
-            }
-            unlink_if_present(backup_path)?;
-            // SAFETY: both paths are valid NUL-free slices for the duration of the rename syscall.
-            let backup_result = unsafe { sys_rename(LAST_SESSION_PATH, backup_path) };
-            if backup_result < 0 {
-                let _ = unlink_if_present(temp_path);
-                return Err(backup_result);
-            }
-        } else if existing_fd != -2 {
-            let _ = unlink_if_present(temp_path);
-            return Err(existing_fd);
+        // SAFETY: Syscall 105 (op=1) valida o buffer e grava atomicamente em /disk/browser/last_session.db via Ring 0.
+        let r = unsafe { crate::syscall4(105, 1, data.as_ptr() as u64, data.len() as u64, 0) };
+        if r < 0 {
+            Err(r)
+        } else {
+            Ok(())
         }
-
-        // SAFETY: both paths are valid NUL-free slices for the duration of the rename syscall.
-        let rename_result = unsafe { sys_rename(temp_path, LAST_SESSION_PATH) };
-        if rename_result < 0 {
-            let _ = unlink_if_present(temp_path);
-            return Err(rename_result);
-        }
-        // SAFETY: the no-argument sync syscall does not dereference user memory.
-        let sync_result = unsafe { sys_sync() };
-        if sync_result < 0 {
-            return Err(sync_result);
-        }
-        Ok(())
     }
 
     pub fn load_last_session(pool: &mut super::BrowserTabPool) -> LastSessionLoadStatus {
         let mut data = [0u8; LAST_SESSION_READ_CAPACITY];
-        let primary_result = read_file(LAST_SESSION_PATH, &mut data);
-        if let Ok(len) = primary_result {
+        // SAFETY: Syscall 105 (op=0) lê e valida CRC32 / .bak de /disk/browser/last_session.db em Ring 0.
+        let r = unsafe { crate::syscall4(105, 0, data.as_mut_ptr() as u64, data.len() as u64, 0) };
+        if r > 0 {
+            let len = (r as usize).min(data.len());
             let mut decoded = super::BrowserTabPool::new();
             if decode_last_session(&data[..len], &mut decoded) {
                 *pool = decoded;
                 return LastSessionLoadStatus::PrimaryValid;
             }
-        }
-
-        let primary_invalid = matches!(primary_result, Ok(_));
-        let primary_error = match primary_result {
-            Err(code) if code != -2 => Some(code),
-            _ => None,
-        };
-        let mut backup_buf = [0u8; 96];
-        let backup_path = match append_suffix(LAST_SESSION_PATH, b".BAK", &mut backup_buf) {
-            Some(path) => path,
-            None => return LastSessionLoadStatus::IoError(-22),
-        };
-        let backup_result = read_file(backup_path, &mut data);
-        if let Ok(len) = backup_result {
-            let mut decoded = super::BrowserTabPool::new();
-            if decode_last_session(&data[..len], &mut decoded) {
-                *pool = decoded;
-                return match restore_recovered_file(&data[..len]) {
-                    Ok(()) => LastSessionLoadStatus::BackupRecovered,
-                    Err(code) => LastSessionLoadStatus::BackupLoadedRestoreFailed(code),
-                };
-            }
-        }
-
-        if primary_invalid {
-            if let Err(code) = unlink_if_present(LAST_SESSION_PATH) {
-                return LastSessionLoadStatus::CleanupFailed(code);
-            }
-        }
-        if matches!(backup_result, Ok(_)) {
-            if let Err(code) = unlink_if_present(backup_path) {
-                return LastSessionLoadStatus::CleanupFailed(code);
-            }
-        }
-        if primary_invalid || matches!(backup_result, Ok(_)) {
-            // SAFETY: the no-argument sync syscall does not dereference user memory.
-            let sync_result = unsafe { sys_sync() };
-            if sync_result < 0 {
-                return LastSessionLoadStatus::CleanupFailed(sync_result);
-            }
             return LastSessionLoadStatus::CorruptDiscarded;
         }
-        if let Some(code) = primary_error {
-            return LastSessionLoadStatus::IoError(code);
-        }
-        match backup_result {
-            Err(code) if code != -2 => LastSessionLoadStatus::IoError(code),
-            _ => LastSessionLoadStatus::NotFound,
+        if r == -2 {
+            LastSessionLoadStatus::NotFound
+        } else {
+            LastSessionLoadStatus::IoError(r)
         }
     }
 

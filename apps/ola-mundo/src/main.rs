@@ -4818,6 +4818,13 @@ unsafe fn run_gui_demo() {
     } else {
         print_str(b"  [FAIL] Browser forms: URL encoding/requisicao POST invalidos.\n");
     }
+    let deny_direct = sys_open(b"/disk/private/secret.txt", 0);
+    let deny_trav = sys_open(b"/disk/browser/../private/secret.txt", 0);
+    if deny_direct == -13 && deny_trav == -13 {
+        print_str(b"  [PASS] VFS Quarantine: /disk/private & path traversal bloqueados (-EACCES).\n");
+    } else {
+        print_str(b"  [FAIL] VFS Quarantine: /disk/private nao retornou -EACCES.\n");
+    }
     let form_page = b"<html><body><form action=\"https://forms.example.test/send\" method=\"post\"><input type=\"text\" name=\"query\"><input type=\"submit\" name=\"send\" value=\"Go\"><textarea name=\"note\">note line</textarea></form></body></html>";
     session.load_document_bytes(form_page, b"https://forms.example.test/");
     let mut query_node = usize::MAX;
