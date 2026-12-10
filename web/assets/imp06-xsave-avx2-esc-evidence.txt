@@ -1,0 +1,20 @@
+IMP-06 — Evidencia QEMU grafica, XSAVE/AVX2 e Esc durante fetch
+Ambiente: QEMU TCG, -cpu max, -m 512M, -smp 4, -device e1000
+Log: serial_imp06_esc_verified.log
+
+[XSAVE] active mask=0x0000000000000007 xcr0=verified avx=avx2
+[JAHA-AUDIT-MEM] Total: 13156410368 bytes | Usable: 255090688 bytes | Kernel: 21181235 bytes | Services: 4194304 bytes | Compositor: 4299161 bytes | Free: 225415988 bytes | Discrepancy: 0 bytes
+[COMPOSITOR-SIMD] backend=avx2 pixels=931221 blend_us=112672
+[COMPOSITOR-SIMD] backend=avx2 pixels=931221 blend_us=109390
+[COMPOSITOR-SIMD] backend=avx2 pixels=964805 blend_us=115579
+[COMPOSITOR-SIMD] backend=avx2 pixels=964805 blend_us=119806
+[DIAG-FLOW] TLS: Aguardando fluxo de Handshake do servidor...
+[BROWSER-INPUT-PERF] input_to_photon_us=2319
+[BROWSER-INPUT] stylesheet_prefetch_cancelled_for_pending_action
+[BROWSER-INPUT] ESC fetch_cancelled input_to_cancel_us=22349
+[BROWSER-INPUT-PERF] input_to_photon_us=24236
+
+Commits verificaveis:
+- Jinn_Project 903b293: feat(cpu): enable XSAVE and cancel browser fetch on Esc
+- Aladdin da16fe8: feat(compositor): report AVX2 backend by runtime detection
+- jhcs-rs 246467b: fix(simd): require XCR0 X87 SSE and AVX states

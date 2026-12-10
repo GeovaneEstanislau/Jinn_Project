@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JHCS Multiplataforma, Simulador MCU/RTOS e Validação QEMU/VirtualBox — Jinn OS</title>
+  <meta name="description" content="Resumo técnico das implementações recentes: CI multiplataforma no jhcs-rs (29 testes), simulador industrial-mcu-sim sem heap, matriz de 52 sistemas e testes em QEMU/VirtualBox.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jhcs-ci-multiplataforma-simulador-mcu-validacao-qemu-virtualbox.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jhcs-ci-multiplataforma-simulador-mcu-validacao-qemu-virtualbox.html">
+  <meta property="og:title" content="JHCS Multiplataforma, Simulador MCU/RTOS e Validação QEMU/VirtualBox">
+  <meta property="og:description" content="CI multiplataforma no jhcs-rs (29 testes), simulador industrial-mcu-sim sem heap, matriz de 52 sistemas e validação da jinn.iso em QEMU e VirtualBox.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="JHCS Multiplataforma, Simulador MCU/RTOS e Validação QEMU/VirtualBox">
+  <meta name="twitter:description" content="CI multiplataforma no jhcs-rs (29 testes), simulador industrial-mcu-sim sem heap, matriz de 52 sistemas e validação da jinn.iso em QEMU e VirtualBox.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="Jinn OS, JHCS, CI, Rust, MCU, QEMU, VirtualBox, Multiplataforma">
+  <meta name="article:published_time" content="2026-12-10T00:55:00-03:00">
+  <meta name="status" content="published">
+  <meta name="publish" content="true">
+  <meta name="summary_short" content="CI multiplataforma no jhcs-rs (29 testes), simulador determinístico industrial-mcu-sim sem heap, matriz de 52 sistemas e validação da jinn.iso em QEMU e VirtualBox.">
+  <meta name="evidence" content="web/assets/multisystem-parity-evidence.txt,docs/JINN_JHCS_FOUNDATIONS_AUDIT.md,docs/benchmarks/jhcs_host_breakeven.md">
+  <!-- broadcast:
+  publish: true
+  summary_short: "CI multiplataforma no jhcs-rs (29 testes), simulador determinístico industrial-mcu-sim sem heap, matriz de 52 sistemas e validação da jhcs-rs e jinn.iso em QEMU e VirtualBox."
+  evidence: ["web/assets/multisystem-parity-evidence.txt", "docs/JINN_JHCS_FOUNDATIONS_AUDIT.md", "docs/benchmarks/jhcs_host_breakeven.md"]
+  status: published
+  -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=compute-lab" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory &bull; Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">JHCS Multiplataforma</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">QEMU &amp; VirtualBox</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-10">10 de Dezembro de 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+          JHCS Multiplataforma, Simulador MCU/RTOS e Validação em QEMU e VirtualBox
+        </h1>
+        <p class="text-slate-400 text-base leading-relaxed">
+          Consolidação técnica das entregas recentes nos repositórios <code>jhcs-rs</code> e <code>Jinn_Project</code>: automação de CI multiplataforma, simulador determinístico sem heap para controle industrial, matriz comparativa de 52 sistemas e validação de boot da <code>jinn.iso</code>.
+        </p>
+      </div>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-semibold text-white">1. CI Multiplataforma no <code>jhcs-rs</code></h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300 text-sm">
+          <li><strong>Workflow GitHub Actions (<code>.github/workflows/ci.yml</code>):</strong> configurado para <code>ubuntu-latest</code> e <code>windows-latest</code>, cobrindo <code>cargo check --workspace</code>, <code>cargo test --workspace --exclude jhcs-platform-jinn</code>, verificações <code>#![no_std]</code> (incluindo <code>x86_64-unknown-none</code>), <code>cargo fmt --all -- --check</code> e <code>cargo clippy</code>.</li>
+          <li><strong>Validação local:</strong> <code>29 testes unitários aprovados</code> (0 falhas) — <code>jhcs-backend-cpu</code> (6), <code>jhcs-backend-simd</code> (8), <code>jhcs-backend-wgpu</code> (1), <code>jhcs-broker</code> (7), <code>jhcs-core</code> (6) e <code>jhcs-platform-host</code> (1).</li>
+        </ul>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-semibold text-white">2. Simulador Industrial MCU/RTOS (<code>industrial-mcu-sim</code>)</h2>
+        <p class="text-slate-300 text-sm leading-relaxed">
+          Adicionado em <code>examples/industrial-mcu-sim</code> no <code>jhcs-rs</code> utilizando apenas <code>jhcs-core</code> e <code>jhcs-backend-cpu</code> com <code>default-features = false</code> (sem heap dinâmico). Em execução de <code>12 ticks</code> com janela estática de 8 amostras e filtro FIR via <code>execute_dot_product</code>, uma falha injetada no <code>tick=06</code> (<code>raw=120.00</code>) acionou contenção determinística <code>FAULT_CLAMP</code> (<code>actuator=0.00</code>) no <code>tick=07</code>.
+        </p>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-semibold text-white">3. Matriz Comparativa de 52 Sistemas</h2>
+        <p class="text-slate-300 text-sm leading-relaxed">
+          Publicada em <a href="/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html" class="text-cyan-400 underline">Matriz Comparativa de 52 Sistemas</a>, cruzando medições reais do host Windows 10 Pro (<code>7.190,7 MB</code> em uso de <code>8.030,3 MB</code>) e <code>jhcs-rs</code> (<code>p50=2.300 ns</code>) com datasheets públicos (Microchip ATmega328P, STMicroelectronics STM32F407) e benchmarks OSADL/Microsoft.
+        </p>
+      </section>
+
+      <section class="space-y-4 mt-8">
+        <h2 class="text-xl font-semibold text-white">4. Validação da <code>jinn.iso</code> em QEMU e VirtualBox</h2>
+        <ul class="list-disc pl-6 space-y-2 text-slate-300 text-sm">
+          <li><strong>QEMU (<code>-m 512M -smp 4</code>):</strong> boot completo, auditoria <code>[PS-UID-AUDIT] OK</code>, resolução ARP via <code>e1000</code> (<code>10.0.2.2</code>) e compositor Ring 3 em <code>backend=scalar</code> (<code>931.221</code> pixels em <code>102.600–107.729 µs</code>). O comando <code>sendkey esc</code> via monitor encerrou o compositor com código <code>0</code>, retornando ao shell <code>jinn[K]&gt;</code>.</li>
+          <li><strong>VirtualBox (<code>VBoxManage.exe</code>):</strong> VM temporária <code>Jinn-Test-Temp</code> (<code>Other_64</code>, <code>512 MB</code> RAM, <code>4</code> vCPUs, <code>e1000</code> NAT) iniciada em modo headless com <code>jinn.iso</code>, captura de tela validada e limpeza completa após o teste.</li>
+        </ul>
+      </section>
+    </article>
+  </main>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

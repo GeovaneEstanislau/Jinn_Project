@@ -37,6 +37,34 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <news:news>
+      <news:publication>
+        <news:name>Jinn Engineering Observatory</news:name>
+        <news:language>pt-BR</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-09</news:publication_date>
+      <news:title>IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <news:news>
+      <news:publication>
+        <news:name>Jinn Engineering Observatory</news:name>
+        <news:language>pt-BR</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-09</news:publication_date>
+      <news:title>Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://jinn-os.dev.br/artigos/endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede.html</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
@@ -639,8 +667,8 @@
     </news:news>
   </url>
   <url>
-    <loc>https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html</loc>
-    <lastmod>2026-12-09</lastmod>
+    <loc>https://jinn-os.dev.br/artigos/jhcs-ci-multiplataforma-simulador-mcu-validacao-qemu-virtualbox.html</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

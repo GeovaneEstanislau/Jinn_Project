@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser — Jinn OS</title>
+  <meta name="description" content="Implementação verificável de XSAVE/XRSTOR no Jinn OS, detecção XCR0 no JHCS e cancelamento cooperativo de fetch por Esc em QEMU gráfico.">
+  <meta name="summary_short" content="IMP-06 habilita XSAVE/AVX2 no x86_64 bare-metal e cancela fetch/prefetch por Esc em QEMU TCG; cancelamento observado em 22349 us, JAHA com 0 bytes.">
+  <meta name="measurable_gain" content="QEMU TCG -cpu max: XCR0=0x7/AVX2 confirmado; Esc cancelou fetch/prefetch em 22349 us; compositor backend=avx2; JAHA 1.2 0 bytes discrepancy.">
+  <meta name="evidence" content="web/assets/imp06-xsave-avx2-esc-evidence.txt,src/cpu.rs,src/fpu.rs,src/scheduler.rs,apps/ola-mundo/src/main.rs,docs/AUDITORIA_COERENCIA_2026-12.md">
+  <meta name="status" content="published">
+  <meta name="publish" content="true">
+  <meta name="article:tag" content="XSAVE, AVX2, SIMD, Rust, no_std, Jinn OS, JHCS, QEMU">
+  <meta name="article:published_time" content="2026-12-09T18:40:00-03:00">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser">
+  <meta property="og:description" content="XSAVE com XCR0 0x7, compositor AVX2 e cancelamento cooperativo de rede durante handshake HTTPS no Jinn OS.">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser">
+  <meta name="twitter:description" content="XSAVE/AVX2 confirmado em QEMU TCG e Esc cancelou o fetch HTTPS/prefetch ativo.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => basicSubscriptions.init({
+      type: "NewsArticle",
+      isPartOfType: ["Product"],
+      isPartOfProductId: "CAowhb3iCw:openaccess",
+      autoPromptType: "none",
+      clientOptions: { theme: "light", lang: "pt-BR" }
+    }));
+  </script>
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+  {
+    "@context": "https://schema.org",
+    "@type": ["TechArticle", "NewsArticle"],
+    "headline": "IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser",
+    "description": "Implementação verificável de XSAVE/XRSTOR no Jinn OS, detecção XCR0 no JHCS e cancelamento cooperativo de fetch por Esc em QEMU gráfico.",
+    "image": ["https://jinn-os.dev.br/assets/wallpaper.jpg"],
+    "datePublished": "2026-12-09T18:40:00-03:00",
+    "dateModified": "2026-12-09T18:40:00-03:00",
+    "inLanguage": "pt-BR",
+    "articleSection": ["Architecture & RFCs", "Performance Lab"],
+    "author": {"@type": "Person", "name": "Geovane da Conceição Estanislau", "url": "https://github.com/GeovaneEstanislau"},
+    "publisher": {"@type": "Organization", "name": "Jinn Engineering Observatory", "url": "https://jinn-os.dev.br/", "logo": {"@type": "ImageObject", "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"}},
+    "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html"},
+    "about": [
+      {"@type": "Thing", "name": "XSAVE and XRSTOR"},
+      {"@type": "Thing", "name": "AVX2 Runtime Detection"},
+      {"@type": "Thing", "name": "Interactive Fetch Cancellation"},
+      {"@type": "Thing", "name": "Bare-metal x86_64"}
+    ],
+    "mentions": [
+      {"@type": "Thing", "name": "AMD Ryzen"},
+      {"@type": "Organization", "name": "Intel"},
+      {"@type": "Thing", "name": "Industrial Automation"},
+      {"@type": "Thing", "name": "Sovereign Public Infrastructure"}
+    ],
+    "keywords": "XSAVE, XRSTOR, AVX2, XCR0, Jinn OS, Aladdin, jhcs-rs, Esc, TLS, QEMU"
+  }
+  </script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser",
+  "description": "Implementação verificável de XSAVE/XRSTOR no Jinn OS, detecção XCR0 no JHCS e cancelamento cooperativo de fetch por Esc em QEMU gráfico.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-09T18:40:00-03:00",
+  "dateModified": "2026-12-09T18:40:00-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Compute Lab",
+    "Architecture & RFCs"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "SIMD Vectorization"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-Copy IPC"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
+    },
+    {
+      "@type": "Thing",
+      "name": "Deterministic Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "Heterogeneous Compute Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-GPU 2D Compositing"
+    },
+    {
+      "@type": "Thing",
+      "name": "L2/L3 Fast-Path Networking"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Cloudflare"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Thing",
+      "name": "Sovereign Public Infrastructure"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Siemens"
+    },
+    {
+      "@type": "Organization",
+      "name": "RISC-V International"
+    },
+    {
+      "@type": "Organization",
+      "name": "LF Edge"
+    },
+    {
+      "@type": "Organization",
+      "name": "NVIDIA"
+    },
+    {
+      "@type": "Organization",
+      "name": "Tenstorrent"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, XSAVE, AVX2, SIMD, RUST, NO_STD, JHCS, QEMU, SIMD Vectorization, Zero-Copy IPC, TLS 1.3 Cryptography, Deterministic Scheduling, W^X Memory Enforcement, FMA, Zero-GPU"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=architecture-rfcs" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1"><i data-lucide="rss" class="w-3.5 h-3.5"></i><span>RSS</span></a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">IMP-06</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">XSAVE + AVX2</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-09">09 de dezembro de 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser</h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">O commit 903b293 habilita estados estendidos no kernel; 246467b fecha a checagem XCR0 do JHCS; da16fe8 faz o compositor reportar o backend runtime. Uma execução gráfica no QEMU confirmou AVX2 e cancelamento cooperativo por Esc durante TLS.</p>
+      </div>
+
+      <section class="mt-8">
+        <h2>XSAVE no Kernel Bare-Metal</h2>
+        <p><code>src/cpu.rs</code> detecta CPUID, habilita <code>CR4.OSXSAVE</code> e escreve a máscara X87/SSE/AVX em <code>XCR0</code>. A máscara ativa observada foi <code>0x7</code>; a confirmação posterior leu <code>XCR0</code> e exigiu que todos os estados solicitados permanecessem ativos.</p>
+        <p><code>src/fpu.rs</code> passou a representar o estado de tarefa com <code>FpuState</code> de <strong>4096 bytes</strong>, alinhado a <strong>64 bytes</strong>. Quando XSAVE é confirmado, o escalonador usa <code>xsave64</code>/<code>xrstor64</code>; na ausência ou falha de verificação, continua no caminho seguro <code>fxsave64</code>/<code>fxrstor64</code>.</p>
+        <p>O salvamento centralizado em <code>src/scheduler.rs</code> cobre interrupção, IPC/direct switch e troca normal sem alterar o estado de espera inativa. A execução manteve <strong>0 bytes discrepancy</strong> no <code>test_jaha_12_integrity.py</code>.</p>
+        <p>Commits desta implementação: <strong>Jinn_Project 903b293</strong>, <strong>jhcs-rs 246467b</strong> e <strong>Aladdin da16fe8</strong>.</p>
+      </section>
+
+      <section class="mt-8">
+        <h2>Validação JHCS e Compositor Aladdin</h2>
+        <p>O commit 246467b reforçou <code>detect_avx2_fma()</code> no JHCS para exigir <code>XCR0 &amp; 0x7 == 0x7</code> no caminho no_std, além de CPUID OSXSAVE/AVX/AVX2. Assim, uma instrução AVX não é liberada apenas pela presença de bits CPUID sem confirmação do estado configurado pelo kernel.</p>
+        <p>No Aladdin, o commit da16fe8 mudou o nome do backend compositor para a detecção runtime do JHCS. O log serial real mostrou <code>[COMPOSITOR-SIMD] backend=avx2 pixels=931221 blend_us=112672</code> e outros registros do mesmo backend em 917266 e 964805 pixels.</p>
+      </section>
+
+      <section class="mt-8">
+        <h2>Esc durante Handshake HTTPS</h2>
+        <p>O teste gráfico executou QEMU TCG com <code>-cpu max -m 512M -smp 4 -device e1000</code>. O Browser abriu <code>https://jinn-os.dev.br</code>, entrou em <code>[DIAG-FLOW] TLS: Aguardando fluxo de Handshake do servidor...</code>, recebeu <code>Esc</code> e produziu:</p>
+        <pre class="bg-slate-900 border border-slate-800 rounded-lg p-4 overflow-x-auto"><code>[XSAVE] active mask=0x0000000000000007 xcr0=verified avx=avx2
+[BROWSER-INPUT-PERF] input_to_photon_us=2319
+[BROWSER-INPUT] stylesheet_prefetch_cancelled_for_pending_action
+[BROWSER-INPUT] ESC fetch_cancelled input_to_cancel_us=22349
+[BROWSER-INPUT-PERF] input_to_photon_us=24236</code></pre>
+        <p>A aplicação registrou o cancelamento cooperativo e interrompeu o prefetch da stylesheet. O valor <strong>22349 µs</strong> mede a ocorrência registrada no log; não representa p50, p95 ou p99.</p>
+      </section>
+
+      <section class="mt-8">
+        <h2>Limitações Abertas</h2>
+        <ul>
+          <li>O `cargo test` host do Aladdin não foi concluído neste ambiente GNU porque o MinGW local não encontrou <code>crt2.o</code>, <code>kernel32</code> e bibliotecas relacionadas; o build bare-metal do Jinn passou.</li>
+          <li>A <code>jinn.iso</code> gerada permaneceu fora do commit e é um artefato de build local.</li>
+          <li>A validação AVX2 foi feita em QEMU TCG com CPU max, não em hardware físico.</li>
+          <li>Ainda é necessária validação em Ryzen 5 2600G/MSI A320M-A Pro e em VirtualBox com o modelo de CPU adequado.</li>
+        </ul>
+      </section>
+
+      <section class="mt-8">
+        <h2>Usos Industriais</h2>
+        <p>IHMs embarcadas podem priorizar teclado e cancelar pré-carregamentos quando um operador muda de tela durante acesso a diagnóstico remoto. A confirmação de XCR0 evita liberar AVX2 quando o estado estendido não está íntegro no kernel.</p>
+      </section>
+
+      <section class="mt-8">
+        <h2>Usos Domésticos</h2>
+        <p>Um navegador microkernel pode interromper uma página lenta por Esc sem abandonar o compositor ou bloquear a barra de endereços. Em hardware modesto, o fallback SSE2/escalar continua disponível quando XSAVE/AVX2 não estiver verificado.</p>
+      </section>
+
+      <section class="mt-8">
+        <h2>Usos em Servidores</h2>
+        <p>Consoles web locais podem usar estados SIMD verificados para composição gráfica Ring 3 e cancelamento cooperativo de I/O. A aplicabilidade é mais adequada a telemetria e diagnóstico leve do que a substituição imediata de runtimes de servidor gerais.</p>
+      </section>
+
+      <section class="mt-8">
+        <h2>Evidência Reproduzível</h2>
+        <p>A evidência filtrada está em <a href="/assets/imp06-xsave-avx2-esc-evidence.txt">imp06-xsave-avx2-esc-evidence.txt</a>. Ela contém os marcadores XSAVE, JAHA, compositor AVX2 e cancelamento Esc usados neste artigo.</p>
+      </section>
+    </article>
+  </main>
+
+        <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=compute-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute Lab</span></a>
+          <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
+          <a href="/artigos/?eco=compute-simd" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute &amp; SIMD</span><span class="opacity-70">&bull; Heterogeneous Compute, SIMD &amp; Zero-GPU Acceleration</span></a>
+          <a href="/artigos/?eco=fastpath-ipc-net" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-cyan-950/80 border-cyan-700/70 text-cyan-300 hover:border-cyan-400"><span>IPC &amp; Redes Fast-Path</span><span class="opacity-70">&bull; Zero-Copy Ring Buffers &amp; L2/L3 Fast-Path Networking</span></a>
+          <a href="/artigos/?eco=zero-idle-efficiency" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-emerald-950/80 border-emerald-700/70 text-emerald-300 hover:border-emerald-400"><span>Zero-Idle &amp; SMP</span><span class="opacity-70">&bull; Energy-Proportional Runtime, SMP Accounting &amp; Low-Overhead Scheduling</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
+          <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Cloudflare" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Cloudflare</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
+          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+          <a href="/artigos/?q=Siemens" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Siemens</a>
+          <a href="/artigos/?q=RISC-V+International" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">RISC-V International</a>
+          <a href="/artigos/?q=LF+Edge" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">LF Edge</a>
+          <a href="/artigos/?q=NVIDIA" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">NVIDIA</a>
+          <a href="/artigos/?q=Tenstorrent" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Tenstorrent</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Visão computacional leve, inspeção em esteira e IHMs sem GPU discreta usando kernels AVX2/FMA e breakeven escalar/GPU no JHCS.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Desktop fluido e navegador nativo em PCs/laptops legados ou sem aceleração 3D via compositor Aladdin Zero-GPU.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Brokers heterogêneos (jhcs-rs) evitando penalidade PCIe em micro-lotes matriciais e pipelines mistos CPU+GPU.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+
+      <div class="my-8 not-prose"><div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div></div>
+  <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono max-w-4xl mx-auto px-6 pb-10">
+    <div class="flex items-center gap-3"><span>Jinn OS Sovereign Systems • 2026</span></div>
+    <div class="flex items-center gap-4"><a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a><a href="/feed.xml" class="text-amber-400 hover:underline">Assinar Feed</a><a href="/" class="text-slate-300 hover:text-white">Portal Principal</a></div>
+  </div>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

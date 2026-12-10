@@ -8,6 +8,36 @@
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <atom:link href="https://jinn-os.dev.br/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser</title>
+      <link>https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-imp06-xsave-avx2-cancelamento-esc-jinn-os</guid>
+      <pubDate>Wed, 09 Dec 2026 18:40:00 -0300</pubDate>
+      <description>Implementação verificável de XSAVE/XRSTOR no Jinn OS, detecção XCR0 no JHCS e cancelamento cooperativo de fetch por Esc em QEMU gráfico. [Ganho técnico: Indicadores citados no relatório: 246467b, 4096 bytes, 64 bytes, 0 bytes] [Ecossistemas &amp; Menções: AMD, Intel, Academic Systems Research Labs, Cloudflare, Industrial Automation Integrators, Sovereign Public Infrastructure, Arm, Siemens] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, XSAVE, AVX2, SIMD, RUST, NO_STD, JHCS] [Evidências visuais: IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>fastpath-ipc-net</category>
+      <category>zero-idle-efficiency</category>
+      <category>compute-lab</category>
+      <category>architecture-rfcs</category>
+      <category>SIMD Vectorization</category>
+      <category>Zero-Copy IPC</category>
+      <category>TLS 1.3 Cryptography</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS</title>
+      <link>https://jinn-os.dev.br/artigos/matriz-comparativa-multisistema-windows-linux-mcu-jinn.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-matriz-comparativa-multisistema-windows-linux-mcu-jinn</guid>
+      <pubDate>Wed, 09 Dec 2026 12:20:00 -0300</pubDate>
+      <description>Comparação técnica de 52 sistemas especificados (Windows, Linux, MCU/Arduino/RTOS, BSD e microkernels) cruzando medições locais reais com datasheets e benchmarks públicos. [Ecossistemas &amp; Menções: Academic Systems Research Labs, AMD, Arm, Red Hat, STMicroelectronics, Canonical, Intel, Siemens] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, WINDOWS, LINUX, PREEMPT_RT, MCU, ARDUINO, JHCS] [Evidências visuais: Matriz Comparativa de 52 Sistemas: Windows, Linux, MCU/RTOS, Microkernels e Jinn OS (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>microkernel-security</category>
+      <category>compute-lab</category>
+      <category>Microkernel Architecture</category>
+      <category>Deterministic Scheduling</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>Endurecimento do Jinn OS: TLS Cooperativo, SIMD no Compositor e Rede</title>
       <link>https://jinn-os.dev.br/artigos/endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede.html</link>
       <guid isPermaLink="false">jinn-os-artigo-endurecimento-jinn-os-tls-nao-bloqueante-simd-compositor-rede</guid>
@@ -651,6 +681,80 @@
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
+      <title>feat(cpu): enable XSAVE and cancel browser fetch on Esc</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/903b29319b134fc25a90d4a3c6e05956df188cb3</link>
+      <guid isPermaLink="false">903b29319b134fc25a90d4a3c6e05956df188cb3</guid>
+      <pubDate>Wed, 9 Dec 2026 18:38:11 -0300</pubDate>
+      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: feat(cpu): enable XSAVE and cancel browser fetch on Esc (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>fastpath-ipc-net</category>
+      <category>architecture-rfcs</category>
+      <category>Zero-Copy IPC</category>
+      <category>L2/L3 Fast-Path Networking</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>docs(web): expand comparison table to 52 individual system rows [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/f1f74c2776b8b623868bff11247095c52f8e0f9e</link>
+      <guid isPermaLink="false">f1f74c2776b8b623868bff11247095c52f8e0f9e</guid>
+      <pubDate>Wed, 9 Dec 2026 12:33:08 -0300</pubDate>
+      <description>docs(web): expand comparison table to 52 individual system rows [announce] [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): expand comparison table to 52 individual system rows [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>performance-lab</category>
+      <category>SIMD Vectorization</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>docs(web): expand multi-system comparison to 52 named systems with public datasheets and OSADL/Microsoft parity [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/18b1b99fd0f8f0914ffec9d30a9aa39f1067456d</link>
+      <guid isPermaLink="false">18b1b99fd0f8f0914ffec9d30a9aa39f1067456d</guid>
+      <pubDate>Wed, 9 Dec 2026 12:19:47 -0300</pubDate>
+      <description>docs(web): expand multi-system comparison to 52 named systems with public datasheets and OSADL/Microsoft parity [announce] [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): expand multi-system comparison to 52 named systems with public datasheets and OSADL/Microsoft parity [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>performance-lab</category>
+      <category>SIMD Vectorization</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>docs(web): add real host metrics and OSADL/Microsoft/Microchip parity to multi-system article [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/126102f9ebb94d5365a1359d6562ab57dc6a6fd6</link>
+      <guid isPermaLink="false">126102f9ebb94d5365a1359d6562ab57dc6a6fd6</guid>
+      <pubDate>Wed, 9 Dec 2026 11:44:08 -0300</pubDate>
+      <description>docs(web): add real host metrics and OSADL/Microsoft/Microchip parity to multi-system article [announce] [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): add real host metrics and OSADL/Microsoft/Microchip parity to multi-system article [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>performance-lab</category>
+      <category>SIMD Vectorization</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>docs(web): publish multi-system comparison matrix (Windows, Linux, MCU/RTOS, Jinn OS) [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/404ca4dbc7b7677719f890ba255ee7ad46653a97</link>
+      <guid isPermaLink="false">404ca4dbc7b7677719f890ba255ee7ad46653a97</guid>
+      <pubDate>Wed, 9 Dec 2026 11:33:06 -0300</pubDate>
+      <description>docs(web): publish multi-system comparison matrix (Windows, Linux, MCU/RTOS, Jinn OS) [announce] [Ecossistemas &amp; Menções: Red Hat, Canonical, Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): publish multi-system comparison matrix (Windows, Linux, MCU/RTOS, Jinn OS) [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>performance-lab</category>
+      <category>SIMD Vectorization</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>feat(browser,compositor,net,web): harden cooperative TLS, Aladdin SIMD and ARP/DNS/SYN [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/c4759084cd0558782dbb8e0bcab8f2c61fad2da6</link>
+      <guid isPermaLink="false">c4759084cd0558782dbb8e0bcab8f2c61fad2da6</guid>
+      <pubDate>Wed, 9 Dec 2026 00:44:30 -0300</pubDate>
+      <description>feat(browser,compositor,net,web): harden cooperative TLS, Aladdin SIMD and ARP/DNS/SYN [announce] [Ecossistemas &amp; Menções: Cloudflare, AMD, Sovereign Public Infrastructure, Akamai, Google, Huawei, RISC-V International, LF Edge] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, compute-lab, SIMD Vectorization, TLS 1.3 Cryptography, Zero-GPU 2D Compositing, L2/L3 Fast-Path Networking] [Evidências visuais: feat(browser,compositor,net,web): harden cooperative TLS, Aladdin SIMD and ARP/DNS/SYN [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>fastpath-ipc-net</category>
+      <category>compute-simd</category>
+      <category>architecture-rfcs</category>
+      <category>compute-lab</category>
+      <category>SIMD Vectorization</category>
+      <category>TLS 1.3 Cryptography</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>feat(vfs,browser,web): add atomic CRC32 persistence, /disk/private quarantine and [VFS-PERF] report [announce]</title>
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/caa1c00a7e3f31d99471734f7fd03caf1cf247e1</link>
       <guid isPermaLink="false">caa1c00a7e3f31d99471734f7fd03caf1cf247e1</guid>
@@ -693,88 +797,12 @@
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/ac864cbef1388a73a632deef2ca3dc0794fffe9d</link>
       <guid isPermaLink="false">ac864cbef1388a73a632deef2ca3dc0794fffe9d</guid>
       <pubDate>Fri, 4 Dec 2026 23:10:30 -0300</pubDate>
-      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Academic Systems Research Labs, Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: feat(browser): add QEMU perf evidence and lightweight session tabs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt;
+---END--- [Ecossistemas &amp; Menções: Academic Systems Research Labs, Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: feat(browser): add QEMU perf evidence and lightweight session tabs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
       <category>fastpath-ipc-net</category>
       <category>architecture-rfcs</category>
       <category>Zero-Copy IPC</category>
       <category>L2/L3 Fast-Path Networking</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>fix(broadcast): fix canonical URL extraction syntax error, omit empty measurable gain and add Dev.to connector</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/6e9563be9f50bcd2924e61f450e54a2df8c91231</link>
-      <guid isPermaLink="false">6e9563be9f50bcd2924e61f450e54a2df8c91231</guid>
-      <pubDate>Fri, 4 Dec 2026 21:18:25 -0300</pubDate>
-      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Canonical, Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: fix(broadcast): fix canonical URL extraction syntax error, omit empty measurable gain and add Dev.to connector (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>compute-simd</category>
-      <category>performance-lab</category>
-      <category>SIMD Vectorization</category>
-      <category>Heterogeneous Compute Scheduling</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>fix(scheduler): preserve task-list selftest pages</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/259479a359db44ebc690660e8d4697878f8fb868</link>
-      <guid isPermaLink="false">259479a359db44ebc690660e8d4697878f8fb868</guid>
-      <pubDate>Fri, 4 Dec 2026 20:57:28 -0300</pubDate>
-      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Academic Systems Research Labs, Intel, AMD, Arm, Qualcomm, Siemens, Bosch, STMicroelectronics] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, Deterministic Scheduling, Energy-Proportional Computing, SMP Per-CPU Accounting, Lazy TTL Cache Evaluation, Zero-Idle] [Evidências visuais: fix(scheduler): preserve task-list selftest pages (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>zero-idle-efficiency</category>
-      <category>performance-lab</category>
-      <category>Deterministic Scheduling</category>
-      <category>Energy-Proportional Computing</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>Merge pull request #77 from GeovaneEstanislau/wip/syndication-news-social</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/9846c524181b0e2a581b6d99449585cee42e6bfa</link>
-      <guid isPermaLink="false">9846c524181b0e2a581b6d99449585cee42e6bfa</guid>
-      <pubDate>Thu, 3 Dec 2026 22:18:15 -0300</pubDate>
-      <description>feat(syndication): add news and social distribution safeguards [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: Merge pull request #77 from GeovaneEstanislau/wip/syndication-news-social (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>compute-simd</category>
-      <category>performance-lab</category>
-      <category>SIMD Vectorization</category>
-      <category>Heterogeneous Compute Scheduling</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>feat(syndication): add news and social distribution safeguards</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/5c2206265857f95b2bb197f0b5e5626bf14684e1</link>
-      <guid isPermaLink="false">5c2206265857f95b2bb197f0b5e5626bf14684e1</guid>
-      <pubDate>Thu, 3 Dec 2026 22:08:27 -0300</pubDate>
-      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: feat(syndication): add news and social distribution safeguards (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>compute-simd</category>
-      <category>performance-lab</category>
-      <category>SIMD Vectorization</category>
-      <category>Heterogeneous Compute Scheduling</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>fix(ci): revert incomplete FAT32 simulator guards</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/ed6029f62df2c8198e6388debade2a05d8e601ec</link>
-      <guid isPermaLink="false">ed6029f62df2c8198e6388debade2a05d8e601ec</guid>
-      <pubDate>Thu, 3 Dec 2026 18:32:39 -0300</pubDate>
-      <description>Restore the host FAT32 simulator's original writable behavior; keep the Ext2 opt-in guards.
-
-Validated: diff check only. Host tests and CI remain pending.
-
-Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Industrial Automation Integrators, Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Fault-Tolerant VFS Persistence, Microkernel Architecture, W^X Memory Enforcement, Ring 3 Driver Isolation, Supply-Chain Integrity] [Evidências visuais: fix(ci): revert incomplete FAT32 simulator guards (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>microkernel-security</category>
-      <category>architecture-rfcs</category>
-      <category>Fault-Tolerant VFS Persistence</category>
-      <category>Microkernel Architecture</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>fix(vfs/ext2): disable Ext2 writes by default (explicit opt-in) and align docs</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/b8012d18f2d2ec1b2b613295dc3d16a2c5ede519</link>
-      <guid isPermaLink="false">b8012d18f2d2ec1b2b613295dc3d16a2c5ede519</guid>
-      <pubDate>Thu, 3 Dec 2026 10:36:21 -0300</pubDate>
-      <description>---END--- [Ecossistemas &amp; Menções: Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Industrial Automation Integrators, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, security-lab, W^X Memory Enforcement, Fault-Tolerant VFS Persistence, Microkernel Architecture, Ring 3 Driver Isolation] [Evidências visuais: fix(vfs/ext2): disable Ext2 writes by default (explicit opt-in) and align docs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>microkernel-security</category>
-      <category>architecture-rfcs</category>
-      <category>security-lab</category>
-      <category>W^X Memory Enforcement</category>
-      <category>Fault-Tolerant VFS Persistence</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
   </channel>
