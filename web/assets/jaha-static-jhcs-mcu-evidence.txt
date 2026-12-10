@@ -1,0 +1,83 @@
+Jinn Engineering Observatory - evidence record
+Article: arquitetura-sem-heap-static-jhcs-jaha-12-cortex-m.html
+Scope: published WIP source revisions and validation output from the implementation session.
+The serial snippets below are excerpts from executed QEMU output; temporary test logs
+were not retained after their isolated source worktrees were removed.
+
+VERIFIED SOURCE REVISIONS
+
+JHCS-RS
+Branch: wip/simd-dispatch-metrics
+Commit: 97fedb736391b663b8594ad76d81276e6e949ae3
+Changes: StaticComputeBroker and deterministic backend/items/cycle metrics.
+Validation:
+  cargo test --workspace --exclude jhcs-platform-jinn
+  cargo check -p jhcs-broker --no-default-features
+Result: both commands exited successfully.
+
+Jinn OS
+Branch: wip/jaha-jhcs-runtime-dispatch
+Commit: 54aacaf9c4f861166d809158976dbddb4b7ee2f9
+Changes: no-heap jhcs-daemon static dispatch, atomic one-syscall metric lines,
+JAHA CRC32 recovery tests, and Ring 3 syscall sandbox tests.
+Validation:
+  scripts/run.ps1 -NoRun -IsoPath jinn.iso -Smp 4
+  python scripts/test_jaha_12_integrity.py
+  python scripts/test_lapic_tickless_e2e.py
+Result: build and both QEMU test scripts exited successfully.
+
+JAHA memory-accounting excerpt:
+  [JAHA-AUDIT-MEM] Status: INVARIANT PASSED (0 bytes discrepancy)
+
+Recovery and sandbox excerpts:
+  [VFS-RECOVERY] selftest=atomic_cycles_crc32 status=ok
+  [VFS-RECOVERY] selftest=header_corruption status=ok
+  [VFS-RECOVERY] selftest=payload_corruption status=ok
+  [VFS-SEC] EACCES cap=CAP_DENY_PRIVATE_VFS path=/disk/private
+  [VFS-SEC] EACCES reason=SYSTEM_WRITE_PROTECTED path=/disk/system/jhcs_ring3_probe
+  [jhcs-test] [PASS] VFS private read blocked by capability
+  [jhcs-test] [PASS] VFS system write blocked for Ring 3
+
+One QEMU serial run of the JHCS selftests:
+  [JHCS-JINN] backend=avx2 kernel=reduce_sum_f32 items=64 elapsed_cycles=4664874 status=ok
+  [JHCS-JINN] backend=avx2 kernel=conv2d_f32 items=100 elapsed_cycles=8491433 status=ok
+  [JHCS-JINN] backend=scalar kernel=rgba_blend_over_u8 items=32 elapsed_cycles=230699 status=ok
+Cycle counts are a single QEMU observation, not a comparative benchmark.
+
+Tickless idle excerpt from test_lapic_tickless_e2e.py:
+  [IDLE 5.09s] tickless=1 | d_lapic_timer_irqs=0 | d_oneshot_arms=2 | d_pit_irq0=0
+  cpu0 idle=99.96%
+  cpu1 idle=99.89%
+  cpu2 idle=100.00%
+  cpu3 idle=100.00%
+
+Edge / Cortex-M
+Branch: wip/edge-mcu-deterministic-protocol
+Commit: 17d399288c3f0c86f1338da43042d190d1e3a8e4
+Validation:
+  cargo test --workspace --exclude jhcs-platform-jinn
+  cargo check -p jhcs-broker --no-default-features
+  cargo check -p jhcs-platform-mcu --target thumbv7em-none-eabihf
+  cargo run -p industrial-mcu-sim
+Result: all commands exited successfully; the Cortex-M target was cross-compiled,
+not executed on a physical board.
+
+Simulator excerpts:
+  tick=06 fault=SampleOutOfRange actuator=0 frame_bytes=13 backend=scalar parity=true
+  tick=07 raw=50 avg=49.75 actuator=0 frame_bytes=13 backend=scalar parity=true recovered=false
+  tick=08 raw=51 avg=50.12 actuator=-6 frame_bytes=13 backend=scalar parity=true recovered=true
+  tick=09 fault=DeadlineExceeded actuator=0 frame_bytes=13 backend=scalar parity=true
+  tick=11 raw=51 avg=49.75 actuator=12 frame_bytes=13 backend=scalar parity=true recovered=true
+A two-sample frame is 13 bytes: 7-byte header, 4-byte i16 payload, 2-byte CRC16.
+The simulator supplies deterministic synthetic cycle values; no MCU clock timing
+or physical-device throughput was measured.
+
+LIMITATIONS
+
+- The three revisions are public WIP branches. No PR objects or remote CI results
+  were available when this evidence record was prepared.
+- jhcs-test retains its legacy allocator and allocation-based compute tests; the
+  new Ring 3 sandbox probes use static path bytes.
+- Cortex-M hardware and Ryzen 5 2600G validation remain pending.
+- The idle percentages and cycle counts above are observations from QEMU runs,
+  not guarantees for other CPUs or boards.

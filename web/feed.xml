@@ -8,6 +8,36 @@
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <atom:link href="https://jinn-os.dev.br/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>Do Edge ao Microkernel: StaticComputeBroker, JAHA 1.2 e Cortex-M</title>
+      <link>https://jinn-os.dev.br/artigos/arquitetura-sem-heap-static-jhcs-jaha-12-cortex-m.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-arquitetura-sem-heap-static-jhcs-jaha-12-cortex-m</guid>
+      <pubDate>Thu, 10 Dec 2026 16:57:05 -0300</pubDate>
+      <description>Uma visão verificável do caminho sem heap entre JHCS estático, persistência JAHA 1.2 e um controlador no Cortex-M. [Ganho técnico: Indicadores citados no relatório: 0 bytes, 13 bytes] [Ecossistemas &amp; Menções: Academic Systems Research Labs, Intel, AMD, Arm, Red Hat, STMicroelectronics, RISC-V International, Cloudflare] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JHCS, JAHA 1.2, VFS, RING 3, CORTEX-M, NO_STD] [Evidências visuais: Do Edge ao Microkernel: StaticComputeBroker, JAHA 1.2 e Cortex-M (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>compute-simd</category>
+      <category>zero-idle-efficiency</category>
+      <category>compute-lab</category>
+      <category>architecture-rfcs</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>W^X Memory Enforcement</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>JHCS Multiplataforma, Simulador MCU/RTOS e Validação QEMU/VirtualBox</title>
+      <link>https://jinn-os.dev.br/artigos/jhcs-ci-multiplataforma-simulador-mcu-validacao-qemu-virtualbox.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-jhcs-ci-multiplataforma-simulador-mcu-validacao-qemu-virtualbox</guid>
+      <pubDate>Thu, 10 Dec 2026 00:55:00 -0300</pubDate>
+      <description>Resumo técnico das implementações recentes: CI multiplataforma no jhcs-rs (29 testes), simulador industrial-mcu-sim sem heap, matriz de 52 sistemas e testes em QEMU/VirtualBox. [Ganho técnico: Indicadores citados no relatório: 190,7 MB, 030,3 MB, 2.300 ns, 107.729 µs] [Ecossistemas &amp; Menções: AMD, Academic Systems Research Labs, Intel, NVIDIA, Siemens, Bosch, Industrial Automation Integrators, Arm] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, JHCS, CI, RUST, MCU, QEMU, VIRTUALBOX] [Evidências visuais: JHCS Multiplataforma, Simulador MCU/RTOS e Validação QEMU/VirtualBox (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>microkernel-security</category>
+      <category>compute-lab</category>
+      <category>Microkernel Architecture</category>
+      <category>SIMD Vectorization</category>
+      <category>Deterministic Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>IMP-06: XSAVE/AVX2 e Cancelamento Esc no Jinn Browser</title>
       <link>https://jinn-os.dev.br/artigos/imp06-xsave-avx2-cancelamento-esc-jinn-os.html</link>
       <guid isPermaLink="false">jinn-os-artigo-imp06-xsave-avx2-cancelamento-esc-jinn-os</guid>
@@ -681,6 +711,18 @@
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
+      <title>docs(web): publish JHCS multiplatform CI, MCU sim and QEMU/VirtualBox validation [announce]</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/a73d85580204e8f37db82c9a9cf7355783ee36f5</link>
+      <guid isPermaLink="false">a73d85580204e8f37db82c9a9cf7355783ee36f5</guid>
+      <pubDate>Thu, 10 Dec 2026 00:52:13 -0300</pubDate>
+      <description>docs(web): publish JHCS multiplatform CI, MCU sim and QEMU/VirtualBox validation [announce] [Ecossistemas &amp; Menções: Academic Systems Research Labs, AMD, Arm, Tenstorrent, Intel, NVIDIA, SiFive, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, compute-lab, Heterogeneous Compute Scheduling, SIMD Vectorization, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): publish JHCS multiplatform CI, MCU sim and QEMU/VirtualBox validation [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>compute-lab</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <category>SIMD Vectorization</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>feat(cpu): enable XSAVE and cancel browser fetch on Esc</title>
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/903b29319b134fc25a90d4a3c6e05956df188cb3</link>
       <guid isPermaLink="false">903b29319b134fc25a90d4a3c6e05956df188cb3</guid>
@@ -785,20 +827,8 @@
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/a36727b3e43d4db366ad27c3cd7b00f3202d3337</link>
       <guid isPermaLink="false">a36727b3e43d4db366ad27c3cd7b00f3202d3337</guid>
       <pubDate>Sat, 5 Dec 2026 00:06:42 -0300</pubDate>
-      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: fix(browser): prioritize input during fetch (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>fastpath-ipc-net</category>
-      <category>architecture-rfcs</category>
-      <category>Zero-Copy IPC</category>
-      <category>L2/L3 Fast-Path Networking</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>feat(browser): add QEMU perf evidence and lightweight session tabs</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/ac864cbef1388a73a632deef2ca3dc0794fffe9d</link>
-      <guid isPermaLink="false">ac864cbef1388a73a632deef2ca3dc0794fffe9d</guid>
-      <pubDate>Fri, 4 Dec 2026 23:10:30 -0300</pubDate>
       <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt;
----END--- [Ecossistemas &amp; Menções: Academic Systems Research Labs, Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: feat(browser): add QEMU perf evidence and lightweight session tabs (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+---END--- [Ecossistemas &amp; Menções: Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: fix(browser): prioritize input during fetch (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
       <category>fastpath-ipc-net</category>
       <category>architecture-rfcs</category>
       <category>Zero-Copy IPC</category>
