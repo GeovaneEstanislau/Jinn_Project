@@ -794,7 +794,11 @@ impl Scheduler {
             let parent_pid = if caller_pid != id { Some(caller_pid) } else { None };
             let gen = self.slot_generation[id];
 
-            let initial_caps = if path.contains("browser") || path.contains("BROWSER") {
+            let initial_caps = if path.contains("browser")
+                || path.contains("BROWSER")
+                || path.contains("jhcs-test")
+                || path.contains("JHCS-TEST")
+            {
                 crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS
             } else {
                 0
@@ -932,7 +936,11 @@ impl Scheduler {
             let parent_pid = if caller_pid != id { Some(caller_pid) } else { None };
             let gen = self.slot_generation[id];
 
-            let initial_caps = if name.contains("browser") || name.contains("BROWSER") {
+            let initial_caps = if name.contains("browser")
+                || name.contains("BROWSER")
+                || name.contains("jhcs-test")
+                || name.contains("JHCS-TEST")
+            {
                 crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS
             } else {
                 0

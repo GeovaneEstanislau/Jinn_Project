@@ -7,8 +7,8 @@
 
 use crate::vfs::{
     close, create_kernel as create, open_kernel as open, read, remove_kernel as remove,
-    rename_kernel as rename, stat_kernel as stat, sync_all, write,
-    MAX_PATH_LEN, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY, VfsError, VfsResult,
+    rename_kernel as rename, stat_kernel as stat, sync_all, write, VfsError, VfsResult,
+    MAX_PATH_LEN, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY,
 };
 
 pub const ATOMIC_MAGIC: u32 = 0x4A4E_4154; // "JNAT"
@@ -60,7 +60,9 @@ pub fn crc32(data: &[u8]) -> u32 {
 #[inline]
 fn vfs_now_us() -> u64 {
     let (secs, nanos) = crate::timer::monotonic_secs_nanos();
-    let mono_us = secs.saturating_mul(1_000_000).saturating_add((nanos as u64) / 1_000);
+    let mono_us = secs
+        .saturating_mul(1_000_000)
+        .saturating_add((nanos as u64) / 1_000);
     if mono_us > 0 {
         mono_us
     } else {
@@ -101,6 +103,14 @@ fn build_suffixed_path<'a>(
     core::str::from_utf8(&buf[..b.len() + s.len()]).map_err(|_| VfsError::InvalidPath)
 }
 
+fn remove_if_exists(path: &str) -> VfsResult<()> {
+    match stat(path) {
+        Ok(_) => remove(path),
+        Err(VfsError::NotFound) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 fn write_exact_at(path: &str, handle: u64, mut offset: u64, data: &[u8]) -> VfsResult<()> {
     let mut written = 0usize;
     while written < data.len() {
@@ -129,7 +139,7 @@ fn read_exact_at(path: &str, handle: u64, mut offset: u64, out: &mut [u8]) -> Vf
 
 fn write_framed_file(path: &str, payload: &[u8]) -> VfsResult<(u64, u64)> {
     let t0 = vfs_now_us();
-    let _ = remove(path);
+    remove_if_exists(path)?;
     create(path)?;
     let h = open(path, O_WRONLY | O_CREAT | O_TRUNC)?;
     let t_open = vfs_now_us().saturating_sub(t0);
@@ -153,12 +163,13 @@ fn write_framed_file(path: &str, payload: &[u8]) -> VfsResult<(u64, u64)> {
         write_exact_at(path, h, hdr_bytes.len() as u64, payload)?;
         Ok(())
     })();
-    let _ = close(path, h);
+    let close_result = close(path, h);
     let t_write = vfs_now_us().saturating_sub(t1);
-    if res.is_err() {
-        let _ = remove(path);
-        return Err(res.unwrap_err());
+    if let Err(error) = res {
+        remove_if_exists(path)?;
+        return Err(error);
     }
+    close_result?;
     Ok((t_open, t_write))
 }
 
@@ -172,23 +183,27 @@ pub fn atomic_write_with_crc32(path: &str, payload: &[u8]) -> VfsResult<()> {
     let (open_us, write_us) = write_framed_file(tmp_path, payload)?;
 
     let ts0 = vfs_now_us();
-    let _ = sync_all();
+    sync_all()?;
     let sync1_us = vfs_now_us().saturating_sub(ts0);
 
     let tr0 = vfs_now_us();
-    if stat(path).is_ok() {
-        let _ = remove(bak_path);
-        let _ = rename(path, bak_path);
+    match stat(path) {
+        Ok(_) => {
+            remove_if_exists(bak_path)?;
+            rename(path, bak_path)?;
+        }
+        Err(VfsError::NotFound) => {}
+        Err(error) => return Err(error),
     }
 
     if let Err(e) = rename(tmp_path, path) {
-        let _ = remove(tmp_path);
+        remove_if_exists(tmp_path)?;
         return Err(e);
     }
     let rename_us = vfs_now_us().saturating_sub(tr0);
 
     let ts1 = vfs_now_us();
-    let _ = sync_all();
+    sync_all()?;
     let sync_us = sync1_us.saturating_add(vfs_now_us().saturating_sub(ts1));
 
     crate::serial_write(b"[VFS-PERF] op=atomic_write path=");
@@ -240,7 +255,7 @@ fn read_and_verify(path: &str, out_buf: &mut [u8]) -> Result<(usize, u64, u64), 
         return Err(true);
     }
     let plen = hdr.payload_len as usize;
-    if plen > out_buf.len() || (st.size as usize) < hdr_size + plen {
+    if plen > out_buf.len() || st.size as usize != hdr_size + plen {
         let _ = close(path, h);
         return Err(true);
     }
@@ -279,7 +294,9 @@ pub fn atomic_read_with_recovery(path: &str, out_buf: &mut [u8]) -> VfsResult<us
         Err(corrupted) => {
             if corrupted {
                 let _ = remove(path);
-                crate::serial_write(b"[VFS-RECOVERY] Corrupted state file discarded (invalid CRC32/header): ");
+                crate::serial_write(
+                    b"[VFS-RECOVERY] Corrupted state file discarded (invalid CRC32/header): ",
+                );
                 crate::serial_write(path.as_bytes());
                 crate::serial_write(b"\n");
             }
@@ -288,8 +305,8 @@ pub fn atomic_read_with_recovery(path: &str, out_buf: &mut [u8]) -> VfsResult<us
             let bak_path = build_suffixed_path(path, ".bak", &mut bak_buf)?;
             match read_and_verify(bak_path, out_buf) {
                 Ok((n, open_us, verify_crc_us)) => {
-                    let _ = write_framed_file(path, &out_buf[..n]);
-                    let _ = sync_all();
+                    write_framed_file(path, &out_buf[..n])?;
+                    sync_all()?;
                     crate::serial_write(b"[VFS-RECOVERY] Restored from valid .bak: ");
                     crate::serial_write(path.as_bytes());
                     crate::serial_write(b" bytes=");
@@ -308,7 +325,9 @@ pub fn atomic_read_with_recovery(path: &str, out_buf: &mut [u8]) -> VfsResult<us
                 }
                 Err(_) => {
                     if corrupted {
-                        crate::serial_write(b"[VFS-RECOVERY] No valid .bak; continuing clean boot: ");
+                        crate::serial_write(
+                            b"[VFS-RECOVERY] No valid .bak; continuing clean boot: ",
+                        );
                         crate::serial_write(path.as_bytes());
                         crate::serial_write(b"\n");
                     }
@@ -325,48 +344,132 @@ pub fn atomic_read_with_recovery(path: &str, out_buf: &mut [u8]) -> VfsResult<us
 /// 3. Valida canonicalização e bloqueio de path traversal `[VFS-SEC] path_traversal_blocked`.
 pub fn run_vfs_transactional_selftests() -> (usize, usize) {
     let mut passed = 0usize;
-    let total = 3usize;
+    let total = 6usize;
     let test_path = "/disk/system/selftest_tx.db";
     let mut buf = [0u8; 64];
-
-    // Teste 1: Escrita transacional v1 -> v2 (gera .bak com v1)
-    let v1 = b"JINN_VFS_TX_STATE_V1";
-    let v2 = b"JINN_VFS_TX_STATE_V2";
-    if atomic_write_with_crc32(test_path, v1).is_ok()
-        && atomic_write_with_crc32(test_path, v2).is_ok()
-    {
-        if let Ok(n) = atomic_read_with_recovery(test_path, &mut buf) {
-            if n == v2.len() && &buf[..n] == v2 {
-                passed += 1;
-            }
-        }
-    }
-
-    // Teste 2: Corromper arquivo principal e validar promoção automática do .bak (v1)
-    if let Ok(fd) = open(test_path, O_WRONLY | O_TRUNC) {
-        let garbage = b"CORRUPTED_JNAT_BAD_CRC32_PAYLOAD";
-        let _ = write(test_path, fd, 0, garbage);
-        let _ = close(test_path, fd);
-        let _ = sync_all();
-    }
-    if let Ok(n) = atomic_read_with_recovery(test_path, &mut buf) {
-        if n == v1.len() && &buf[..n] == v1 {
-            passed += 1;
-        }
-    }
-    let _ = remove(test_path);
     let mut bak_buf = [0u8; MAX_PATH_LEN];
-    if let Ok(bak_p) = build_suffixed_path(test_path, ".bak", &mut bak_buf) {
-        let _ = remove(bak_p);
+    let mut tmp_buf = [0u8; MAX_PATH_LEN];
+    let bak_path = build_suffixed_path(test_path, ".bak", &mut bak_buf);
+    let tmp_path = build_suffixed_path(test_path, ".tmp", &mut tmp_buf);
+
+    let mut cycles_ok = remove_if_exists(test_path).is_ok();
+    cycles_ok &= bak_path
+        .as_ref()
+        .map(|path| remove_if_exists(path).is_ok())
+        .unwrap_or(false);
+    cycles_ok &= tmp_path
+        .as_ref()
+        .map(|path| remove_if_exists(path).is_ok())
+        .unwrap_or(false);
+
+    let mut payload = [0u8; 32];
+    for cycle in 0..4u8 {
+        for (index, byte) in payload.iter_mut().enumerate() {
+            *byte = cycle.wrapping_add(index as u8);
+        }
+        let write_ok = atomic_write_with_crc32(test_path, &payload).is_ok();
+        let read_ok = atomic_read_with_recovery(test_path, &mut buf)
+            .map(|n| {
+                n == payload.len()
+                    && &buf[..n] == &payload[..]
+                    && crc32(&buf[..n]) == crc32(&payload)
+            })
+            .unwrap_or(false);
+        let size_ok = stat(test_path)
+            .map(|st| st.size == 16 + payload.len() as u64)
+            .unwrap_or(false);
+        let tmp_absent = tmp_path
+            .as_ref()
+            .map(|path| matches!(stat(path), Err(VfsError::NotFound)))
+            .unwrap_or(false);
+        cycles_ok &= write_ok && read_ok && size_ok && tmp_absent;
+        if !cycles_ok {
+            break;
+        }
+    }
+    log_selftest_marker(b"[VFS-RECOVERY]", b"atomic_cycles_crc32", cycles_ok);
+    if cycles_ok {
+        passed += 1;
     }
 
-    // Teste 3: Canonicalização + detecção de path traversal
+    let header_backup = b"HEADER_RECOVERY_BASE";
+    let header_current = b"HEADER_RECOVERY_NEXT";
+    let header_ok = atomic_write_with_crc32(test_path, header_backup).is_ok()
+        && atomic_write_with_crc32(test_path, header_current).is_ok()
+        && overwrite_at(test_path, 0, &[0, 0, 0, 0]).is_ok()
+        && atomic_read_with_recovery(test_path, &mut buf)
+            .map(|n| n == header_backup.len() && &buf[..n] == header_backup)
+            .unwrap_or(false);
+    log_selftest_marker(b"[VFS-RECOVERY]", b"header_corruption", header_ok);
+    if header_ok {
+        passed += 1;
+    }
+
+    let payload_backup = b"PAYLOAD_RECOVERY_BASE";
+    let payload_current = b"PAYLOAD_RECOVERY_NEXT";
+    let payload_ok = atomic_write_with_crc32(test_path, payload_backup).is_ok()
+        && atomic_write_with_crc32(test_path, payload_current).is_ok()
+        && overwrite_at(test_path, 16, &[0xFF]).is_ok()
+        && atomic_read_with_recovery(test_path, &mut buf)
+            .map(|n| n == payload_backup.len() && &buf[..n] == payload_backup)
+            .unwrap_or(false);
+    log_selftest_marker(b"[VFS-RECOVERY]", b"payload_corruption", payload_ok);
+    if payload_ok {
+        passed += 1;
+    }
+
+    let private_denied =
+        crate::vfs::check_vfs_sandbox_identity("/disk/private/jaha_probe", false, 3, 1000, true)
+            == Err(VfsError::PermissionDenied);
+    log_selftest_marker(b"[VFS-SEC]", b"private_ring3_denied", private_denied);
+    if private_denied {
+        passed += 1;
+    }
+
+    let system_denied =
+        crate::vfs::check_vfs_sandbox_identity("/disk/system/jaha_probe", true, 3, 1000, false)
+            == Err(VfsError::PermissionDenied);
+    log_selftest_marker(b"[VFS-SEC]", b"system_ring3_write_denied", system_denied);
+    if system_denied {
+        passed += 1;
+    }
+
     let mut canon_buf = [0u8; MAX_PATH_LEN];
-    if let Ok(canon) = crate::vfs::canonicalize_path("/disk/browser/../private/secret.txt", &mut canon_buf) {
+    if let Ok(canon) =
+        crate::vfs::canonicalize_path("/disk/browser/../private/secret.txt", &mut canon_buf)
+    {
         if canon == "/disk/private/secret.txt" {
             passed += 1;
         }
     }
 
+    let _ = remove_if_exists(test_path);
+    if let Ok(path) = bak_path {
+        let _ = remove_if_exists(path);
+    }
+    if let Ok(path) = tmp_path {
+        let _ = remove_if_exists(path);
+    }
+
     (passed, total)
+}
+
+fn overwrite_at(path: &str, offset: u64, data: &[u8]) -> VfsResult<()> {
+    let handle = open(path, O_WRONLY)?;
+    let write_result = write_exact_at(path, handle, offset, data);
+    let close_result = close(path, handle);
+    write_result?;
+    close_result?;
+    sync_all()
+}
+
+fn log_selftest_marker(prefix: &[u8], name: &[u8], passed: bool) {
+    crate::serial_write(prefix);
+    crate::serial_write(b" selftest=");
+    crate::serial_write(name);
+    crate::serial_write(if passed {
+        b" status=ok\n"
+    } else {
+        b" status=fail\n"
+    });
 }

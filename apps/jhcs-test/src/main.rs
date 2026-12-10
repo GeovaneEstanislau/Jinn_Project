@@ -158,6 +158,55 @@ unsafe impl GlobalAlloc for SimpleHeapAllocator {
 #[global_allocator]
 static ALLOCATOR: SimpleHeapAllocator = SimpleHeapAllocator::new();
 
+fn open_vfs_test_path(path: &'static [u8], flags: u64) -> i64 {
+    // SAFETY: `path` points to static bytes mapped in this process; the syscall receives its exact length.
+    unsafe { aladdin_sdk::syscall::syscall3(15, path.as_ptr() as u64, path.len() as u64, flags) }
+}
+
+fn close_vfs_test_fd(fd: i64) {
+    // SAFETY: callers pass only a descriptor returned by the immediately preceding test open.
+    unsafe {
+        aladdin_sdk::syscall::syscall1(16, fd as u64);
+    }
+}
+
+fn unlink_vfs_test_path(path: &'static [u8]) {
+    // SAFETY: `path` points to static bytes mapped in this process; the syscall receives its exact length.
+    unsafe {
+        aladdin_sdk::syscall::syscall2(50, path.as_ptr() as u64, path.len() as u64);
+    }
+}
+
+fn test_vfs_sandbox_syscalls() {
+    const PRIVATE_PATH: &[u8] = b"/disk/private";
+    const SYSTEM_PROBE_PATH: &[u8] = b"/disk/system/jhcs_ring3_probe";
+    const EACCES: i64 = -13;
+    const OPEN_CREATE_EXCLUSIVE_WRITE: u64 = 0x0001 | 0x0040 | 0x0080;
+
+    let private_result = open_vfs_test_path(PRIVATE_PATH, 0);
+    if private_result == EACCES {
+        println("[jhcs-test] [PASS] VFS private read blocked by capability");
+    } else {
+        if private_result >= 3 {
+            close_vfs_test_fd(private_result);
+        }
+        println("[jhcs-test] [FAIL] VFS private read was not denied");
+        exit(1);
+    }
+
+    let system_result = open_vfs_test_path(SYSTEM_PROBE_PATH, OPEN_CREATE_EXCLUSIVE_WRITE);
+    if system_result == EACCES {
+        println("[jhcs-test] [PASS] VFS system write blocked for Ring 3");
+    } else {
+        if system_result >= 3 {
+            close_vfs_test_fd(system_result);
+            unlink_vfs_test_path(SYSTEM_PROBE_PATH);
+        }
+        println("[jhcs-test] [FAIL] VFS system write was not denied");
+        exit(1);
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
     println("[jhcs-test] ==================================================");
@@ -170,6 +219,7 @@ pub extern "C" fn _start() -> ! {
     let mut broker = ComputeBroker::new().with_policy(DispatchPolicy::PreferSimd);
 
     println("[jhcs-test] Plataforma e ComputeBroker inicializados.");
+    test_vfs_sandbox_syscalls();
 
     // ── Teste 1: MatMul 8x8 SSE2 SIMD ─────────────────────────────────────────
     {

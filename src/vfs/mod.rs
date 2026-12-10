@@ -139,26 +139,65 @@ fn path_matches_zone(canon_path: &str, zone: &str) -> bool {
 /// Enforça em Ring 0 a política de capacidades do VFS:
 /// 1. Processos com `CAP_DENY_PRIVATE_VFS` (ex.: `browser.elf`) recebem `-EACCES` em `/disk/private`;
 /// 2. `/disk/system/` bloqueia escrita arbitrária por processos não privilegiados (`pid != 0 && uid != 0`).
-pub fn check_vfs_sandbox(canon_path: &str, write_intent: bool) -> VfsResult<()> {
+#[derive(Clone, Copy)]
+enum VfsSandboxViolation {
+    PrivateDenied,
+    SystemWriteProtected,
+}
+
+fn vfs_sandbox_violation(
+    canon_path: &str,
+    write_intent: bool,
+    pid: usize,
+    uid: u32,
+    deny_private: bool,
+) -> Option<VfsSandboxViolation> {
     if path_matches_zone(canon_path, "/disk/private") {
-        if crate::scheduler::current_has_deny_cap(crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS) {
+        if deny_private {
+            return Some(VfsSandboxViolation::PrivateDenied);
+        }
+    }
+    if write_intent && path_matches_zone(canon_path, "/disk/system") && pid != 0 && uid != 0 {
+        return Some(VfsSandboxViolation::SystemWriteProtected);
+    }
+    None
+}
+
+pub(crate) fn check_vfs_sandbox_identity(
+    canon_path: &str,
+    write_intent: bool,
+    pid: usize,
+    uid: u32,
+    deny_private: bool,
+) -> VfsResult<()> {
+    if vfs_sandbox_violation(canon_path, write_intent, pid, uid, deny_private).is_some() {
+        Err(VfsError::PermissionDenied)
+    } else {
+        Ok(())
+    }
+}
+
+pub fn check_vfs_sandbox(canon_path: &str, write_intent: bool) -> VfsResult<()> {
+    let pid = crate::scheduler::current_pid();
+    let (uid, _) = crate::scheduler::current_uid_gid();
+    let deny_private = crate::scheduler::current_has_deny_cap(
+        crate::drivers::device_manager::CAP_DENY_PRIVATE_VFS,
+    );
+    match vfs_sandbox_violation(canon_path, write_intent, pid, uid, deny_private) {
+        Some(VfsSandboxViolation::PrivateDenied) => {
             crate::serial_write(b"[VFS-SEC] EACCES cap=CAP_DENY_PRIVATE_VFS path=");
             crate::serial_write(canon_path.as_bytes());
             crate::serial_write(b"\n");
-            return Err(VfsError::PermissionDenied);
+            Err(VfsError::PermissionDenied)
         }
-    }
-    if write_intent && path_matches_zone(canon_path, "/disk/system") {
-        let pid = crate::scheduler::current_pid();
-        let (uid, _) = crate::scheduler::current_uid_gid();
-        if pid != 0 && uid != 0 {
+        Some(VfsSandboxViolation::SystemWriteProtected) => {
             crate::serial_write(b"[VFS-SEC] EACCES reason=SYSTEM_WRITE_PROTECTED path=");
             crate::serial_write(canon_path.as_bytes());
             crate::serial_write(b"\n");
-            return Err(VfsError::PermissionDenied);
+            Err(VfsError::PermissionDenied)
         }
+        None => Ok(()),
     }
-    Ok(())
 }
 
 pub const MAX_MOUNTS:    usize = 8;

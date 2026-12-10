@@ -7,8 +7,7 @@ import sys
 def main():
     log_file = "qemu_jaha_12_integrity.log"
     if os.path.exists(log_file):
-        try: os.remove(log_file)
-        except: pass
+        os.remove(log_file)
 
     qemu_bin = r"C:\Program Files\qemu\qemu-system-x86_64.exe"
     if not os.path.exists(qemu_bin):
@@ -18,13 +17,14 @@ def main():
     port = 5595
     qemu_cmd = [
         qemu_bin,
+        "-cpu", "max",
         "-boot", "order=d",
         "-cdrom", "jinn.iso",
         "-drive", "file=disk.img,format=raw,index=0,media=disk",
         "-netdev", "user,id=net0",
-        "-device", "virtio-net-pci,netdev=net0",
-        "-m", "256M",
-        "-smp", "1",
+        "-device", "e1000,netdev=net0",
+        "-m", "512M",
+        "-smp", "4",
         "-display", "none",
         "-serial", f"file:{log_file}",
         "-monitor", f"tcp:127.0.0.1:{port},server,nowait"
@@ -33,7 +33,7 @@ def main():
     print("================================================================================")
     print(" JAHA 1.2 — TESTE AUTOMATIZADO DE INTEGRIDADE, RECONCILIACAO E REPRODUTIBILIDADE")
     print("================================================================================")
-    print("[1/5] Iniciando QEMU (256 MB RAM / 1 vCPU / Legacy Profile)...")
+    print("[1/5] Iniciando QEMU (512 MB RAM / 4 vCPU / CPU max / e1000)...")
     proc = subprocess.Popen(qemu_cmd)
 
     s = None
@@ -109,10 +109,42 @@ def main():
         print(f"  {l}")
 
     passed = any("INVARIANT PASSED (0 bytes discrepancy)" in l for l in lines)
-    if passed:
-        print("\n[RESULTADO] SUCESSO: Invariante de contabilidade de memoria validada (0 discrepancia)!")
-    else:
-        print("\n[RESULTADO] AVISO: Linha de invariante nao detectada textualmente no log serial.")
+    if not passed:
+        print("\n[FAIL] Invariante JAHA de memoria (0 bytes discrepancy) nao detectada.")
+        sys.exit(1)
+
+    required_markers = (
+        "[VFS-RECOVERY] selftest=atomic_cycles_crc32 status=ok",
+        "[VFS-RECOVERY] selftest=header_corruption status=ok",
+        "[VFS-RECOVERY] selftest=payload_corruption status=ok",
+        "[VFS-SEC] selftest=private_ring3_denied status=ok",
+        "[VFS-SEC] selftest=system_ring3_write_denied status=ok",
+    )
+    missing = [marker for marker in required_markers if not any(marker in line for line in lines)]
+    if missing:
+        for marker in missing:
+            print(f"[FAIL] Marcador serial ausente: {marker}")
+        sys.exit(1)
+
+    required_kernels = ("reduce_sum_f32", "conv2d_f32", "rgba_blend_over_u8")
+    malformed_metrics = [
+        kernel
+        for kernel in required_kernels
+        if not any(
+            line.startswith("[JHCS-JINN] backend=")
+            and f" kernel={kernel} " in line
+            and " items=" in line
+            and " elapsed_cycles=" in line
+            and line.endswith("status=ok")
+            for line in lines
+        )
+    ]
+    if malformed_metrics:
+        for kernel in malformed_metrics:
+            print(f"[FAIL] Telemetria JHCS ausente ou malformada: {kernel}")
+        sys.exit(1)
+
+    print("\n[RESULTADO] SUCESSO: JAHA (0 bytes discrepancy), recuperacao CRC32, sandbox VFS e telemetria JHCS passaram.")
 
 if __name__ == "__main__":
     main()
