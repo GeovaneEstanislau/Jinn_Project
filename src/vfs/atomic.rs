@@ -338,13 +338,48 @@ pub fn atomic_read_with_recovery(path: &str, out_buf: &mut [u8]) -> VfsResult<us
     }
 }
 
-/// Autoteste determinístico no boot:
-/// 1. Grava `/disk/system/selftest_tx.db` v1 e v2 (rotacionando v1 -> `.bak`);
-/// 2. Corrompe o arquivo primário e valida recuperação automática `[VFS-RECOVERY]` para v1;
-/// 3. Valida canonicalização e bloqueio de path traversal `[VFS-SEC] path_traversal_blocked`.
+/// Autoteste determinístico no boot de recuperação transacional e políticas do VFS.
+/// Os testes de recuperação que usam `/disk/system` são pulados sem disco ATA.
 pub fn run_vfs_transactional_selftests() -> (usize, usize) {
     let mut passed = 0usize;
-    let total = 6usize;
+    let disk_present = crate::vfs::ata_disk_present();
+    let total = if disk_present { 6 } else { 3 };
+    if disk_present {
+        passed += run_disk_backed_recovery_selftests();
+    } else {
+        crate::serial_write(b"[VFS-RECOVERY] disk_backed_selftests=PULADO (sem disco)\n");
+    }
+
+    let private_denied =
+        crate::vfs::check_vfs_sandbox_identity("/disk/private/jaha_probe", false, 3, 1000, true)
+            == Err(VfsError::PermissionDenied);
+    log_selftest_marker(b"[VFS-SEC]", b"private_ring3_denied", private_denied);
+    if private_denied {
+        passed += 1;
+    }
+
+    let system_denied =
+        crate::vfs::check_vfs_sandbox_identity("/disk/system/jaha_probe", true, 3, 1000, false)
+            == Err(VfsError::PermissionDenied);
+    log_selftest_marker(b"[VFS-SEC]", b"system_ring3_write_denied", system_denied);
+    if system_denied {
+        passed += 1;
+    }
+
+    let mut canon_buf = [0u8; MAX_PATH_LEN];
+    if let Ok(canon) =
+        crate::vfs::canonicalize_path("/disk/browser/../private/secret.txt", &mut canon_buf)
+    {
+        if canon == "/disk/private/secret.txt" {
+            passed += 1;
+        }
+    }
+
+    (passed, total)
+}
+
+fn run_disk_backed_recovery_selftests() -> usize {
+    let mut passed = 0usize;
     let test_path = "/disk/system/selftest_tx.db";
     let mut buf = [0u8; 64];
     let mut bak_buf = [0u8; MAX_PATH_LEN];
@@ -418,31 +453,6 @@ pub fn run_vfs_transactional_selftests() -> (usize, usize) {
         passed += 1;
     }
 
-    let private_denied =
-        crate::vfs::check_vfs_sandbox_identity("/disk/private/jaha_probe", false, 3, 1000, true)
-            == Err(VfsError::PermissionDenied);
-    log_selftest_marker(b"[VFS-SEC]", b"private_ring3_denied", private_denied);
-    if private_denied {
-        passed += 1;
-    }
-
-    let system_denied =
-        crate::vfs::check_vfs_sandbox_identity("/disk/system/jaha_probe", true, 3, 1000, false)
-            == Err(VfsError::PermissionDenied);
-    log_selftest_marker(b"[VFS-SEC]", b"system_ring3_write_denied", system_denied);
-    if system_denied {
-        passed += 1;
-    }
-
-    let mut canon_buf = [0u8; MAX_PATH_LEN];
-    if let Ok(canon) =
-        crate::vfs::canonicalize_path("/disk/browser/../private/secret.txt", &mut canon_buf)
-    {
-        if canon == "/disk/private/secret.txt" {
-            passed += 1;
-        }
-    }
-
     let _ = remove_if_exists(test_path);
     if let Ok(path) = bak_path {
         let _ = remove_if_exists(path);
@@ -451,7 +461,7 @@ pub fn run_vfs_transactional_selftests() -> (usize, usize) {
         let _ = remove_if_exists(path);
     }
 
-    (passed, total)
+    passed
 }
 
 fn overwrite_at(path: &str, offset: u64, data: &[u8]) -> VfsResult<()> {

@@ -1025,25 +1025,24 @@ pub fn run_posix_permission_selftests() -> (usize, usize) {
     (passed, total)
 }
 
-/// Suíte de testes FAT32; retorna `None` quando nenhum disco ATA está presente.
-pub fn run_fat32_mkdir_persistence_selftests() -> Option<(usize, usize)> {
-    let mut disk_present = false;
+/// Retorna se algum dos quatro dispositivos ATA identificados é um disco.
+pub fn ata_disk_present() -> bool {
     for drive in 0..4u8 {
         match crate::drivers::ide::identify(drive) {
             Ok(info) if !info.is_atapi && info.sectors_lba28 > 0 => {
-                disk_present = true;
-                break;
+                return true;
             }
             Ok(info) if info.is_atapi => {}
             Err(crate::drivers::ide::ERR_NO_DEVICE) => {}
-            Ok(_) | Err(_) => {
-                disk_present = true;
-                break;
-            }
+            Ok(_) | Err(_) => return true,
         }
     }
+    false
+}
 
-    if !disk_present {
+/// Suíte de testes FAT32; retorna `None` quando nenhum disco ATA está presente.
+pub fn run_fat32_mkdir_persistence_selftests() -> Option<(usize, usize)> {
+    if !ata_disk_present() {
         return None;
     }
 
