@@ -332,8 +332,27 @@ def main():
             print(txt_j[end_t1:])
             raise RuntimeError("jhcs-test nao concluiu em 25s")
         for line in txt_j[end_t1:].splitlines():
-            if "Test 8c" in line or "[PERCPU-DELTA]" in line:
+            if (
+                "Test 8c" in line
+                or "[PERCPU-DELTA]" in line
+                or "VFS private read blocked by capability" in line
+                or "VFS system write blocked for Ring 3" in line
+                or "[VFS-SEC] EACCES" in line
+            ):
                 print(" ", line)
+        required_vfs_checks = (
+            "[jhcs-test] [PASS] VFS private read blocked by capability",
+            "[jhcs-test] [PASS] VFS system write blocked for Ring 3",
+            "[VFS-SEC] EACCES cap=CAP_DENY_PRIVATE_VFS path=/disk/private",
+            "[VFS-SEC] EACCES reason=SYSTEM_WRITE_PROTECTED path=/disk/system/jhcs_ring3_probe",
+        )
+        missing_vfs_checks = [
+            marker for marker in required_vfs_checks if marker not in txt_j[end_t1:]
+        ]
+        if missing_vfs_checks:
+            raise RuntimeError(
+                "VFS sandbox Ring 3 checks missing: " + ", ".join(missing_vfs_checks)
+            )
 
         print(f"\n[TEST 3] Validando wakeup imediato por evento externo NIC IRQ (http://10.0.2.2:{http_port}/)...")
         cur_off = len(read_log(log_file))

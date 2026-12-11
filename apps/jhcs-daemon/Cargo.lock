@@ -7,15 +7,9 @@ name = "aladdin-sdk"
 version = "0.1.0"
 
 [[package]]
-name = "jhcs-backend-cpu"
-version = "0.1.0"
-dependencies = [
- "jhcs-core",
-]
-
-[[package]]
 name = "jhcs-backend-simd"
 version = "0.1.0"
+source = "git+https://github.com/GeovaneEstanislau/jhcs-rs.git?rev=97fedb736391b663b8594ad76d81276e6e949ae3#97fedb736391b663b8594ad76d81276e6e949ae3"
 dependencies = [
  "jhcs-core",
 ]
@@ -23,8 +17,8 @@ dependencies = [
 [[package]]
 name = "jhcs-broker"
 version = "0.1.0"
+source = "git+https://github.com/GeovaneEstanislau/jhcs-rs.git?rev=97fedb736391b663b8594ad76d81276e6e949ae3#97fedb736391b663b8594ad76d81276e6e949ae3"
 dependencies = [
- "jhcs-backend-cpu",
  "jhcs-backend-simd",
  "jhcs-core",
 ]
@@ -32,30 +26,13 @@ dependencies = [
 [[package]]
 name = "jhcs-core"
 version = "0.1.0"
+source = "git+https://github.com/GeovaneEstanislau/jhcs-rs.git?rev=97fedb736391b663b8594ad76d81276e6e949ae3#97fedb736391b663b8594ad76d81276e6e949ae3"
 
 [[package]]
 name = "jhcs-daemon"
 version = "0.1.0"
 dependencies = [
  "aladdin-sdk",
- "jhcs-backend-cpu",
  "jhcs-backend-simd",
  "jhcs-broker",
- "jhcs-core",
- "jhcs-platform-jinn",
-]
-
-[[package]]
-name = "jhcs-platform"
-version = "0.1.0"
-dependencies = [
- "jhcs-core",
-]
-
-[[package]]
-name = "jhcs-platform-jinn"
-version = "0.1.0"
-dependencies = [
- "jhcs-core",
- "jhcs-platform",
 ]

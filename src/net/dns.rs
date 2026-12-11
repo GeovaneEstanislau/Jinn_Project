@@ -198,9 +198,6 @@ impl DnsCacheTable {
                 if entry.expires_at_tick == 0 || current_tick < entry.expires_at_tick {
                     entry.hits = entry.hits.saturating_add(1);
                     entry.last_used_tick = current_tick;
-                    if entry.ttl_secs > 0 {
-                        entry.expires_at_tick = current_tick.saturating_add((entry.ttl_secs as u64).saturating_mul(100));
-                    }
                     return Some(entry.ipv4);
                 }
                 return None;
