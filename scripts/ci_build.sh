@@ -26,7 +26,7 @@ checkout_pinned \
 checkout_pinned \
     "https://github.com/GeovaneEstanislau/jhcs-rs.git" \
     "$ROOT/../jhcs-rs" \
-    "91addd183264bcd92e9c3f884ab60898abead595"
+    "246467bc9647dbddf366c852b2be723ef7cb4cbb"
 checkout_pinned \
     "https://github.com/limine-bootloader/limine.git" \
     "$ROOT/limine" \
