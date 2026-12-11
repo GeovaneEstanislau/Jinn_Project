@@ -85,6 +85,40 @@ python scripts\test_jaha_12_integrity.py
 
 ---
 
+## Quick start (virtual machine only)
+
+> [!CAUTION]
+> **Jinn OS is alpha software and has not been validated on real hardware.** Use it only in an isolated virtual machine. Do not attach disks, SSDs, or ATA devices containing real data: the kernel runs write autotests against attached disks.
+
+### QEMU
+
+```powershell
+$env:PATH = "C:\Users\Geovane\.cargo\bin;C:\Program Files\qemu;" + $env:PATH
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run.ps1 -NoRun
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" `
+  -m 512M -smp 4 -accel tcg `
+  -boot order=d -cdrom jinn.iso `
+  -drive file=disk.img,format=raw,index=0,media=disk `
+  -device e1000 -netdev user,id=net0 `
+  -serial file:serial.log
+```
+
+Use a disposable copy of the project-generated `disk.img`. Never use `-drive` with a physical disk or a virtual disk containing personal data.
+
+### VirtualBox
+
+1. Create a test-only VM: **Linux/Other Linux 64-bit**, 512 MB RAM, and 4 virtual CPUs.
+2. Attach `jinn.iso` as optical media. Do not enable host folder sharing.
+3. For the example disk, use a disposable copy of `disk.img` as a SATA or IDE attachment; never attach a physical disk.
+4. Use NAT networking and select an Intel 82540EM/e1000 network adapter when available.
+5. Boot only with the ISO and keep the VM disconnected from persistent storage containing real data.
+
+## AI-assisted development
+
+AI agents may prepare or review changes in this repository. They do not replace human review or the CI chain: changes must pass the applicable boot-gate scenarios A-C, layout/claims validation, GNU build, and tests before merge. No credentials, secrets, or broadcast configuration are managed by agents.
+
+<meta name="evidence" content=".github/workflows/boot-qemu.yml,.github/workflows/ci.yml,scripts/ci_qemu_boot.py,docs/DISTRIBUTION.md">
+
 ## Licensing & Governance
 
 **`Jinn_Project`** adopts dual licensing ([`LICENSE`](LICENSE)):

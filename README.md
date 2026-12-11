@@ -85,6 +85,40 @@ python scripts\test_jaha_12_integrity.py
 
 ---
 
+## Início rápido (somente máquina virtual)
+
+> [!CAUTION]
+> **Jinn OS é alpha e ainda não foi validado em hardware real.** Use apenas uma máquina virtual isolada. Não anexe discos, SSDs ou dispositivos ATA que contenham dados reais: o kernel executa autotestes de escrita em discos anexados.
+
+### QEMU
+
+```powershell
+$env:PATH = "C:\Users\Geovane\.cargo\bin;C:\Program Files\qemu;" + $env:PATH
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run.ps1 -NoRun
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" `
+  -m 512M -smp 4 -accel tcg `
+  -boot order=d -cdrom jinn.iso `
+  -drive file=disk.img,format=raw,index=0,media=disk `
+  -device e1000 -netdev user,id=net0 `
+  -serial file:serial.log
+```
+
+Use uma cópia descartável de `disk.img` criada pelo projeto. Não use `-drive` com um disco físico ou virtual que contenha dados pessoais.
+
+### VirtualBox
+
+1. Crie uma VM apenas para teste: **Linux/Other Linux 64-bit**, 512 MB de RAM e 4 CPUs virtuais.
+2. Anexe `jinn.iso` como mídia óptica. Não habilite compartilhamentos com o host.
+3. Para o disco de exemplo, crie uma cópia descartável de `disk.img` e anexe-a como SATA ou IDE; não selecione um disco físico.
+4. Configure rede NAT e adapte o modelo da NIC para Intel/82540EM/e1000 quando disponível.
+5. Inicie pela ISO e mantenha a VM desconectada de storage persistente com dados reais.
+
+## Desenvolvimento assistido por IA
+
+Alterações neste repositório podem ser preparadas ou revisadas por agentes de IA. Esses agentes não substituem revisão humana nem a cadeia de CI: código precisa passar pelos cenários A-C do boot gate, layout/claims, build GNU e testes aplicáveis antes do merge. Nenhuma credencial, secret ou configuração de broadcast é gerenciada por agentes.
+
+<meta name="evidence" content=".github/workflows/boot-qemu.yml,.github/workflows/ci.yml,scripts/ci_qemu_boot.py,docs/DISTRIBUTION.md">
+
 ## Licenciamento e Governança
 
 O **`Jinn_Project`** segue o modelo de **Duplo Licenciamento** ([`LICENSE`](LICENSE)):
