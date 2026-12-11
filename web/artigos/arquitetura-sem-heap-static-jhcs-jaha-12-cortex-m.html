@@ -216,17 +216,20 @@
           continua separado; não se afirma que todas as APIs de JHCS sejam sem heap.
         </p>
         <p>
-          No daemon Ring 3 do Jinn, o allocator de 4 MiB foi removido e substituído por um
-          allocator que rejeita alocações. Os logs de telemetria são compostos em buffer fixo e
-          enviados em uma syscall de escrita por linha. Em uma execução QEMU observada, a redução
-          e a convolução escolheram AVX2; o blend de 32 itens escolheu scalar:
+          No daemon Ring 3 do Jinn, o <code>NoHeapAllocator</code> retorna ponteiro nulo para
+          alocações; o caminho de scratch usado pelo broker é estático. Os logs de telemetria são
+          compostos em buffer fixo e enviados em uma syscall de escrita por linha. Em uma execução
+          QEMU observada, a redução e a convolução escolheram AVX2; o blend de 32 itens escolheu
+          scalar:
         </p>
         <pre><code>[JHCS-JINN] backend=avx2 kernel=reduce_sum_f32 items=64 elapsed_cycles=4664874 status=ok
 [JHCS-JINN] backend=avx2 kernel=conv2d_f32 items=100 elapsed_cycles=8491433 status=ok
 [JHCS-JINN] backend=scalar kernel=rgba_blend_over_u8 items=32 elapsed_cycles=230699 status=ok</code></pre>
         <p>
           Esses ciclos são valores de uma execução, não uma comparação de performance entre
-          backends. O teste de workspace e o build sem features default do broker passaram.
+          backends. O teste de workspace e o build sem features default do broker passaram. As
+          três crates de biblioteca foram publicadas como <code>0.1.0</code>; o daemon do Jinn
+          ainda fixa suas dependências JHCS em uma revisão Git, não no índice do crates.io.
         </p>
       </section>
 
@@ -314,9 +317,9 @@
       <section>
         <h2>Limitações e próximos passos</h2>
         <ul>
-          <li>As branches WIP foram publicadas, mas PRs e checks remotos ainda não estavam concluídos na preparação deste artigo.</li>
+          <li>As alterações JHCS e Jinn citadas foram integradas nas respectivas branches principais; os resultados de CI do PR #84 validaram os quatro cenários QEMU, incluindo o caso sem disco.</li>
           <li><code>jhcs-test</code> mantém alocações do heap em testes legados; as novas probes de sandbox usam caminhos estáticos.</li>
-          <li>Validação física em placas Cortex-M e no Ryzen 5 2600G ainda está pendente.</li>
+          <li>Não houve validação em placa Cortex-M nem em um Ryzen 5 2600G físico.</li>
           <li>O simulador não substitui calibração do contador de ciclos, análise de worst-case execution time ou validação de segurança do sistema de controle.</li>
         </ul>
         <p>

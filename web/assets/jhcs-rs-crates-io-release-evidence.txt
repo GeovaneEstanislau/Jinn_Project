@@ -1,0 +1,41 @@
+Jinn Engineering Observatory - evidence record
+Article: jhcs-rs-apache-2-0-preparacao-crates-io-edge-mcu.html
+Checked: 2026-12-10
+
+CRATES.IO
+Public GET requests to the crates.io API returned HTTP 200. Each listed 0.1.0
+version is not yanked and the corresponding JHCS manifest declares Apache-2.0:
+  https://crates.io/api/v1/crates/jhcs-core
+  https://crates.io/api/v1/crates/jhcs-backend-cpu
+  https://crates.io/api/v1/crates/jhcs-backend-simd
+
+JHCS-RS SOURCE AND VALIDATION
+Main revision: 91addd1, including pull requests #2 (StaticComputeBroker and
+dispatch metrics) and #3 (deterministic MCU protocol).
+The implementation-session evidence records successful execution of:
+  cargo test --workspace --exclude jhcs-platform-jinn
+  cargo check -p jhcs-broker --no-default-features
+  cargo check -p jhcs-platform-mcu --target thumbv7em-none-eabihf
+  cargo run -p industrial-mcu-sim
+The MCU target was cross-compiled and the simulator was run; no physical board
+was used.
+
+JINN OS INTEGRATION
+PR #85 merged at 8091c31; PR #84 merged at 49bf318. The final PR #84 run had
+14/14 checks pass, including four QEMU scenarios. DNS passed 15/15 in every
+scenario. The three disk-attached scenarios passed FAT32 5/5; the no-disk
+scenario explicitly skipped only disk-dependent VFS/FAT32 checks.
+PR #84 also corrected DNS cache TTL handling and made the no-disk test outcome
+explicit. References:
+  https://github.com/GeovaneEstanislau/Jinn_Project/pull/85
+  https://github.com/GeovaneEstanislau/Jinn_Project/pull/84
+
+The current apps/jhcs-daemon/Cargo.toml pins jhcs-broker and jhcs-backend-simd
+to Git revision 97fedb736391b663b8594ad76d81276e6e949ae3. The daemon therefore
+uses Git dependencies rather than resolving these packages through crates.io.
+The three published packages do not include jhcs-broker.
+
+LIMITS
+QEMU cycle counts are observations from individual runs, not comparative
+benchmarks. The MCU simulator uses synthetic cycle values; no MCU timing,
+physical-device throughput, or worst-case execution time was measured.

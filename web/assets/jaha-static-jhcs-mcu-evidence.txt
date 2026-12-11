@@ -1,22 +1,28 @@
 Jinn Engineering Observatory - evidence record
 Article: arquitetura-sem-heap-static-jhcs-jaha-12-cortex-m.html
-Scope: published WIP source revisions and validation output from the implementation session.
+Scope: merged source revisions, public crate listings, and recorded validation output.
 The serial snippets below are excerpts from executed QEMU output; temporary test logs
 were not retained after their isolated source worktrees were removed.
 
 VERIFIED SOURCE REVISIONS
 
 JHCS-RS
-Branch: wip/simd-dispatch-metrics
+Merged branch: wip/simd-dispatch-metrics
 Commit: 97fedb736391b663b8594ad76d81276e6e949ae3
 Changes: StaticComputeBroker and deterministic backend/items/cycle metrics.
 Validation:
   cargo test --workspace --exclude jhcs-platform-jinn
   cargo check -p jhcs-broker --no-default-features
 Result: both commands exited successfully.
+Integration: pull requests #2 and #3 are included in jhcs-rs main at 91addd1.
+
+Published crates (crates.io API checked 2026-12-10):
+  jhcs-core 0.1.0, Apache-2.0: HTTP 200, not yanked
+  jhcs-backend-cpu 0.1.0, Apache-2.0: HTTP 200, not yanked
+  jhcs-backend-simd 0.1.0, Apache-2.0: HTTP 200, not yanked
 
 Jinn OS
-Branch: wip/jaha-jhcs-runtime-dispatch
+Merged branch: wip/jaha-jhcs-runtime-dispatch
 Commit: 54aacaf9c4f861166d809158976dbddb4b7ee2f9
 Changes: no-heap jhcs-daemon static dispatch, atomic one-syscall metric lines,
 JAHA CRC32 recovery tests, and Ring 3 syscall sandbox tests.
@@ -25,6 +31,14 @@ Validation:
   python scripts/test_jaha_12_integrity.py
   python scripts/test_lapic_tickless_e2e.py
 Result: build and both QEMU test scripts exited successfully.
+Integration: PR #85 was merged at 8091c31 and PR #84 at 49bf318. The final PR #84
+run completed 14/14 checks, including all four QEMU scenarios. Its no-disk scenario
+reports disk-dependent VFS/FAT32 checks as skipped; the three disk scenarios pass
+FAT32 5/5, and DNS passes 15/15 in all four scenarios. PR #84 also corrected the
+DNS cache TTL and made the no-disk skip explicit.
+Current dependency note: apps/jhcs-daemon/Cargo.toml pins jhcs-broker and
+jhcs-backend-simd to Git revision 97fedb736391b663b8594ad76d81276e6e949ae3;
+the daemon is not yet consuming those dependencies from the crates.io index.
 
 JAHA memory-accounting excerpt:
   [JAHA-AUDIT-MEM] Status: INVARIANT PASSED (0 bytes discrepancy)
@@ -52,7 +66,7 @@ Tickless idle excerpt from test_lapic_tickless_e2e.py:
   cpu3 idle=100.00%
 
 Edge / Cortex-M
-Branch: wip/edge-mcu-deterministic-protocol
+Merged branch: wip/edge-mcu-deterministic-protocol
 Commit: 17d399288c3f0c86f1338da43042d190d1e3a8e4
 Validation:
   cargo test --workspace --exclude jhcs-platform-jinn
@@ -74,10 +88,10 @@ or physical-device throughput was measured.
 
 LIMITATIONS
 
-- The three revisions are public WIP branches. No PR objects or remote CI results
-  were available when this evidence record was prepared.
+- The QEMU observations and simulator output are specific to those runs; they do not
+  establish physical-device throughput or worst-case execution time.
 - jhcs-test retains its legacy allocator and allocation-based compute tests; the
   new Ring 3 sandbox probes use static path bytes.
-- Cortex-M hardware and Ryzen 5 2600G validation remain pending.
+- Cortex-M hardware and Ryzen 5 2600G physical validation were not performed.
 - The idle percentages and cycle counts above are observations from QEMU runs,
   not guarantees for other CPUs or boards.
