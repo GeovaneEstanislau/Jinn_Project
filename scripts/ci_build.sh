@@ -22,11 +22,11 @@ checkout_pinned() {
 checkout_pinned \
     "https://github.com/GeovaneEstanislau/Aladdin.git" \
     "$ROOT/../Aladdin" \
-    "c758decc99a25daa0ed888c41fbecb9ed7ad0f5a"
+    "da16fe899c8dcc2eb23dbec4531808022d169969"
 checkout_pinned \
     "https://github.com/GeovaneEstanislau/jhcs-rs.git" \
     "$ROOT/../jhcs-rs" \
-    "1f02000b6cd9b0a7817e0f3f8cc6ec860fe6a7b2"
+    "91addd183264bcd92e9c3f884ab60898abead595"
 checkout_pinned \
     "https://github.com/limine-bootloader/limine.git" \
     "$ROOT/limine" \
