@@ -10,32 +10,18 @@
 #![no_std]
 #![no_main]
 
-extern crate alloc;
-
 use core::alloc::{GlobalAlloc, Layout};
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::fmt::{self, Write as FmtWrite};
 
 use aladdin_sdk::console::{print, print_num, println};
 use aladdin_sdk::ipc::{ipc_recv_blocking, ipc_send, shm_get_vaddr, Message};
 use aladdin_sdk::process::{exit, getpid};
 use aladdin_sdk::time::sleep;
 
-use jhcs_broker::dispatcher::ComputeBroker;
-use jhcs_broker::policy::DispatchPolicy;
-use jhcs_core::buffer::BufferSet;
-use jhcs_core::capabilities::{BackendKind, ComputeRequirements, ParallelismClass};
-use jhcs_core::task::{ComputeTask, TaskId, OP_MATMUL, OP_REDUCE_SUM, OP_VECTOR_ADD};
-use jhcs_platform_jinn::JinnPlatformAdapter;
-use jhcs_backend_simd::ops::{alpha_blend_rgba_batch_simd, box_blur_rgba_simd};
+use jhcs_backend_simd::ops::{box_blur_rgba_simd, DispatchBackend, DispatchMetrics};
+use jhcs_broker::StaticComputeBroker;
 
-// ── Allocator de Heap em Espaço de Usuário (.bss) ─────────────────────────────
-// 4 MiB alocados na seção .bss da tarefa (0 bytes na imagem ELF em disco).
-// Suporta alinhamento de até 64 bytes para operações SIMD.
-const HEAP_SIZE: usize = 4 * 1024 * 1024;
-static mut HEAP_MEMORY: [u8; HEAP_SIZE] = [0u8; HEAP_SIZE];
-
-const MIN_ALIGN: usize = 64;
-
+// ── Scratch estático em espaço de usuário (.bss) ──────────────────────────────
 #[repr(C, align(64))]
 struct StaticScratchBuffer {
     buf_a: [f32; 1024],
@@ -49,134 +35,23 @@ static mut STATIC_SCRATCH: StaticScratchBuffer = StaticScratchBuffer {
     buf_c: [0.0f32; 1024],
 };
 
-#[repr(C)]
-struct FreeNode {
-    size: usize,
-    next: *mut FreeNode,
-}
+struct NoHeapAllocator;
 
-struct SimpleHeapAllocator {
-    offset: AtomicUsize,
-    free_list: core::cell::UnsafeCell<*mut FreeNode>,
-    lock: AtomicBool,
-}
-
-unsafe impl Sync for SimpleHeapAllocator {}
-
-impl SimpleHeapAllocator {
-    const fn new() -> Self {
-        Self {
-            offset: AtomicUsize::new(0),
-            free_list: core::cell::UnsafeCell::new(core::ptr::null_mut()),
-            lock: AtomicBool::new(false),
-        }
-    }
-
-    fn acquire(&self) {
-        while self
-            .lock
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            core::hint::spin_loop();
-        }
-    }
-
-    fn release(&self) {
-        self.lock.store(false, Ordering::Release);
-    }
-
-    unsafe fn try_alloc_free_list(&self, layout: Layout) -> *mut u8 {
-        let align = layout.align().max(MIN_ALIGN);
-        let size = (layout.size() + MIN_ALIGN - 1) & !(MIN_ALIGN - 1);
-
-        let head = &mut *self.free_list.get();
-        let mut prev: *mut *mut FreeNode = head as *mut _;
-        let mut cur = *head;
-
-        while !cur.is_null() {
-            let node_size = (*cur).size;
-            let addr = cur as usize;
-            let aligned_start = (addr + align - 1) & !(align - 1);
-            let wasted = aligned_start - addr;
-
-            if node_size >= wasted + size {
-                let remaining = node_size - wasted - size;
-                *prev = (*cur).next;
-
-                if remaining >= core::mem::size_of::<FreeNode>() {
-                    let leftover = (aligned_start + size) as *mut FreeNode;
-                    (*leftover).size = remaining;
-                    (*leftover).next = *prev;
-                    *prev = leftover;
-                }
-
-                return aligned_start as *mut u8;
-            }
-
-            prev = &mut (*cur).next as *mut _;
-            cur = (*cur).next;
-        }
-
+// SAFETY: alloc always fails, so this allocator never creates a pointer requiring deallocation.
+unsafe impl GlobalAlloc for NoHeapAllocator {
+    unsafe fn alloc(&self, _layout: Layout) -> *mut u8 {
         core::ptr::null_mut()
     }
 
-    unsafe fn alloc_bump(&self, layout: Layout) -> *mut u8 {
-        let align = layout.align().max(MIN_ALIGN);
-        let size = layout.size();
-        let current = self.offset.load(Ordering::Relaxed);
-        let aligned = (current + align - 1) & !(align - 1);
-        let next = aligned + size;
-
-        if next > HEAP_SIZE {
-            println("[jhcs-daemon] [OOM] Heap esgotado!");
-            return core::ptr::null_mut();
-        }
-
-        self.offset.store(next, Ordering::Relaxed);
-        let base = core::ptr::addr_of_mut!(HEAP_MEMORY) as *mut u8;
-        base.add(aligned)
-    }
-}
-
-unsafe impl GlobalAlloc for SimpleHeapAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        self.acquire();
-        let ptr = {
-            let from_free = self.try_alloc_free_list(layout);
-            if !from_free.is_null() {
-                from_free
-            } else {
-                self.alloc_bump(layout)
-            }
-        };
-        self.release();
-        ptr
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        if ptr.is_null() {
-            return;
-        }
-        self.acquire();
-        let size = (layout.size() + MIN_ALIGN - 1) & !(MIN_ALIGN - 1);
-        let node = ptr as *mut FreeNode;
-        (*node).size = size.max(core::mem::size_of::<FreeNode>());
-
-        let head = &mut *self.free_list.get();
-        (*node).next = *head;
-        *head = node;
-
-        self.release();
-    }
+    unsafe fn dealloc(&self, _ptr: *mut u8, _layout: Layout) {}
 }
 
 #[global_allocator]
-static ALLOCATOR: SimpleHeapAllocator = SimpleHeapAllocator::new();
+static NO_HEAP_ALLOCATOR: NoHeapAllocator = NoHeapAllocator;
 
 // ── Protocolo IPC JHCS ────────────────────────────────────────────────────────
 
-pub const TAG_JHCS_REQ: u32 = 0x4A484353;  // 'JHCS'
+pub const TAG_JHCS_REQ: u32 = 0x4A484353; // 'JHCS'
 pub const TAG_JHCS_RESP: u32 = 0x4A484352; // 'JHCR'
 
 pub const REQ_OP_MATMUL: u32 = 1;
@@ -190,13 +65,13 @@ pub const REQ_OP_SHUTDOWN: u32 = 0xFF;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct JhcsIpcRequest {
-    pub magic: u32,             // 0x4A484353
-    pub op: u32,                // REQ_OP_*
-    pub shm_handle: u32,        // Handle JDA Shmem ou 0 para inline
-    pub m: u32,                 // Dimensão M / comprimento do vetor
-    pub k: u32,                 // Dimensão K
-    pub n: u32,                 // Dimensão N
-    pub flags: u32,             // Flags de política (ex: prefer SIMD)
+    pub magic: u32,            // 0x4A484353
+    pub op: u32,               // REQ_OP_*
+    pub shm_handle: u32,       // Handle JDA Shmem ou 0 para inline
+    pub m: u32,                // Dimensão M / comprimento do vetor
+    pub k: u32,                // Dimensão K
+    pub n: u32,                // Dimensão N
+    pub flags: u32,            // Flags de política (ex: prefer SIMD)
     pub inline_data: [f32; 9], // Parâmetros/dados curtos inline (36 bytes)
 }
 
@@ -226,13 +101,10 @@ pub extern "C" fn _start() -> ! {
     print_num(getpid());
     println("");
 
-    // 1. Inicializa o Adapter de Plataforma nativo do Jinn OS e o Broker
-    let _platform = JinnPlatformAdapter::new();
-    let mut broker = ComputeBroker::new().with_policy(DispatchPolicy::ZeroGpuOptimized);
-
-    println("[jhcs-daemon] ComputeBroker inicializado com sucesso.");
-    println("[jhcs-daemon] Politica de Despacho: ZeroGpuOptimized (SIMD / Custo-Zero Ativo)");
-    println("[jhcs-daemon] Suporte Vetorial: runtime detectado via CPUID/XCR0 (SSE2/AVX2)");
+    let broker = StaticComputeBroker::new();
+    println("[jhcs-daemon] StaticComputeBroker sem heap inicializado.");
+    println("[jhcs-daemon] Despacho runtime CPUID/XCR0 com fallback SSE2/scalar.");
+    run_kernel_telemetry_selftests(&broker);
     println("[jhcs-daemon] Modo Zero-Idle Ativado: Aguardando requisicoes IPC...");
 
     let mut msg = Message::zero();
@@ -244,7 +116,7 @@ pub extern "C" fn _start() -> ! {
             Ok(true) => {
                 if msg.tag == TAG_JHCS_REQ {
                     tasks_served = tasks_served.wrapping_add(1);
-                    handle_ipc_request(&mut broker, &msg, tasks_served);
+                    handle_ipc_request(&broker, &msg, tasks_served);
                 }
             }
             Ok(false) => {
@@ -261,7 +133,106 @@ pub extern "C" fn _start() -> ! {
     }
 }
 
-fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
+fn run_kernel_telemetry_selftests(broker: &StaticComputeBroker) {
+    let reduction_input = [1.0_f32; 64];
+    let (sum, reduction_metrics) = broker.reduce_sum_f32(&reduction_input);
+    print_dispatch_metrics(
+        "reduce_sum_f32",
+        reduction_metrics,
+        if sum == 64.0 { "ok" } else { "error" },
+    );
+
+    let conv_input = [1.0_f32; 12 * 12];
+    let conv_kernel = [1.0_f32; 3 * 3];
+    let mut conv_output = [0.0_f32; 10 * 10];
+    let conv_metrics = broker.conv2d_f32(&conv_input, 12, 12, &conv_kernel, 3, 3, &mut conv_output);
+    print_dispatch_metrics(
+        "conv2d_f32",
+        conv_metrics,
+        if conv_output.iter().all(|value| *value == 9.0) {
+            "ok"
+        } else {
+            "error"
+        },
+    );
+
+    let destination = [0_u8; 128];
+    let source = [0_u8; 128];
+    let mut output = [0_u8; 128];
+    match broker.rgba_blend_over_u8(&destination, &source, &mut output) {
+        Ok(metrics) => print_dispatch_metrics(
+            "rgba_blend_over_u8",
+            metrics,
+            if output == destination { "ok" } else { "error" },
+        ),
+        Err(_) => {
+            println("[JHCS-JINN] backend=scalar kernel=rgba_blend_over_u8 items=32 status=error")
+        }
+    }
+}
+
+struct StackLogLine {
+    bytes: [u8; 160],
+    len: usize,
+}
+
+impl FmtWrite for StackLogLine {
+    fn write_str(&mut self, value: &str) -> fmt::Result {
+        let end = self.len.checked_add(value.len()).ok_or(fmt::Error)?;
+        if end > self.bytes.len() {
+            return Err(fmt::Error);
+        }
+        self.bytes[self.len..end].copy_from_slice(value.as_bytes());
+        self.len = end;
+        Ok(())
+    }
+}
+
+fn print_dispatch_metrics(kernel: &str, metrics: DispatchMetrics, status: &str) {
+    let mut line = StackLogLine {
+        bytes: [0; 160],
+        len: 0,
+    };
+    let result = if let Some(cycles) = metrics.elapsed_cycles {
+        core::write!(
+            &mut line,
+            "[JHCS-JINN] backend={} kernel={} items={} elapsed_cycles={} status={}\n",
+            metrics.backend.as_str(),
+            kernel,
+            metrics.items,
+            cycles,
+            status
+        )
+    } else {
+        core::write!(
+            &mut line,
+            "[JHCS-JINN] backend={} kernel={} items={} elapsed_cycles=unavailable status={}\n",
+            metrics.backend.as_str(),
+            kernel,
+            metrics.items,
+            status
+        )
+    };
+    if result.is_err() {
+        println("[JHCS-JINN] status=log_format_error");
+        return;
+    }
+
+    match core::str::from_utf8(&line.bytes[..line.len]) {
+        Ok(message) => print(message),
+        Err(_) => println("[JHCS-JINN] status=log_encoding_error"),
+    }
+}
+
+fn backend_code(backend: DispatchBackend) -> u32 {
+    if backend == DispatchBackend::Scalar {
+        1
+    } else {
+        2
+    }
+}
+
+fn handle_ipc_request(broker: &StaticComputeBroker, msg: &Message, req_idx: u64) {
     if core::mem::size_of::<JhcsIpcRequest>() > msg.payload.len() {
         return;
     }
@@ -287,7 +258,7 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
     match req.op {
         REQ_OP_PING_TELEMETRY => {
             resp.status = 0;
-            resp.backend = if broker.simd_backend().has_sse() { 2 } else { 1 };
+            resp.backend = backend_code(broker.preferred_backend());
             resp.result_val = req_idx as f32;
             resp.processed_elements = 0;
             print("[jhcs-daemon] [TELEMETRY] Ping atendido para PID ");
@@ -315,28 +286,22 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
                     let b = unsafe { core::slice::from_raw_parts(ptr_b, total_b) };
                     let c = unsafe { core::slice::from_raw_parts_mut(ptr_c, total_c) };
 
-                    let task = ComputeTask::new(
-                        TaskId::new(req_idx),
-                        OP_MATMUL,
-                        BufferSet::new(),
-                        BufferSet::new(),
-                    )
-                    .with_requirements(ComputeRequirements {
-                        min_memory_bytes: (total_a + total_b + total_c) * 4,
-                        parallelism: ParallelismClass::Vectorized128,
-                        precision: jhcs_core::buffer::Precision::Float32,
-                        allow_fallback: true,
-                    });
-
-                    let outcome = broker.execute_matmul(&task, a, b, c, m, k, n);
-                    resp.backend = match outcome.executed_by {
-                        BackendKind::CpuSimd => 2,
-                        BackendKind::CpuScalar => 1,
-                        _ => 0,
-                    };
+                    match broker.matmul_f32(a, b, c, m, k, n) {
+                        Ok(metrics) => {
+                            resp.backend = backend_code(metrics.backend);
+                            print_dispatch_metrics("matmul_f32", metrics, "ok");
+                            resp.result_val = if !c.is_empty() {
+                                c[0] + c[c.len() - 1]
+                            } else {
+                                0.0
+                            };
+                        }
+                        Err(_) => {
+                            resp.status = -22;
+                            resp.result_val = 0.0;
+                        }
+                    }
                     resp.processed_elements = total_c as u32;
-                    // Checksum dos cantos
-                    resp.result_val = if !c.is_empty() { c[0] + c[c.len() - 1] } else { 0.0 };
                 } else {
                     resp.status = -1; // EFAULT
                 }
@@ -350,31 +315,35 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
                 let total_c = (m * n).min(1024);
 
                 let scratch = unsafe { &mut *core::ptr::addr_of_mut!(STATIC_SCRATCH) };
-                for val in scratch.buf_a[..total_a].iter_mut() { *val = 1.0f32; }
-                for val in scratch.buf_b[..total_b].iter_mut() { *val = 2.0f32; }
-                for val in scratch.buf_c[..total_c].iter_mut() { *val = 0.0f32; }
+                for val in scratch.buf_a[..total_a].iter_mut() {
+                    *val = 1.0f32;
+                }
+                for val in scratch.buf_b[..total_b].iter_mut() {
+                    *val = 2.0f32;
+                }
+                for val in scratch.buf_c[..total_c].iter_mut() {
+                    *val = 0.0f32;
+                }
 
-                let task = ComputeTask::new(
-                    TaskId::new(req_idx),
-                    OP_MATMUL,
-                    BufferSet::new(),
-                    BufferSet::new(),
-                )
-                .with_requirements(ComputeRequirements {
-                    min_memory_bytes: 0,
-                    parallelism: ParallelismClass::Vectorized128,
-                    precision: jhcs_core::buffer::Precision::Float32,
-                    allow_fallback: true,
-                });
-
-                let outcome = broker.execute_matmul(&task, &scratch.buf_a[..total_a], &scratch.buf_b[..total_b], &mut scratch.buf_c[..total_c], m, k, n);
-                resp.backend = match outcome.executed_by {
-                    BackendKind::CpuSimd => 2,
-                    BackendKind::CpuScalar => 1,
-                    _ => 0,
-                };
+                match broker.matmul_f32(
+                    &scratch.buf_a[..total_a],
+                    &scratch.buf_b[..total_b],
+                    &mut scratch.buf_c[..total_c],
+                    m,
+                    k,
+                    n,
+                ) {
+                    Ok(metrics) => {
+                        resp.backend = backend_code(metrics.backend);
+                        print_dispatch_metrics("matmul_f32", metrics, "ok");
+                        resp.result_val = scratch.buf_c[0];
+                    }
+                    Err(_) => {
+                        resp.status = -22;
+                        resp.result_val = 0.0;
+                    }
+                }
                 resp.processed_elements = total_c as u32;
-                resp.result_val = scratch.buf_c[0];
             }
 
             print("[jhcs-daemon] [MATMUL] Executado ");
@@ -391,28 +360,27 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
         REQ_OP_VECTOR_ADD => {
             let len = (req.m as usize).max(4).min(1024);
             let scratch = unsafe { &mut *core::ptr::addr_of_mut!(STATIC_SCRATCH) };
-            for val in scratch.buf_a[..len].iter_mut() { *val = req.inline_data[0]; }
-            for val in scratch.buf_b[..len].iter_mut() { *val = req.inline_data[1]; }
-            for val in scratch.buf_c[..len].iter_mut() { *val = 0.0f32; }
+            for val in scratch.buf_a[..len].iter_mut() {
+                *val = req.inline_data[0];
+            }
+            for val in scratch.buf_b[..len].iter_mut() {
+                *val = req.inline_data[1];
+            }
+            for val in scratch.buf_c[..len].iter_mut() {
+                *val = 0.0f32;
+            }
 
-            let task = ComputeTask::new(
-                TaskId::new(req_idx),
-                OP_VECTOR_ADD,
-                BufferSet::new(),
-                BufferSet::new(),
-            )
-            .with_requirements(ComputeRequirements {
-                min_memory_bytes: 0,
-                parallelism: ParallelismClass::Vectorized128,
-                precision: jhcs_core::buffer::Precision::Float32,
-                allow_fallback: true,
-            });
-
-            let outcome = broker.execute_vector_add(&task, &scratch.buf_a[..len], &scratch.buf_b[..len], &mut scratch.buf_c[..len]);
-            resp.backend = match outcome.executed_by {
-                BackendKind::CpuSimd => 2,
-                _ => 1,
-            };
+            match broker.vector_add_f32(
+                &scratch.buf_a[..len],
+                &scratch.buf_b[..len],
+                &mut scratch.buf_c[..len],
+            ) {
+                Ok(metrics) => {
+                    resp.backend = backend_code(metrics.backend);
+                    print_dispatch_metrics("vector_add_f32", metrics, "ok");
+                }
+                Err(_) => resp.status = -22,
+            }
             resp.processed_elements = len as u32;
             resp.result_val = scratch.buf_c[0];
 
@@ -427,19 +395,9 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
             let len = (req.m as usize).min(9);
             let slice = &req.inline_data[..len];
 
-            let task = ComputeTask::new(
-                TaskId::new(req_idx),
-                OP_REDUCE_SUM,
-                BufferSet::new(),
-                BufferSet::new(),
-            );
-
-            let mut sum = 0.0f32;
-            let outcome = broker.execute_reduce_sum(&task, slice, &mut sum);
-            resp.backend = match outcome.executed_by {
-                BackendKind::CpuSimd => 2,
-                _ => 1,
-            };
+            let (sum, metrics) = broker.reduce_sum_f32(slice);
+            resp.backend = backend_code(metrics.backend);
+            print_dispatch_metrics("reduce_sum_f32", metrics, "ok");
             resp.processed_elements = len as u32;
             resp.result_val = sum;
 
@@ -466,9 +424,18 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
 
                     box_blur_rgba_simd(src, dst, scratch, w, h, radius);
 
-                    resp.backend = 2; // Simd
+                    resp.backend = backend_code(DispatchBackend::Scalar);
                     resp.processed_elements = total_px as u32;
                     resp.result_val = if !dst.is_empty() { dst[0] as f32 } else { 0.0 };
+                    print_dispatch_metrics(
+                        "box_blur_rgba",
+                        DispatchMetrics {
+                            backend: DispatchBackend::Scalar,
+                            items: total_px,
+                            elapsed_cycles: None,
+                        },
+                        "ok",
+                    );
 
                     print("[jhcs-daemon] [BLUR_ACRYLIC] Zero-Copy Shmem ");
                     print_num(w as u64);
@@ -495,9 +462,9 @@ fn handle_ipc_request(broker: &mut ComputeBroker, msg: &Message, req_idx: u64) {
                     let dst = unsafe { core::slice::from_raw_parts_mut(ptr_dst, len) };
                     let src = unsafe { core::slice::from_raw_parts(ptr_src, len) };
 
-                    alpha_blend_rgba_batch_simd(dst, src, len);
-
-                    resp.backend = 2; // Simd
+                    let metrics = broker.alpha_blend_rgba_batch(dst, src, len);
+                    resp.backend = backend_code(metrics.backend);
+                    print_dispatch_metrics("alpha_blend_rgba_batch", metrics, "ok");
                     resp.processed_elements = len as u32;
                     resp.result_val = if !dst.is_empty() { dst[0] as f32 } else { 0.0 };
                 } else {
