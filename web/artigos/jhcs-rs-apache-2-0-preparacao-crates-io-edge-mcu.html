@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JHCS-RS no crates.io: Apache-2.0, SIMD e Cortex-M — Jinn OS</title>
+  <meta name="description" content="Registro da publicação das crates JHCS 0.1.0, da integração por revisão Git no daemon do Jinn e da validação cruzada e simulada do protocolo Cortex-M.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jhcs-rs-apache-2-0-preparacao-crates-io-edge-mcu.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jhcs-rs-apache-2-0-preparacao-crates-io-edge-mcu.html">
+  <meta property="og:title" content="JHCS-RS no crates.io: Apache-2.0, SIMD e Cortex-M">
+  <meta property="og:description" content="Registro da publicação das crates JHCS 0.1.0, da integração por revisão Git no daemon do Jinn e da validação cruzada e simulada do protocolo Cortex-M.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="JHCS-RS no crates.io: Apache-2.0, SIMD e Cortex-M">
+  <meta name="twitter:description" content="Registro da publicação das crates JHCS 0.1.0, da integração por revisão Git no daemon do Jinn e da validação cruzada e simulada do protocolo Cortex-M.">
+  <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
+  <meta name="article:tag" content="JHCS-RS, crates.io, Apache-2.0, SIMD, Ring 3, Cortex-M, no_std">
+  <meta name="article:published_time" content="2026-12-10T23:05:13-03:00">
+  <meta name="status" content="published">
+  <meta name="publish" content="true">
+  <meta name="summary_short" content="As três crates JHCS 0.1.0 foram publicadas sob Apache-2.0; o Jinn integra o broker por revisão Git e valida o daemon, enquanto a implementação Cortex-M foi compilada e simulada, sem placa física.">
+  <meta name="evidence" content="web/assets/jhcs-rs-crates-io-release-evidence.txt">
+  <!-- broadcast:
+  publish: true
+  summary_short: "As três crates JHCS 0.1.0 foram publicadas sob Apache-2.0; o Jinn integra o broker por revisão Git e valida o daemon, enquanto a implementação Cortex-M foi compilada e simulada, sem placa física."
+  evidence: [web/assets/jhcs-rs-crates-io-release-evidence.txt]
+  status: published
+  -->
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "JHCS-RS no crates.io: Apache-2.0, SIMD e Cortex-M",
+  "description": "Registro da publicação das crates JHCS 0.1.0, da integração por revisão Git no daemon do Jinn e da validação cruzada e simulada do protocolo Cortex-M.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-10T23:05:13-03:00",
+  "dateModified": "2026-12-10T23:05:13-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Compute Lab",
+    "Security Lab"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/jhcs-rs-apache-2-0-preparacao-crates-io-edge-mcu.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "SIMD Vectorization"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "Heterogeneous Compute Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "Three-Tier DNS Resolution"
+    },
+    {
+      "@type": "Thing",
+      "name": "Fault-Tolerant VFS Persistence"
+    },
+    {
+      "@type": "Thing",
+      "name": "Zero-GPU 2D Compositing"
+    },
+    {
+      "@type": "Thing",
+      "name": "Workload Efficiency"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Cloudflare"
+    },
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
+    {
+      "@type": "Organization",
+      "name": "Siemens"
+    },
+    {
+      "@type": "Organization",
+      "name": "RISC-V International"
+    },
+    {
+      "@type": "Organization",
+      "name": "LF Edge"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    },
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Organization",
+      "name": "NVIDIA"
+    },
+    {
+      "@type": "Organization",
+      "name": "Tenstorrent"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, JHCS-RS, CRATES.IO, APACHE-2.0, SIMD, RING 3, CORTEX-M, NO_STD, Microkernel Architecture, SIMD Vectorization, W^X Memory Enforcement, Heterogeneous Compute Scheduling, Three-Tier DNS Resolution, JHCS, AVX2"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+      <a href="/artigos/?lab=architecture-rfcs" class="flex items-center gap-2 hover:text-cyan-400 transition-colors text-xs font-mono">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-cyan-400"></i>
+        <span>Observatory • Jinn OS</span>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-mono">
+        <a href="/feed.xml" target="_blank" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>RSS</span>
+        </a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-white">GitHub: Jinn_Project</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+    <article class="prose prose-invert prose-cyan max-w-none">
+      <div class="space-y-3 border-b border-slate-800 pb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">Compute Lab</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">JHCS • crates.io • Cortex-M</span>
+          <span class="text-slate-500">&bull;</span>
+          <time datetime="2026-12-10">10 de dezembro de 2026</time>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          JHCS-RS no crates.io: Apache-2.0, SIMD e Cortex-M
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+          As crates 0.1.0 chegaram ao crates.io. Este registro separa a publicação das bibliotecas, o pin Git usado pelo daemon do Jinn e a validação do protocolo MCU, sem extrapolar os resultados de QEMU e simulação.
+        </p>
+      </div>
+
+
+<section>
+  <h2>Crates publicadas</h2>
+  <p>As três bibliotecas abaixo estão listadas publicamente no crates.io na versão <code>0.1.0</code> e declaram Apache-2.0:</p>
+  <ul>
+    <li><a href="https://crates.io/crates/jhcs-core"><code>jhcs-core</code></a>: tipos e contratos centrais do JHCS.</li>
+    <li><a href="https://crates.io/crates/jhcs-backend-cpu"><code>jhcs-backend-cpu</code></a>: backend escalar para operações do projeto.</li>
+    <li><a href="https://crates.io/crates/jhcs-backend-simd"><code>jhcs-backend-simd</code></a>: despacho SIMD com fallback escalar, incluindo caminho escalar explícito para <code>x86_64-unknown-none</code>.</li>
+  </ul>
+  <p>As respostas públicas da API do crates.io para as três crates indicaram a versão <code>0.1.0</code> sem marcação de yank. A publicação não significa que todas as crates do workspace foram publicadas: <code>jhcs-broker</code> não faz parte desses três pacotes.</p>
+</section>
+<section>
+  <h2>Integração atual com o Jinn OS</h2>
+  <p>O daemon Ring 3 do Jinn usa <code>StaticComputeBroker</code>, buffers de scratch estáticos e um <code>NoHeapAllocator</code> cuja alocação retorna ponteiro nulo. O daemon declara backend escalar e SIMD SSE2 no caminho documentado.</p>
+  <p>Há uma distinção importante de distribuição: <code>apps/jhcs-daemon/Cargo.toml</code> fixa <code>jhcs-broker</code> e <code>jhcs-backend-simd</code> na revisão Git <code>97fedb736391b663b8594ad76d81276e6e949ae3</code>. Portanto, a integração atual do daemon não resolve essas dependências pelo índice do crates.io.</p>
+  <p>Após a correção de DNS e dos testes dependentes de disco, o PR <a href="https://github.com/GeovaneEstanislau/Jinn_Project/pull/84">#84</a> terminou com 14/14 checks aprovados, incluindo quatro cenários QEMU. DNS passou 15/15 nos quatro cenários; os três com disco passaram FAT32 5/5, e o cenário sem disco explicitou o skip apenas para as verificações que precisam do dispositivo.</p>
+</section>
+<section>
+  <h2>Alvo Cortex-M e limites da evidência</h2>
+  <p>O workspace JHCS inclui <code>jhcs-platform-mcu</code>. O alvo <code>thumbv7em-none-eabihf</code> foi compilado e o simulador industrial foi executado. O frame descrito no protocolo tem 13 bytes: cabeçalho de 7 bytes, duas amostras <code>i16</code> totalizando 4 bytes e CRC16 de 2 bytes.</p>
+  <p>Essa validação não foi feita em uma placa física. Os ciclos do simulador são sintéticos; os valores de ciclos observados em QEMU também são registros de execuções individuais, não benchmarks comparativos nem garantias para outros equipamentos. O artigo <a href="/artigos/arquitetura-sem-heap-static-jhcs-jaha-12-cortex-m.html">Do Edge ao Microkernel</a> reúne os detalhes do protocolo, da persistência JAHA e dos testes de isolamento.</p>
+</section>
+<section>
+  <h2>Referências e estado</h2>
+  <p>O JHCS permanece em versão <code>0.1.0</code>. A evidência registra os endpoints consultados, revisões integradas, comandos de validação e limites conhecidos; não afirma que houve ensaio físico nem medição de desempenho comparativa.</p>
+  <p>Consulte o <a href="/assets/jhcs-rs-crates-io-release-evidence.txt">registro de evidências</a>, o <a href="https://github.com/GeovaneEstanislau/jhcs-rs">repositório JHCS-RS</a> e os PRs do <a href="https://github.com/GeovaneEstanislau/Jinn_Project/pull/85">Jinn #85</a> e <a href="https://github.com/GeovaneEstanislau/Jinn_Project/pull/84">Jinn #84</a>.</p>
+</section>
+
+    </article>
+
+          <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=compute-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute Lab</span></a>
+          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
+          <a href="/artigos/?eco=compute-simd" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-purple-950/80 border-purple-700/70 text-purple-300 hover:border-purple-400"><span>Compute &amp; SIMD</span><span class="opacity-70">&bull; Heterogeneous Compute, SIMD &amp; Zero-GPU Acceleration</span></a>
+          <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
+          <a href="/artigos/?eco=zero-idle-efficiency" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-emerald-950/80 border-emerald-700/70 text-emerald-300 hover:border-emerald-400"><span>Zero-Idle &amp; SMP</span><span class="opacity-70">&bull; Energy-Proportional Runtime, SMP Accounting &amp; Low-Overhead Scheduling</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
+          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+          <a href="/artigos/?q=Cloudflare" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Cloudflare</a>
+          <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
+          <a href="/artigos/?q=Siemens" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Siemens</a>
+          <a href="/artigos/?q=RISC-V+International" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">RISC-V International</a>
+          <a href="/artigos/?q=LF+Edge" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">LF Edge</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=NVIDIA" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">NVIDIA</a>
+          <a href="/artigos/?q=Tenstorrent" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Tenstorrent</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Visão computacional leve, inspeção em esteira e IHMs sem GPU discreta usando kernels AVX2/FMA e breakeven escalar/GPU no JHCS.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Desktop fluido e navegador nativo em PCs/laptops legados ou sem aceleração 3D via compositor Aladdin Zero-GPU.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Brokers heterogêneos (jhcs-rs) evitando penalidade PCIe em micro-lotes matriciais e pipelines mistos CPU+GPU.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+
+      <!-- Google News Reader Revenue Manager (CTA Inline Final) -->
+    <div class="my-8 not-prose">
+      <div rrm-inline-cta="ebff73fc-a104-4f02-ba1c-c82621940c9f"></div>
+    </div>
+
+    <!-- Rodapé do Artigo -->
+    <div class="border-t border-slate-800 mt-16 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Jinn OS Sovereign Systems • 2026</span>
+        <a href="http://validator.w3.org/feed/check.cgi?url=https%3A//jinn-os.dev.br/rss.xml"><img src="/valid-rss-rogers.png" alt="[Valid RSS]" title="Validate my RSS feed" style="height: 15px;" /></a>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/artigos/" class="text-cyan-400 hover:underline">Central de Artigos</a>
+        <a href="/feed.xml" class="text-amber-400 hover:underline flex items-center gap-1">
+          <i data-lucide="rss" class="w-3.5 h-3.5"></i>
+          <span>Assinar Feed</span>
+        </a>
+        <a href="/" class="text-slate-300 hover:text-white">Portal Principal</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>
