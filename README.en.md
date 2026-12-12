@@ -93,7 +93,7 @@ python scripts\test_jaha_12_integrity.py
 ### QEMU
 
 ```powershell
-$env:PATH = "C:\Users\Geovane\.cargo\bin;C:\Program Files\qemu;" + $env:PATH
+$env:PATH = "$env:USERPROFILE\.cargo\bin;C:\Program Files\qemu;" + $env:PATH
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run.ps1 -NoRun
 & "C:\Program Files\qemu\qemu-system-x86_64.exe" `
   -m 512M -smp 4 -accel tcg `

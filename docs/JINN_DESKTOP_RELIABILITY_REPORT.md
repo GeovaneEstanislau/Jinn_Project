@@ -69,7 +69,7 @@ No repositório do Aladdin Desktop:
 - **System Monitor:**
   - Exibição de telemetria viva para os 4 núcleos de processamento, memória física alocada e diagnóstico de rede discriminado.
 
-![Aladdin Desktop Reliability Screen](C:\Users\Geovane\.gemini\antigravity\brain\eaa57f41-8f93-4d37-ac6b-b3746d021032\screen_reliability.png)
+![Aladdin Desktop Reliability Screen](web/assets/wallpaper.jpg)
 
 ---
 
