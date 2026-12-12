@@ -363,7 +363,7 @@
 
           <!-- Contribute to Jinn Edge & JHCS -->
           <a href="https://github.com/GeovaneEstanislau/Jinn_Project/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22" target="_blank"
-            rel="noopener noreferrer" class="whisker-item-card" data-cat="docs" onclick="window.trackConversion && window.trackConversion('contribute_click')">
+            rel="noopener noreferrer" class="whisker-item-card" data-cat="docs">
             <div class="flex items-center gap-3">
               <span class="p-2 rounded bg-emerald-950 text-emerald-400 border border-emerald-500/20"><i data-lucide="git-pull-request"
                   class="w-4 h-4"></i></span>
@@ -502,6 +502,14 @@
         <div class="dock-reflection bg-rose-500"></div>
       </div>
 
+      <!-- Ícone Monitor de Recursos -->
+      <div class="dock-item" data-open-window="win-monitor" data-target="win-monitor">
+        <div class="dock-tooltip">Monitor de Recursos (JAHA)</div>
+        <div class="dock-icon bg-gradient-to-tr from-cyan-600 to-sky-400">
+          <i data-lucide="activity" class="w-6 h-6 text-white"></i>
+        </div>
+        <div class="dock-reflection bg-cyan-500"></div>
+      </div>
       <!-- Ícone Observatory (6 Bancadas) -->
       <div class="dock-item" data-open-window="win-observatory" data-target="win-observatory">
         <div class="dock-tooltip">Observatory (6 Bancadas)</div>
@@ -1082,9 +1090,59 @@
       </div>
     </div>
 
+    <!-- Janela: Monitor de Recursos (JAHA 1.2) -->
+    <div class="os-window hidden" id="win-monitor" style="top: 100px; left: 320px; width: 520px; height: 420px;">
+      <div class="os-window-header">
+        <div class="os-window-title">
+          <i data-lucide="activity" class="w-4 h-4 text-cyan-400"></i>
+          <span>Monitor de Recursos — JAHA 1.2</span>
+        </div>
+        <div class="os-window-controls">
+          <div class="win-btn min" title="Minimizar"></div>
+          <div class="win-btn max" title="Maximizar"></div>
+          <div class="win-btn close" title="Fechar"></div>
+        </div>
+      </div>
+      <div class="os-window-content space-y-4">
+        <div class="grid grid-cols-2 gap-4 text-xs">
+          <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+            <div class="text-cyan-400 font-mono font-bold" id="mon-cpu">-- %</div>
+            <div class="text-slate-400 mt-1">CPU Ativa</div>
+          </div>
+          <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+            <div class="text-emerald-400 font-mono font-bold" id="mon-mem">-- MB</div>
+            <div class="text-slate-400 mt-1">Memória Usada</div>
+          </div>
+          <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+            <div class="text-purple-400 font-mono font-bold" id="mon-tasks">--</div>
+            <div class="text-slate-400 mt-1">Tarefas</div>
+          </div>
+          <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+            <div class="text-amber-400 font-mono font-bold" id="mon-uptime">-- s</div>
+            <div class="text-slate-400 mt-1">Uptime</div>
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-lg border border-slate-800 p-4">
+          <div class="flex justify-between text-xs font-mono mb-2">
+            <span class="text-slate-400">PID</span>
+            <span class="text-slate-400 text-right">RING</span>
+            <span class="text-slate-400 text-right">ESTADO</span>
+            <span class="text-slate-400 text-right">CPU</span>
+            <span class="text-slate-400 text-right">MEM</span>
+          </div>
+          <div id="mon-task-list" class="space-y-1 text-xs font-mono">
+            <div class="text-slate-500 italic">Carregando dados do kernel...</div>
+          </div>
+        </div>
+        <div class="text-[10px] text-slate-500 font-mono">
+          JAHA 1.2 — Contabilidade física determinística. Sem overcommit. Δ = 0 B.
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Script Principal da Aplicação -->
+  <script src="tracking.js"></script>
   <script src="app.js"></script>
 </body>
 
