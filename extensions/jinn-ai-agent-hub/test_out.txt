@@ -1,0 +1,41 @@
+=== NPM INSTALL ===  
+
+up to date, audited 51 packages in 2s
+
+12 packages are looking for funding
+  run `npm fund` for details
+
+6 vulnerabilities (3 moderate, 1 high, 2 critical)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.24.2 (postinstall: node install.js)
+npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+=== NPM COMPILE ===  
+
+> jinn-ai-agent-hub@0.1.0 compile
+> tsc -p ./
+
+=== VITEST RUN ===  
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mD:/Projetos/Jinn/extensions/jinn-ai-agent-hub[39m
+
+ [32m✓[39m tests/providerRegistry.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 10:48:18
+[2m   Duration [22m 874ms[2m (transform 177ms, setup 0ms, collect 131ms, tests 4ms, environment 0ms, prepare 341ms)[22m
+
+=== NPM BUNDLE ===  
+
+> jinn-ai-agent-hub@0.1.0 bundle
+> node esbuild.js
+
+Bundle build complete successfully.
+=== DONE === 

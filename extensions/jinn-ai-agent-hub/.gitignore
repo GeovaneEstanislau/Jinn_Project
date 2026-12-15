@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.vsix
+coverage/
+.DS_Store
+*_validation.txt
+*.log
+.env*
+artifacts/
+*.tmp
+*.temp

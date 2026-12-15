@@ -1,0 +1,57 @@
+{
+  "name": "jinn-ai-agent-hub",
+  "displayName": "Jinn AI Agent Hub",
+  "description": "Local-first surgical AI developer agent hub for VS Code.",
+  "version": "0.1.0",
+  "publisher": "jinn-os",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GeovaneEstanislau/jinn-ai-agent-hub.git"
+  },
+  "homepage": "https://jinn-os.dev.br",
+  "bugs": {
+    "url": "https://github.com/GeovaneEstanislau/jinn-ai-agent-hub/issues"
+  },
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Other", "Machine Learning"],
+  "activationEvents": ["onView:jinnAgentHub.sidebar", "onCommand:jinnAgentHub.open", "onCommand:jinnAgentHub.configureProviderApiKey"],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "jinnAgentHub.open", "title": "Jinn Agent Hub: Open Hub" },
+      { "command": "jinnAgentHub.initializeProject", "title": "Jinn Agent Hub: Initialize Project Bible" },
+      { "command": "jinnAgentHub.showStatus", "title": "Jinn Agent Hub: Show Status" },
+      { "command": "jinnAgentHub.showAgentState", "title": "Jinn Agent Hub: Show Agent State" },
+      { "command": "jinnAgentHub.configureProviderApiKey", "title": "Jinn Agent Hub: Configure Provider API Key" },
+      { "command": "jinnAgentHub.approvePendingAction", "title": "Jinn Agent Hub: Approve Pending Action" },
+      { "command": "jinnAgentHub.rejectPendingAction", "title": "Jinn Agent Hub: Reject Pending Action" }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "jinnAgentHub", "title": "Jinn Agent Hub", "icon": "resources/jinn.svg" }
+      ]
+    },
+    "views": {
+      "jinnAgentHub": [
+        { "id": "jinnAgentHub.sidebar", "name": "Agent Hub", "type": "webview" }
+      ]
+    }
+  },
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "compile": "tsc -p ./",
+    "bundle": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "package": "npm run compile && npm run bundle",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.95.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

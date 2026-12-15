@@ -1,0 +1,35 @@
+npm warn deprecated @secretlint/secretlint-rule-preset-recommend@10.2.2: Built into secretlint v14 and later. Remove this package; the rule id still works. https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/preset-recommend.md
+CHANGELOG.md
+LICENSE
+package.json
+README.md
+dist/extension.js
+resources/jinn.svg
+dist/core/logger.js
+dist/core/result.js
+dist/core/risk.js
+dist/memory/memoryStore.js
+dist/orchestrator/agentOrchestrator.js
+dist/orchestrator/systemPrompt.js
+dist/projectBible/projectBibleService.js
+dist/providers/anthropicAdapter.js
+dist/providers/geminiAdapter.js
+dist/providers/mockAdapter.js
+dist/providers/ollamaAdapter.js
+dist/providers/openaiAdapter.js
+dist/providers/providerErrorDetail.js
+dist/providers/providerRegistry.js
+dist/providers/providerTypes.js
+dist/router/agentRouter.js
+dist/router/continuityManager.js
+dist/tools/terminalExecutor.js
+dist/tools/toolTypes.js
+dist/workspace/workspaceService.js
+dist/ui/diffContentProvider.js
+dist/ui/hubViewProvider.js
+dist/ui/uiProtocol.js
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

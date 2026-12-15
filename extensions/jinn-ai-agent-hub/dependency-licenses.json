@@ -1,0 +1,332 @@
+﻿[
+    {
+        "Name":  null,
+        "Version":  null,
+        "License":  "MISSING",
+        "Path":  "node_modules\\nanoid\\async\\package.json"
+    },
+    {
+        "Name":  null,
+        "Version":  null,
+        "License":  "MISSING",
+        "Path":  "node_modules\\nanoid\\non-secure\\package.json"
+    },
+    {
+        "Name":  null,
+        "Version":  null,
+        "License":  "MISSING",
+        "Path":  "node_modules\\nanoid\\url-alphabet\\package.json"
+    },
+    {
+        "Name":  null,
+        "Version":  null,
+        "License":  "MISSING",
+        "Path":  "node_modules\\rollup\\dist\\es\\package.json"
+    },
+    {
+        "Name":  null,
+        "Version":  "0.0.0",
+        "License":  "MISSING",
+        "Path":  "node_modules\\vite\\types\\package.json"
+    },
+    {
+        "Name":  "@esbuild/win32-x64",
+        "Version":  "0.21.5",
+        "License":  "MIT",
+        "Path":  "node_modules\\vite\\node_modules\\@esbuild\\win32-x64\\package.json"
+    },
+    {
+        "Name":  "@esbuild/win32-x64",
+        "Version":  "0.24.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\@esbuild\\win32-x64\\package.json"
+    },
+    {
+        "Name":  "@jridgewell/sourcemap-codec",
+        "Version":  "1.6.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\@jridgewell\\sourcemap-codec\\package.json"
+    },
+    {
+        "Name":  "@rollup/rollup-win32-x64-gnu",
+        "Version":  "4.71.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\@rollup\\rollup-win32-x64-gnu\\package.json"
+    },
+    {
+        "Name":  "@rollup/rollup-win32-x64-msvc",
+        "Version":  "4.71.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\@rollup\\rollup-win32-x64-msvc\\package.json"
+    },
+    {
+        "Name":  "@types/estree",
+        "Version":  "1.0.11",
+        "License":  "MIT",
+        "Path":  "node_modules\\@types\\estree\\package.json"
+    },
+    {
+        "Name":  "@types/node",
+        "Version":  "22.20.8",
+        "License":  "MIT",
+        "Path":  "node_modules\\@types\\node\\package.json"
+    },
+    {
+        "Name":  "@types/vscode",
+        "Version":  "1.150.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\@types\\vscode\\package.json"
+    },
+    {
+        "Name":  "@vitest/expect",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\expect\\package.json"
+    },
+    {
+        "Name":  "@vitest/mocker",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\mocker\\package.json"
+    },
+    {
+        "Name":  "@vitest/pretty-format",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\pretty-format\\package.json"
+    },
+    {
+        "Name":  "@vitest/runner",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\runner\\package.json"
+    },
+    {
+        "Name":  "@vitest/snapshot",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\snapshot\\package.json"
+    },
+    {
+        "Name":  "@vitest/spy",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\spy\\package.json"
+    },
+    {
+        "Name":  "@vitest/utils",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\@vitest\\utils\\package.json"
+    },
+    {
+        "Name":  "assertion-error",
+        "Version":  "2.0.1",
+        "License":  "MIT",
+        "Path":  "node_modules\\assertion-error\\package.json"
+    },
+    {
+        "Name":  "cac",
+        "Version":  "6.7.14",
+        "License":  "MIT",
+        "Path":  "node_modules\\cac\\package.json"
+    },
+    {
+        "Name":  "chai",
+        "Version":  "5.3.3",
+        "License":  "MIT",
+        "Path":  "node_modules\\chai\\package.json"
+    },
+    {
+        "Name":  "check-error",
+        "Version":  "2.1.3",
+        "License":  "MIT",
+        "Path":  "node_modules\\check-error\\package.json"
+    },
+    {
+        "Name":  "debug",
+        "Version":  "4.4.3",
+        "License":  "MIT",
+        "Path":  "node_modules\\debug\\package.json"
+    },
+    {
+        "Name":  "deep-eql",
+        "Version":  "5.0.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\deep-eql\\package.json"
+    },
+    {
+        "Name":  "esbuild",
+        "Version":  "0.21.5",
+        "License":  "MIT",
+        "Path":  "node_modules\\vite\\node_modules\\esbuild\\package.json"
+    },
+    {
+        "Name":  "esbuild",
+        "Version":  "0.24.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\esbuild\\package.json"
+    },
+    {
+        "Name":  "es-module-lexer",
+        "Version":  "1.7.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\es-module-lexer\\package.json"
+    },
+    {
+        "Name":  "estree-walker",
+        "Version":  "3.0.3",
+        "License":  "MIT",
+        "Path":  "node_modules\\estree-walker\\package.json"
+    },
+    {
+        "Name":  "expect-type",
+        "Version":  "1.4.0",
+        "License":  "Apache-2.0",
+        "Path":  "node_modules\\expect-type\\package.json"
+    },
+    {
+        "Name":  "loupe",
+        "Version":  "3.2.1",
+        "License":  "MIT",
+        "Path":  "node_modules\\loupe\\package.json"
+    },
+    {
+        "Name":  "magic-string",
+        "Version":  "0.30.21",
+        "License":  "MIT",
+        "Path":  "node_modules\\magic-string\\package.json"
+    },
+    {
+        "Name":  "ms",
+        "Version":  "2.1.3",
+        "License":  "MIT",
+        "Path":  "node_modules\\ms\\package.json"
+    },
+    {
+        "Name":  "nanoid",
+        "Version":  "3.3.20",
+        "License":  "MIT",
+        "Path":  "node_modules\\nanoid\\package.json"
+    },
+    {
+        "Name":  "pathe",
+        "Version":  "1.1.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\pathe\\package.json"
+    },
+    {
+        "Name":  "pathval",
+        "Version":  "2.0.1",
+        "License":  "MIT",
+        "Path":  "node_modules\\pathval\\package.json"
+    },
+    {
+        "Name":  "picocolors",
+        "Version":  "1.1.1",
+        "License":  "ISC",
+        "Path":  "node_modules\\picocolors\\package.json"
+    },
+    {
+        "Name":  "postcss",
+        "Version":  "8.5.35",
+        "License":  "MIT",
+        "Path":  "node_modules\\postcss\\package.json"
+    },
+    {
+        "Name":  "rollup",
+        "Version":  "4.71.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\rollup\\package.json"
+    },
+    {
+        "Name":  "siginfo",
+        "Version":  "2.0.0",
+        "License":  "ISC",
+        "Path":  "node_modules\\siginfo\\package.json"
+    },
+    {
+        "Name":  "source-map-js",
+        "Version":  "1.3.0",
+        "License":  "BSD-3-Clause",
+        "Path":  "node_modules\\source-map-js\\package.json"
+    },
+    {
+        "Name":  "stackback",
+        "Version":  "0.0.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\stackback\\package.json"
+    },
+    {
+        "Name":  "std-env",
+        "Version":  "3.10.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\std-env\\package.json"
+    },
+    {
+        "Name":  "tinybench",
+        "Version":  "2.9.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\tinybench\\package.json"
+    },
+    {
+        "Name":  "tinyexec",
+        "Version":  "0.3.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\tinyexec\\package.json"
+    },
+    {
+        "Name":  "tinypool",
+        "Version":  "1.1.1",
+        "License":  "MIT",
+        "Path":  "node_modules\\tinypool\\package.json"
+    },
+    {
+        "Name":  "tinyrainbow",
+        "Version":  "1.2.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\tinyrainbow\\package.json"
+    },
+    {
+        "Name":  "tinyspy",
+        "Version":  "3.0.2",
+        "License":  "MIT",
+        "Path":  "node_modules\\tinyspy\\package.json"
+    },
+    {
+        "Name":  "typescript",
+        "Version":  "5.9.3",
+        "License":  "Apache-2.0",
+        "Path":  "node_modules\\typescript\\package.json"
+    },
+    {
+        "Name":  "undici-types",
+        "Version":  "6.21.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\undici-types\\package.json"
+    },
+    {
+        "Name":  "vite",
+        "Version":  "5.4.21",
+        "License":  "MIT",
+        "Path":  "node_modules\\vite\\package.json"
+    },
+    {
+        "Name":  "vite-node",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\vite-node\\package.json"
+    },
+    {
+        "Name":  "vitest",
+        "Version":  "2.1.9",
+        "License":  "MIT",
+        "Path":  "node_modules\\vitest\\package.json"
+    },
+    {
+        "Name":  "why-is-node-running",
+        "Version":  "2.3.0",
+        "License":  "MIT",
+        "Path":  "node_modules\\why-is-node-running\\package.json"
+    }
+]

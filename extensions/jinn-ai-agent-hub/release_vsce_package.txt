@@ -1,0 +1,26 @@
+ INFO  Files included in the VSIX:
+jinn-ai-agent-hub-0.1.0.vsix
+├─ [Content_Types].xml 
+├─ extension.vsixmanifest 
+└─ extension/
+   ├─ LICENSE.txt [34.32 KB]
+   ├─ changelog.md [1.19 KB]
+   ├─ package.json [2.2 KB]
+   ├─ readme.md [3.7 KB]
+   ├─ dist/
+   │  ├─ extension.js [64.9 KB]
+   │  ├─ core/ (3 files) [2.41 KB]
+   │  ├─ memory/ (1 file) [0.11 KB]
+   │  ├─ orchestrator/ (2 files) [16.05 KB]
+   │  ├─ projectBible/ (1 file) [5.49 KB]
+   │  ├─ providers/ (8 files) [19.54 KB]
+   │  ├─ router/ (2 files) [7.33 KB]
+   │  ├─ tools/ (2 files) [3.4 KB]
+   │  ├─ ui/ (3 files) [13.2 KB]
+   │  └─ workspace/ (1 file) [10.67 KB]
+   └─ resources/
+      └─ jinn.svg [0.6 KB]
+
+=> Run vsce ls --tree to see all included files.
+
+ DONE  Packaged: D:\Projetos\Jinn\extensions\jinn-ai-agent-hub\jinn-ai-agent-hub-0.1.0.vsix (31 files, 64.77 KB)

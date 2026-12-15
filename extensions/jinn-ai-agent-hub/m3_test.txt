@@ -1,0 +1,17 @@
+
+> jinn-ai-agent-hub@0.1.0 test
+> vitest run
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mD:/Projetos/Jinn/extensions/jinn-ai-agent-hub[39m
+
+ [32m✓[39m tests/providerRegistry.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m tests/ui.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 28[2mms[22m[39m
+ [32m✓[39m tests/m3.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m tests/m1.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 49[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m18 passed[39m[22m[90m (18)[39m
+[2m   Start at [22m 09:53:41
+[2m   Duration [22m 997ms[2m (transform 781ms, setup 0ms, collect 969ms, tests 103ms, environment 1ms, prepare 1.15s)[22m
+
