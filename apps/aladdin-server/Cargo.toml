@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 aladdin-sdk = { path = "../../sdk/aladdin-sdk" }
-aladdin = { path = "../../../Aladdin", default-features = false, features = ["simd"] }
+aladdin = { path = "../../../Aladdin", default-features = false }
 
 [profile.dev]
 panic = "abort"
