@@ -230,8 +230,14 @@ impl BlockDevice for IdeBlockDevice {
     }
 
     fn flush(&self) -> Result<(), &'static str> {
-        // Modo PIO síncrono com write-through não requer flush complexo no estágio atual
-        Ok(())
+        // Barreira de cache de hardware real (ATA FLUSH CACHE 0xE7 / FLUSH CACHE EXT 0xEA).
+        // Caminho de persistência validado do Jinn OS: IDE PIO + FAT32.
+        //
+        // Backends experimentais (NÃO validados como persistência):
+        //   - AHCI: ainda usa `test_backing_store` em RAM (sem PRDT real).
+        //   - virtio-blk: descritores recebem endereços virtuais sem `virt_to_phys`
+        //     e sem bit NX no mapeamento DMA de usuário.
+        ide::flush_cache(self.drive)
     }
 }
 
@@ -679,9 +685,9 @@ pub fn flush_primary_cache() -> Result<usize, &'static str> {
     let mut dev_opt = PRIMARY_CACHED_DEV.lock();
     if let Some(ref mut cdev) = *dev_opt {
         let dirty = cdev.dirty_count();
-        if dirty > 0 {
-            cdev.flush()?;
-        }
+        // Sempre emite a barreira de hardware, mesmo com cache limpo: um flush
+        // explícito (sys_sync/unmount/close) exige FLUSH CACHE no controlador.
+        cdev.flush()?;
         Ok(dirty)
     } else {
         Ok(0)

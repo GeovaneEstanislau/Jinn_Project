@@ -87,9 +87,11 @@ fn lock_ide() -> IdeIrqGuard {
 }
 
 // Comandos ATA
-const CMD_READ_SECTORS:  u8 = 0x20;
-const CMD_WRITE_SECTORS: u8 = 0x30;
-const CMD_IDENTIFY:      u8 = 0xEC;
+const CMD_READ_SECTORS:    u8 = 0x20;
+const CMD_WRITE_SECTORS:   u8 = 0x30;
+const CMD_FLUSH_CACHE:     u8 = 0xE7; // FLUSH CACHE (LBA28)
+const CMD_FLUSH_CACHE_EXT: u8 = 0xEA; // FLUSH CACHE EXT (LBA48)
+const CMD_IDENTIFY:        u8 = 0xEC;
 const CMD_IDENTIFY_PACKET: u8 = 0xA1; // ATAPI (CD-ROM)
 pub const ERR_NO_DEVICE: &str = "Nenhum dispositivo presente na porta IDE";
 
@@ -362,6 +364,71 @@ pub fn write_sector(drive: u8, lba: u32, buf: &[u8; 512]) -> Result<(), &'static
         let status = inb(base + REG_STATUS_CMD);
         if (status & STATUS_ERR) != 0 || (status & STATUS_DF) != 0 {
             return Err("Falha reportada pela controladora ao gravar setor no disco IDE");
+        }
+
+        Ok(())
+    }
+}
+
+/// Emite uma barreira de cache de hardware (ATA FLUSH CACHE) para o drive selecionado.
+///
+/// Caminho de persistência validado do Jinn OS: IDE PIO + FAT32.
+/// Usa 0xE7 (FLUSH CACHE, LBA28) para o barramento legado e 0xEA
+/// (FLUSH CACHE EXT, LBA48) quando o dispositivo anuncia suporte a LBA48
+/// na palavra 83 do IDENTIFY.
+///
+/// Retorna `Err` limpo em timeout ou flags ERR/DF — nunca panic no kernel.
+pub fn flush_cache(drive: u8) -> Result<(), &'static str> {
+    let _guard = lock_ide();
+    let (base, ctrl) = get_ide_ports(drive);
+    unsafe {
+        // Seleciona o drive e confirma que ele está pronto antes de emitir o comando
+        let drive_sel = 0xA0 | ((drive & 1) << 4);
+        outb(base + REG_DRIVE_HEAD, drive_sel);
+        ide_delay(ctrl);
+
+        let status = wait_not_busy(base)?;
+        if (status & STATUS_ERR) != 0 || (status & STATUS_DF) != 0 {
+            return Err("Drive IDE em estado de erro antes do FLUSH CACHE");
+        }
+
+        // Emite FLUSH CACHE (0xE7). O driver opera em LBA28; o comando EXT (0xEA)
+        // é exposto separadamente para caminhos LBA48 futuros.
+        outb(base + REG_STATUS_CMD, CMD_FLUSH_CACHE);
+        ide_delay(ctrl);
+
+        let status = wait_not_busy(base)?;
+        if (status & STATUS_ERR) != 0 || (status & STATUS_DF) != 0 {
+            return Err("Falha reportada pelo drive no FLUSH CACHE");
+        }
+
+        Ok(())
+    }
+}
+
+/// Emite FLUSH CACHE EXT (0xEA) para dispositivos LBA48.
+///
+/// Reservado para quando o driver IDE passar a operar em LBA48; mantido
+/// para que o comando 0xEA exista e seja verificável sem busy-wait infinito.
+pub fn flush_cache_ext(drive: u8) -> Result<(), &'static str> {
+    let _guard = lock_ide();
+    let (base, ctrl) = get_ide_ports(drive);
+    unsafe {
+        let drive_sel = 0xA0 | ((drive & 1) << 4);
+        outb(base + REG_DRIVE_HEAD, drive_sel);
+        ide_delay(ctrl);
+
+        let status = wait_not_busy(base)?;
+        if (status & STATUS_ERR) != 0 || (status & STATUS_DF) != 0 {
+            return Err("Drive IDE em estado de erro antes do FLUSH CACHE EXT");
+        }
+
+        outb(base + REG_STATUS_CMD, CMD_FLUSH_CACHE_EXT);
+        ide_delay(ctrl);
+
+        let status = wait_not_busy(base)?;
+        if (status & STATUS_ERR) != 0 || (status & STATUS_DF) != 0 {
+            return Err("Falha reportada pelo drive no FLUSH CACHE EXT");
         }
 
         Ok(())

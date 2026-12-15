@@ -1687,7 +1687,16 @@ fn sys_dma_buffer_map(handle: u64, user_vaddr_hint: u64) -> isize {
                 let p = entry.buffer.phys_addr + (i as u64 * 4096);
                 let v = vaddr + (i as u64 * 4096);
                 unsafe {
-                    crate::memory::paging::map_page(pml4, v, p, crate::memory::paging::USER_RW);
+                    // W^X: buffers DMA mapeados em Ring 3 são dados, nunca código.
+                    // Aplica NO_EXEC (NX) explicitamente para manter a proteção W^X.
+                    // `map_page` mascara NO_EXEC apenas quando EFER.NXE está desligado,
+                    // então solicitar o bit é seguro em CPUs sem NX.
+                    crate::memory::paging::map_page(
+                        pml4,
+                        v,
+                        p,
+                        crate::memory::paging::USER_RW | crate::memory::paging::NO_EXEC,
+                    );
                 }
             }
         }

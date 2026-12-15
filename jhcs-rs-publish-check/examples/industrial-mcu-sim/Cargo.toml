@@ -1,0 +1,9 @@
+[package]
+name = "industrial-mcu-sim"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+jhcs-platform-mcu = { path = "../../crates/jhcs-platform-mcu" }
+jhcs-broker = { path = "../../crates/jhcs-broker", default-features = false }
