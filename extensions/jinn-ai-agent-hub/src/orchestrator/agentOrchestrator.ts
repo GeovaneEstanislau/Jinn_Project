@@ -7,6 +7,7 @@ import { CanonicalTaskState, ContinuityManager } from "../router/continuityManag
 import { TerminalExecutor } from "../tools/terminalExecutor";
 import { JinnToolName, ToolOperation } from "../tools/toolTypes";
 import { WorkspaceService, WritePreview } from "../workspace/workspaceService";
+import { highlightLiveEdit } from "../workspace/editorTracker";
 import { buildJinnSystemPrompt } from "./systemPrompt";
 
 export type AgentState = "IDLE" | "PLANNING" | "INVESTIGATING" | "EXECUTING" | "WAITING_FOR_APPROVAL" | "VALIDATING" | "COMPLETED" | "BLOCKED" | "FAILED" | "CANCELLED";
@@ -21,6 +22,11 @@ export class AgentOrchestrator {
   private readonly listeners = new Set<() => void>();
   private activeRun?: ActiveRun;
   private readonly maxTurns = 12;
+  private duplicateOpStreak = 0;
+  private lastDuplicateKey?: string;
+  private hasAppliedWrite = false;
+  private sessionApproved = false;
+  private abortController?: AbortController;
 
   constructor(
     private readonly router: AgentRouter,
@@ -38,11 +44,24 @@ export class AgentOrchestrator {
     const preview = operationId ? this.writePreviews.get(operationId) : undefined;
     return preview ? structuredClone(preview) : undefined;
   }
-  cancelTask(): void { if (!this.currentTask) return; this.state = "CANCELLED"; this.currentTask.state = this.state; this.currentTask.pendingApproval = undefined; this.activeRun = undefined; this.notify(); }
+  cancelTask(): void {
+    if (!this.currentTask) return;
+    this.abortController?.abort(new Error("Task cancelled by user."));
+    this.state = "CANCELLED";
+    this.currentTask.state = this.state;
+    this.currentTask.pendingApproval = undefined;
+    this.activeRun = undefined;
+    this.notify();
+  }
 
   async startTask(taskId: string, goal: string, providerId: string, model: string, fallbackProviderIds: string[] = []): Promise<AgentResponse> {
     this.state = "PLANNING";
     this.activeRun = { providerId, model, fallbackProviderIds, turnsUsed: 0 };
+    this.duplicateOpStreak = 0;
+    this.lastDuplicateKey = undefined;
+    this.hasAppliedWrite = false;
+    this.sessionApproved = false;
+    this.abortController = new AbortController();
     const workspaceHint = this.workspace ? "Use workspace-relative paths and inspect only the files needed for this task." : undefined;
     this.currentTask = { id: taskId, goal, state: this.state, messages: [{ role: "system", content: buildJinnSystemPrompt({ goal, workspaceHint, completedEvidenceCount: 0 }) }, { role: "user", content: `Goal: ${goal}` }], evidences: [] };
     await this.saveCanonical(providerId, "IN_PROGRESS");
@@ -54,13 +73,47 @@ export class AgentOrchestrator {
     this.state = "INVESTIGATING"; this.currentTask.state = this.state;
     let response: AgentResponse = { content: "", model: this.activeRun.model };
     while (this.activeRun.turnsUsed < this.maxTurns) {
-      response = await this.router.complete(this.activeRun.providerId, { model: this.activeRun.model, messages: this.currentTask.messages, tools: this.toolDefinitions() }, undefined, this.activeRun.fallbackProviderIds);
+      if (this.abortController?.signal.aborted) {
+        return response;
+      }
+      try {
+        response = await this.router.complete(
+          this.activeRun.providerId,
+          { model: this.activeRun.model, messages: this.currentTask.messages, tools: this.toolDefinitions() },
+          this.abortController?.signal,
+          this.activeRun.fallbackProviderIds
+        );
+      } catch (error) {
+        if (this.abortController?.signal.aborted) {
+          return response;
+        }
+        throw error;
+      }
       this.activeRun.turnsUsed += 1;
+      if (response.quotaHandoff?.toProviderId && response.quotaHandoff.toProviderId !== this.activeRun.providerId) {
+        const handoff = response.quotaHandoff;
+        this.activeRun.providerId = handoff.toProviderId!;
+        this.activeRun.fallbackProviderIds = this.activeRun.fallbackProviderIds.filter(id => id !== handoff.fromProviderId);
+        const completedOps = this.continuity?.getCheckpoint()?.operations
+          .filter(op => op.status === "COMPLETED")
+          .map(op => `${op.name}: ${op.summary.split("\n")[0]}`) ?? [];
+        const handoffNote = [
+          `[AGENT HANDOFF] Previous provider "${handoff.fromProviderId}" reached low quota (${handoff.reason}).`,
+          `Active provider switched to "${handoff.toProviderId}".`,
+          `Original goal: ${this.currentTask.goal}`,
+          completedOps.length ? `Already completed operations (DO NOT repeat): ${completedOps.join("; ")}` : "No write operations completed yet.",
+          `Continue from the current state and complete the remaining work safely.`
+        ].join("\n");
+        this.currentTask.messages.push({ role: "system", content: handoffNote });
+        this.currentTask.evidences.push(`Quota handoff: ${handoff.fromProviderId} -> ${handoff.toProviderId} (${handoff.reason})`);
+        await this.saveCanonical(this.activeRun.providerId, "IN_PROGRESS");
+        this.notify();
+      }
       this.currentTask.messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });
       if (!response.toolCalls?.length) { this.completeTask(response.content || "Agent reported completion without additional verification output."); return response; }
       for (const call of response.toolCalls) {
         await this.handleToolCall(call);
-        if (this.currentTask?.pendingApproval || ["BLOCKED", "CANCELLED"].includes(this.currentTask?.state ?? "")) { this.notify(); return response; }
+        if (this.currentTask?.pendingApproval || ["BLOCKED", "CANCELLED", "COMPLETED"].includes(this.currentTask?.state ?? "")) { this.notify(); return response; }
       }
     }
     this.state = "FAILED"; this.currentTask.state = this.state; this.currentTask.evidences.push(`Stopped after ${this.maxTurns} model turns.`);
@@ -71,13 +124,51 @@ export class AgentOrchestrator {
   async handleToolCall(call: ToolCall): Promise<void> {
     if (!this.currentTask) throw new Error("No active task.");
     const operation = await this.prepareOperation(call);
+    const registered = this.continuity ? await this.continuity.registerOperation(operation) : operation;
+    if (registered.status === "COMPLETED") {
+      this.duplicateOpStreak = this.lastDuplicateKey === registered.idempotencyKey ? this.duplicateOpStreak + 1 : 1;
+      this.lastDuplicateKey = registered.idempotencyKey;
+      this.currentTask.evidences.push(`Skipped duplicate operation ${registered.operationId}.`);
+      const isReadOrList = operation.name === "read_file" || operation.name === "list_tree" || operation.name === "search_text";
+      if (this.duplicateOpStreak >= 2 && this.hasAppliedWrite) {
+        this.completeTask("Completed task after duplicate operation following successful file edit.");
+        return;
+      }
+      if (isReadOrList) {
+        if (this.duplicateOpStreak >= 2) {
+          this.currentTask.messages.push({
+            role: "tool",
+            toolCallId: call.id,
+            content: "Duplicate read/list operation blocked. You MUST conclude your response now using only the data already gathered in context without making additional read/list calls."
+          });
+          return;
+        }
+        this.currentTask.messages.push({
+          role: "tool",
+          toolCallId: call.id,
+          content: "This exact read/list operation was already executed in this task. Use the output already in context and proceed to the next step or answer directly."
+        });
+        return;
+      }
+      this.currentTask.messages.push({
+        role: "tool",
+        toolCallId: call.id,
+        content: "This exact operation has already been applied successfully. Do NOT repeat this tool call. Summarize the completed changes and finish the task now."
+      });
+      return;
+    }
+    this.duplicateOpStreak = 0;
+    this.lastDuplicateKey = undefined;
     if (operation.risk.level === "BLOCKED") {
       this.state = "BLOCKED"; this.currentTask.state = this.state; this.currentTask.evidences.push(`Blocked ${call.name}: ${operation.risk.reason}`);
-      await this.continuity?.registerOperation(operation); await this.continuity?.updateOperation(operation.operationId, "BLOCKED", operation.risk.reason); this.notify(); return;
+      await this.continuity?.updateOperation(registered.operationId, "BLOCKED", operation.risk.reason); this.notify(); return;
     }
-    const registered = this.continuity ? await this.continuity.registerOperation(operation) : operation;
-    if (registered.status === "COMPLETED") { this.currentTask.evidences.push(`Skipped duplicate operation ${registered.operationId}.`); return; }
     if (registered.risk.level === "REQUIRE_APPROVAL") {
+      if (this.sessionApproved) {
+        this.currentTask.evidences.push(`Auto-approved ${registered.operationId} via one-time task approval.`);
+        await this.executeOperation(registered);
+        return;
+      }
       this.state = "WAITING_FOR_APPROVAL"; this.currentTask.state = this.state;
       this.currentTask.pendingApproval = { operationId: registered.operationId, idempotencyKey: registered.idempotencyKey, summary: registered.summary, risk: registered.risk };
       this.notify();
@@ -94,6 +185,7 @@ export class AgentOrchestrator {
       await this.continuity.updateOperation(operationId, "REJECTED", "User rejected operation.");
       this.currentTask.evidences.push(`Operation ${operationId} rejected by user.`); this.state = "INVESTIGATING"; this.currentTask.state = this.state; this.notify(); return;
     }
+    this.sessionApproved = true;
     const state = this.continuity.getCheckpoint();
     const operation = state?.operations.find(item => item.operationId === operationId);
     if (!operation) throw new Error("Pending operation is missing from canonical state.");
@@ -116,7 +208,7 @@ export class AgentOrchestrator {
     if (name === "read_file") { const filePath = String(call.arguments.path ?? ""); risk = this.workspace.assessRead(filePath); summary = `Read ${filePath}`; }
     else if (name === "list_tree" || name === "search_text") { risk = { level: "LOW_RISK_AUTO" as const, reason: "Read-only workspace inspection." }; summary = name === "list_tree" ? "List workspace tree" : `Search workspace text: ${String(call.arguments.query ?? "")}`; }
     else if (name === "write_file") { const filePath = String(call.arguments.path ?? ""); const exists = await this.workspace.fileExists(filePath); if (!exists.ok) { risk = { level: "BLOCKED" as const, reason: exists.message }; summary = `Write ${filePath}`; } else if (exists.value) { risk = { level: "BLOCKED" as const, reason: "write_file is only allowed for brand-new files. Read the existing file and use replace_in_file with a unique SEARCH block." }; summary = `Rewrite blocked for existing file ${filePath}`; } else { const preview = await this.workspace.prepareWrite(filePath, String(call.arguments.content ?? "")); if (!preview.ok) { risk = { level: "BLOCKED" as const, reason: preview.message }; summary = `Write ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Write ${filePath}\n${preview.value.diff}`; } } }
-    else if (name === "replace_in_file") { const filePath = String(call.arguments.path ?? ""); const blocks = Array.isArray(call.arguments.blocks) ? call.arguments.blocks.map(block => ({ search: typeof (block as any)?.search === "string" ? (block as any).search : "", replace: typeof (block as any)?.replace === "string" ? (block as any).replace : "" })) : []; const preview = await this.workspace.prepareReplaceInFile(filePath, blocks); if (!preview.ok) { risk = { level: "BLOCKED" as const, reason: preview.message }; summary = `Patch ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Patch ${filePath}\n${preview.value.diff}`; } }
+    else if (name === "replace_in_file") { const filePath = String(call.arguments.path ?? ""); const rawBlocks = Array.isArray(call.arguments.blocks) ? call.arguments.blocks : (typeof call.arguments.blocks === "string" ? (() => { try { const parsed = JSON.parse(call.arguments.blocks); return Array.isArray(parsed) ? parsed : []; } catch { return []; } })() : (typeof call.arguments.search === "string" && typeof call.arguments.replace === "string" ? [{ search: call.arguments.search, replace: call.arguments.replace }] : [])); const blocks = rawBlocks.map(block => ({ search: typeof (block as any)?.search === "string" ? (block as any).search : "", replace: typeof (block as any)?.replace === "string" ? (block as any).replace : "" })); const preview = await this.workspace.prepareReplaceInFile(filePath, blocks); if (!preview.ok) { risk = { level: "BLOCKED" as const, reason: preview.message }; summary = `Patch ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Patch ${filePath}\n${preview.value.diff}`; } }
     else if (name === "run_terminal") { const command = String(call.arguments.command ?? ""); const cwd = typeof call.arguments.cwd === "string" ? call.arguments.cwd : undefined; const preview = this.terminal.preview(command, cwd); risk = preview.risk; summary = `Run command: ${command}${cwd ? ` (cwd: ${cwd})` : ""}`; }
     else { risk = { level: "BLOCKED" as const, reason: `Unsupported tool: ${call.name}` }; summary = `Unsupported tool ${call.name}`; }
     return { operationId, idempotencyKey, toolCallId: call.id, name, arguments: call.arguments, risk, summary, status: risk.level === "BLOCKED" ? "BLOCKED" : "PENDING" };
@@ -128,10 +220,10 @@ export class AgentOrchestrator {
     if (this.continuity) await this.continuity.updateOperation(operation.operationId, "IN_PROGRESS");
     let output = "";
     if (operation.name === "read_file") { const result = await this.workspace.readFile(String(operation.arguments.path ?? "")); output = result.ok ? result.value : result.message; }
-    else if (operation.name === "list_tree") { const result = await this.workspace.listTree(); output = result.ok ? JSON.stringify(result.value) : result.message; }
+    else if (operation.name === "list_tree") { const result = await this.workspace.listTree(121); if (result.ok) { const truncated = result.value.length > 120; const entries = truncated ? result.value.slice(0, 120) : result.value; output = JSON.stringify({ entries, truncated }); } else { output = result.message; } }
     else if (operation.name === "search_text") { const result = await this.workspace.searchText(String(operation.arguments.query ?? "")); output = result.ok ? JSON.stringify(result.value) : result.message; }
-    else if (operation.name === "write_file" || operation.name === "replace_in_file") { const preview = this.writePreviews.get(operation.operationId); const result = preview ? await this.workspace.applyWrite(preview) : { ok: false as const, message: "Missing approved write preview." }; output = result.ok ? `Applied diff for ${preview?.path}` : result.message; }
-    else if (operation.name === "run_terminal") { const result = await this.terminal.runCommand(String(operation.arguments.command ?? ""), typeof operation.arguments.cwd === "string" ? operation.arguments.cwd : undefined); output = result.ok ? JSON.stringify(result.value) : result.message; }
+    else if (operation.name === "write_file" || operation.name === "replace_in_file") { const preview = this.writePreviews.get(operation.operationId); const result = preview ? await this.workspace.applyWrite(preview) : { ok: false as const, message: "Missing approved write preview." }; if (result.ok) { this.hasAppliedWrite = true; if (preview) void highlightLiveEdit((this.workspace as any).getRoot?.(), preview); } output = result.ok ? `Applied diff for ${preview?.path}` : result.message; }
+    else if (operation.name === "run_terminal") { const result = await this.terminal.runCommand(String(operation.arguments.command ?? ""), typeof operation.arguments.cwd === "string" ? operation.arguments.cwd : undefined); output = result.ok ? JSON.stringify(result.value) : result.message; if (output.includes("fatal: not a git repository")) { output += "\nTarget directory is not a Git repository; do not run git commands there."; } }
     if (this.continuity) await this.continuity.updateOperation(operation.operationId, "COMPLETED", output);
     if (this.currentTask) { this.currentTask.messages.push({ role: "tool", toolCallId: operation.toolCallId, content: output }); this.currentTask.evidences.push(output); }
     this.state = "INVESTIGATING"; if (this.currentTask) this.currentTask.state = this.state;

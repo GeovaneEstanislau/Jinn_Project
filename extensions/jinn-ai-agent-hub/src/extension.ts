@@ -57,8 +57,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     viewProvider.setActiveProvider(providerId, selectedModel);
     await orchestrator.startTask(`task-${randomUUID()}`, goal.trim(), providerId, selectedModel, fallbackProviderIds);
   };
+  const clearApiKey = async (providerId = "openai"): Promise<void> => {
+    if (providerId === "ollama") { vscode.window.showInformationMessage("Ollama Local at localhost does not use an API key."); return; }
+    await context.secrets.delete(`jinn.provider.${providerId}.apikey`);
+    vscode.window.showInformationMessage(`Cleared ${providerId} API key from VS Code SecretStorage.`);
+    viewProvider.refresh();
+  };
   const apiKeyStatus = async (providerId = "openai"): Promise<"configured" | "missing" | "not_required"> => providerId === "ollama" ? "not_required" : (await context.secrets.get(`jinn.provider.${providerId}.apikey`)) ? "configured" : "missing";
-  const viewProvider = new HubViewProvider(context.extensionUri, orchestrator, providerRegistry, diffProvider, configureApiKey, openDiff, runTask, apiKeyStatus);
+  const viewProvider = new HubViewProvider(context.extensionUri, orchestrator, providerRegistry, diffProvider, configureApiKey, clearApiKey, openDiff, runTask, apiKeyStatus);
   viewProvider.setActiveProvider("openai", "gpt-4o-mini");
 
   context.subscriptions.push(

@@ -48,7 +48,7 @@ describe("Jinn M2 UI protocol", () => {
     } } as any;
     const hub = new HubViewProvider({} as any, { getCurrentTask: () => undefined, getState: () => "IDLE" } as any, {
       list: () => [{ id: "openai", displayName: "OpenAI", listModels: async () => [{ id: "gpt-4o-mini", displayName: "GPT-4o mini" }] }]
-    } as any, {} as any, async () => {}, async () => {}, async () => {}, async () => keyStatus);
+    } as any, {} as any, async () => {}, async () => {}, async () => {}, async () => {}, async () => keyStatus);
     hub.resolveWebviewView(view);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(view.webview.html).toContain("Ready for an engineering task.");

@@ -50,6 +50,13 @@ export interface AgentRequest {
   tools?: { name: string; description: string; parameters: Record<string, unknown> }[];
 }
 
+export interface QuotaHandoffSignal {
+  fromProviderId: string;
+  toProviderId?: string;
+  remainingPercent?: number;
+  reason: string;
+}
+
 export interface AgentResponse {
   content: string;
   model: string;
@@ -57,6 +64,8 @@ export interface AgentResponse {
   inputTokens?: number;
   outputTokens?: number;
   requestId?: string;
+  remainingQuotaPercent?: number;
+  quotaHandoff?: QuotaHandoffSignal;
 }
 
 export class ProviderRequestError extends Error {

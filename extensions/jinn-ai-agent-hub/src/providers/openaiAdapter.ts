@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { AIProvider, AgentRequest, AgentResponse, ProviderHealth, ProviderModel, ProviderRequestError, ToolCall } from "./providerTypes";
-import { providerErrorDetail, providerErrorKind, providerHttpErrorMessage } from "./providerErrorDetail";
+import { extractRemainingQuotaPercent, providerErrorDetail, providerErrorKind, providerHttpErrorMessage } from "./providerErrorDetail";
 
 export class OpenAIAdapter implements AIProvider {
   readonly id: string;
@@ -9,7 +9,7 @@ export class OpenAIAdapter implements AIProvider {
   constructor(
     private readonly secretStorage: vscode.SecretStorage | undefined,
     private readonly endpointUrl = "https://api.openai.com/v1",
-    private readonly timeoutMs = 60000,
+    private readonly timeoutMs = 300000,
     private readonly providerId = "openai",
     private readonly providerName = "OpenAI Compatible",
     private readonly apiKeyOptional = false
