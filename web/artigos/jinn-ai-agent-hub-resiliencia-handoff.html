@@ -1,68 +1,249 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jinn AI Agent Hub: Roteamento Inteligente de APIs Gratuitas, Resiliência HTTP 503 e Handoff no VS Code</title>
-  <meta name="description" content="Conheça a visão por trás do Jinn AI Agent Hub no VS Code: uso inteligente de credenciais de API gratuitas, resiliência contra HTTP 503, handoff automático por limiar de cota (<=10%) e edição ao vivo.">
+  <title>Jinn AI Agent Hub: programação com IA, continuidade e liberdade para desenvolver — Jinn OS</title>
+  <meta name="description"
+    content="Uma nova maneira de desenvolver com inteligência artificial no Visual Studio Code: resiliência HTTP 503/429, prevenção de loops, continuidade entre provedores e edição ao vivo.">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-resiliencia-handoff.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases"
+    href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-resiliencia-handoff.html">
+  <meta property="og:title" content="Jinn AI Agent Hub: programação com IA, continuidade e liberdade para desenvolver">
+  <meta property="og:description"
+    content="Uma nova maneira de desenvolver com inteligência artificial no VS Code: resiliência, uso inteligente de provedores, continuidade das tarefas e destaque ao vivo no editor.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta -->
+  <meta name="article:tag" content="VS CODE, AI AGENTS, LOCAL-FIRST, RESILIENCE, OPEN SOURCE">
+  <meta name="article:published_time" content="2026-12-16T12:00:00Z">
+  <meta name="publish" content="true">
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "Jinn AI Agent Hub: programação com IA, continuidade e liberdade para desenvolver",
+  "description": "Uma nova maneira de desenvolver com inteligência artificial no Visual Studio Code: resiliência HTTP 503/429, prevenção de loops, continuidade entre provedores e edição ao vivo.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-16T12:00:00-03:00",
+  "dateModified": "2026-12-16T12:00:00-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Developer Tools",
+    "AI Engineering",
+    "Visual Studio Code"
+  ]
+}
+  </script>
 </head>
-<body>
-  <article>
-    <header>
-      <h1>Jinn AI Agent Hub: Roteamento Inteligente de APIs, Resiliência HTTP 503 e Handoff Automático no VS Code</h1>
-      <p><time datetime="2026-12-16">16 de dezembro de 2026</time></p>
-    </header>
 
-    <section>
-      <h2>A Ideia por Trás da Extensão</h2>
-      <p>
-        O <strong>Jinn AI Agent Hub</strong> nasceu para resolver um problema prático de quem desenvolve no <strong>VS Code</strong>:
-        permitir que qualquer pessoa entre com suas <strong>credenciais de API gratuitas</strong> e deixe a própria extensão
-        escolher e orquestrar os provedores de forma inteligente para que a tarefa de engenharia seja concluída com sucesso,
-        sem interrupções bruscas por limite de cota ou instabilidades momentâneas.
-      </p>
-      <p>
-        Com o tempo, a plataforma evoluirá para oferecer recursos avançados como <strong>balanceamento de agentes</strong>
-        especializados em <em>definição</em>, <em>planejamento</em> e <em>programação propriamente dita</em>, além de suporte
-        a cotas pagas, seleção dinâmica dos melhores serviços disponíveis e serviços de backup automático.
-      </p>
-    </section>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <header class="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="https://jinn-os.dev.br/" class="flex items-center gap-2 text-emerald-400 font-semibold tracking-tight hover:text-emerald-300 transition">
+        <i data-lucide="cpu" class="w-5 h-5"></i>
+        <span>Jinn OS</span>
+      </a>
+      <nav class="flex items-center gap-5 text-sm text-slate-400">
+        <a href="https://jinn-os.dev.br/artigos/" class="hover:text-slate-100 transition">Artigos</a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" class="hover:text-slate-100 transition">GitHub</a>
+      </nav>
+    </div>
+  </header>
 
-    <section>
-      <h2>Novidades Recentes na Branch <code>main</code></h2>
-      <ul>
-        <li>
-          <strong>Retry com Backoff para HTTP 503 e 429:</strong> tentativas curtas automáticas (<code>1500ms</code> e <code>3000ms</code>),
-          canceláveis via <code>AbortSignal</code>, evitando fallback indevido para provedores pagos durante picos de demanda.
-        </li>
-        <li>
-          <strong>Bloqueio de Loops em Leituras/Listagens Duplicadas:</strong> detecção de chamadas consecutivas idênticas de
-          <code>read_file</code>, <code>list_tree</code> e <code>search_text</code>, além de limite de 120 entradas em <code>list_tree</code> com sinalização <code>truncated: true</code>.
-        </li>
-        <li>
-          <strong>Handoff Automático por Limiar de Cota (&le; 10%):</strong> quando a cota restante cai para o limiar configurado
-          (<code>jinnAgentHub.quotaHandoffThresholdPercent</code>, padrão <code>10%</code>), o roteador transfere a execução para o próximo
-          provedor configurado válido, preservando o estado persistido e as evidências da tarefa.
-        </li>
-        <li>
-          <strong>Aprovação Única Contínua e Botão Stop:</strong> confirmação única no início da tarefa para toda a cadeia de ferramentas
-          e botão <strong>Stop</strong> conectado diretamente ao <code>AbortController</code>.
-        </li>
-        <li>
-          <strong>Destaque Visual Ao Vivo no Editor:</strong> abertura automática do arquivo alvo durante <code>write_file</code> e
-          <code>replace_in_file</code>, centralizando o trecho modificado (<code>revealRange</code>) e destacando as linhas alteradas em tempo real.
-        </li>
-      </ul>
-    </section>
+  <main class="max-w-4xl mx-auto px-6 py-12">
+    <article class="space-y-8">
+      <header class="space-y-4 border-b border-slate-800 pb-8">
+        <div class="flex flex-wrap items-center gap-3 text-xs font-medium uppercase tracking-wider text-emerald-400">
+          <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">VS Code</span>
+          <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">AI Agents</span>
+          <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Local-First</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+          Jinn AI Agent Hub: programação com IA, continuidade e liberdade para desenvolver
+        </h1>
+        <p class="text-sm text-slate-400 flex items-center gap-2">
+          <i data-lucide="calendar" class="w-4 h-4"></i>
+          <time datetime="2026-12-16">16 de dezembro de 2026</time>
+        </p>
+      </header>
 
-    <section>
-      <h2>Participe da Comunidade</h2>
-      <p>
-        O projeto é aberto para desenvolvedores no Brasil e no mundo. Teste a extensão, compartilhe feedback e contribua com Pull Requests
-        na issue oficial da comunidade:
-        <a href="https://github.com/GeovaneEstanislau/Jinn_Project/issues/91">GitHub Issue #91</a>.
-      </p>
-    </section>
-  </article>
+      <section class="space-y-4 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Uma nova maneira de desenvolver com inteligência artificial</h2>
+        <p>
+          Quem utiliza inteligência artificial para programar provavelmente já enfrentou uma situação frustrante: estar no meio de uma tarefa importante e descobrir que a cota de utilização acabou, que o serviço está temporariamente indisponível ou que o modelo utilizado não consegue concluir o trabalho.
+        </p>
+        <p>
+          Foi pensando nesse problema que nasceu o <strong>Jinn AI Agent Hub</strong>.
+        </p>
+        <p>
+          Mais do que conectar diferentes APIs de inteligência artificial, queremos construir um ambiente de desenvolvimento integrado ao Visual Studio Code, capaz de utilizar diferentes agentes e provedores para ajudar o desenvolvedor em todo o processo de criação de software.
+        </p>
+        <p>
+          A proposta é simples: você configura os provedores de inteligência artificial que deseja utilizar, informa suas próprias credenciais e trabalha em um ambiente que organiza o contexto do projeto, acompanha as tarefas e administra a comunicação com os serviços disponíveis.
+        </p>
+        <p>
+          Em vez de depender de um único modelo, o Jinn busca oferecer mais liberdade de escolha, flexibilidade e continuidade ao trabalho.
+        </p>
+      </section>
+
+      <section class="space-y-4 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Não queremos apenas conversar com a IA. Queremos desenvolver com ela.</h2>
+        <p>
+          O objetivo principal do Jinn AI Agent Hub é auxiliar no desenvolvimento de software de verdade.
+        </p>
+        <p>
+          Isso significa ir além de responder perguntas ou gerar pequenos trechos de código. Queremos que os agentes consigam compreender a estrutura de um projeto, investigar problemas, elaborar planos, modificar arquivos, executar testes, analisar resultados e ajudar a corrigir falhas.
+        </p>
+        <p>
+          Tudo isso com acompanhamento do desenvolvedor, controle sobre as alterações e evidências do que foi efetivamente realizado.
+        </p>
+        <p>
+          Nossa visão também contempla a colaboração entre agentes especializados: um pode ajudar a compreender os requisitos, outro estruturar o planejamento e outro atuar diretamente na implementação. Essa divisão poderá evoluir conforme a disponibilidade dos provedores e as necessidades de cada tarefa.
+        </p>
+      </section>
+
+      <section class="space-y-4 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Como estamos evoluindo essa proposta?</h2>
+        <p>
+          O Jinn está sendo desenvolvido para lidar com alguns dos problemas mais comuns no uso de agentes de programação:
+        </p>
+        <ul class="space-y-3 list-disc pl-6">
+          <li><strong>Resiliência e disponibilidade:</strong> mecanismos de novas tentativas, espera progressiva e tratamento de falhas temporárias.</li>
+          <li><strong>Uso inteligente de provedores:</strong> possibilidade de alternar entre serviços e modelos configurados, respeitando suas respectivas cotas e condições de utilização.</li>
+          <li><strong>Continuidade das tarefas:</strong> preservação do estado, do planejamento e das evidências para reduzir a perda de contexto durante uma interrupção.</li>
+          <li><strong>Controle pelo desenvolvedor:</strong> aprovação das operações, acompanhamento das alterações e possibilidade de interromper a execução.</li>
+          <li><strong>Integração com o editor:</strong> visualização dos arquivos modificados e destaque dos trechos alterados diretamente no VS Code.</li>
+        </ul>
+      </section>
+
+      <section class="space-y-6 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Evoluções recentes</h2>
+        <p>Algumas funcionalidades já estão sendo trabalhadas para tornar essa experiência mais consistente:</p>
+
+        <div class="space-y-4">
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">1. Recuperação automática de falhas HTTP 503 e 429</h3>
+            <p class="text-base">
+              O sistema pode realizar novas tentativas com intervalos progressivos de 1.500 ms e 3.000 ms, permitindo lidar com indisponibilidades temporárias e limites de requisição. As operações podem ser canceladas pelo mecanismo de interrupção da tarefa.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">2. Prevenção de operações repetitivas</h3>
+            <p class="text-base">
+              O agente identifica chamadas consecutivas e idênticas de leitura, listagem e pesquisa de arquivos, ajudando a evitar ciclos desnecessários. As listagens também possuem limite de 120 entradas e sinalização quando o resultado é truncado.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">3. Continuidade entre provedores</h3>
+            <p class="text-base">
+              Estamos desenvolvendo a transferência de execução quando a cota restante de um provedor atinge o limite configurado. O valor padrão é de 10%, ajustável pela configuração <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">jinnAgentHub.quotaHandoffThresholdPercent</code>.
+            </p>
+            <p class="text-base">
+              A proposta é preservar o estado registrado e as evidências da tarefa durante a transição, evitando que o desenvolvedor precise reconstruir todo o contexto manualmente.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">4. Aprovação contínua e interrupção da execução</h3>
+            <p class="text-base">
+              O desenvolvedor pode autorizar a cadeia de operações de uma tarefa e interrompê-la pelo botão <strong>Stop</strong>, conectado ao mecanismo de cancelamento da execução.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">5. Acompanhamento das alterações em tempo real</h3>
+            <p class="text-base">
+              Durante operações de criação e edição, o Jinn pode abrir o arquivo correspondente no editor, posicionar a visualização no trecho modificado e destacar as linhas alteradas.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-4 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Uma plataforma aberta, construída para evoluir</h2>
+        <p>
+          Acreditamos que ferramentas de desenvolvimento com inteligência artificial não precisam estar limitadas a um único fornecedor ou modelo de negócio.
+        </p>
+        <p>
+          Por isso, o Jinn AI Agent Hub segue uma proposta de arquitetura <em>local-first</em>, na qual o gerenciamento do projeto, a memória de trabalho e os mecanismos de execução permanecem prioritariamente no ambiente do desenvolvedor.
+        </p>
+        <p>
+          Cada pessoa poderá configurar os provedores que preferir, utilizando suas próprias credenciais e respeitando as políticas, cotas e condições de cada serviço.
+        </p>
+        <p>
+          Nosso objetivo é construir uma ferramenta aberta, extensível e acessível, que possa evoluir junto com a comunidade de desenvolvimento.
+        </p>
+      </section>
+
+      <section class="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-4 text-slate-200">
+        <h2 class="text-2xl font-semibold text-white">Participe do projeto</h2>
+        <p>
+          O Jinn AI Agent Hub está em desenvolvimento e queremos construir essa jornada com a participação de desenvolvedores, estudantes, pesquisadores e entusiastas de tecnologia.
+        </p>
+        <p>
+          Você pode acompanhar o código, experimentar as versões disponíveis, relatar problemas, sugerir melhorias e contribuir com novas funcionalidades.
+        </p>
+        <p>
+          Conheça o projeto e participe das discussões:
+          <a href="https://github.com/GeovaneEstanislau/Jinn_Project/issues/91" class="text-emerald-400 underline hover:text-emerald-300 font-medium">
+            GitHub — Jinn Project | Issue #91
+          </a>
+        </p>
+        <p class="text-sm text-emerald-300 font-medium">
+          Jinn AI Agent Hub — menos dependência de um único provedor, mais liberdade para desenvolver.
+        </p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-8 text-center text-sm text-slate-500">
+    <p>Jinn OS &amp; Jinn AI Agent Hub — Projeto aberto à comunidade.</p>
+  </footer>
+
+  <script>
+    if (window.lucide) lucide.createIcons();
+  </script>
 </body>
+
 </html>
