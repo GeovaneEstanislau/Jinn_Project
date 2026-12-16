@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jinn AI Agent Hub: Roteamento Inteligente de APIs Gratuitas, Resiliência HTTP 503 e Handoff no VS Code</title>
+  <meta name="description" content="Conheça a visão por trás do Jinn AI Agent Hub no VS Code: uso inteligente de credenciais de API gratuitas, resiliência contra HTTP 503, handoff automático por limiar de cota (<=10%) e edição ao vivo.">
+</head>
+<body>
+  <article>
+    <header>
+      <h1>Jinn AI Agent Hub: Roteamento Inteligente de APIs, Resiliência HTTP 503 e Handoff Automático no VS Code</h1>
+      <p><time datetime="2026-12-16">16 de dezembro de 2026</time></p>
+    </header>
+
+    <section>
+      <h2>A Ideia por Trás da Extensão</h2>
+      <p>
+        O <strong>Jinn AI Agent Hub</strong> nasceu para resolver um problema prático de quem desenvolve no <strong>VS Code</strong>:
+        permitir que qualquer pessoa entre com suas <strong>credenciais de API gratuitas</strong> e deixe a própria extensão
+        escolher e orquestrar os provedores de forma inteligente para que a tarefa de engenharia seja concluída com sucesso,
+        sem interrupções bruscas por limite de cota ou instabilidades momentâneas.
+      </p>
+      <p>
+        Com o tempo, a plataforma evoluirá para oferecer recursos avançados como <strong>balanceamento de agentes</strong>
+        especializados em <em>definição</em>, <em>planejamento</em> e <em>programação propriamente dita</em>, além de suporte
+        a cotas pagas, seleção dinâmica dos melhores serviços disponíveis e serviços de backup automático.
+      </p>
+    </section>
+
+    <section>
+      <h2>Novidades Recentes na Branch <code>main</code></h2>
+      <ul>
+        <li>
+          <strong>Retry com Backoff para HTTP 503 e 429:</strong> tentativas curtas automáticas (<code>1500ms</code> e <code>3000ms</code>),
+          canceláveis via <code>AbortSignal</code>, evitando fallback indevido para provedores pagos durante picos de demanda.
+        </li>
+        <li>
+          <strong>Bloqueio de Loops em Leituras/Listagens Duplicadas:</strong> detecção de chamadas consecutivas idênticas de
+          <code>read_file</code>, <code>list_tree</code> e <code>search_text</code>, além de limite de 120 entradas em <code>list_tree</code> com sinalização <code>truncated: true</code>.
+        </li>
+        <li>
+          <strong>Handoff Automático por Limiar de Cota (&le; 10%):</strong> quando a cota restante cai para o limiar configurado
+          (<code>jinnAgentHub.quotaHandoffThresholdPercent</code>, padrão <code>10%</code>), o roteador transfere a execução para o próximo
+          provedor configurado válido, preservando o estado persistido e as evidências da tarefa.
+        </li>
+        <li>
+          <strong>Aprovação Única Contínua e Botão Stop:</strong> confirmação única no início da tarefa para toda a cadeia de ferramentas
+          e botão <strong>Stop</strong> conectado diretamente ao <code>AbortController</code>.
+        </li>
+        <li>
+          <strong>Destaque Visual Ao Vivo no Editor:</strong> abertura automática do arquivo alvo durante <code>write_file</code> e
+          <code>replace_in_file</code>, centralizando o trecho modificado (<code>revealRange</code>) e destacando as linhas alteradas em tempo real.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Participe da Comunidade</h2>
+      <p>
+        O projeto é aberto para desenvolvedores no Brasil e no mundo. Teste a extensão, compartilhe feedback e contribua com Pull Requests
+        na issue oficial da comunidade:
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project/issues/91">GitHub Issue #91</a>.
+      </p>
+    </section>
+  </article>
+</body>
+</html>
