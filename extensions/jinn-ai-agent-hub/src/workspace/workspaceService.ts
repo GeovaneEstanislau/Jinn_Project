@@ -92,6 +92,24 @@ export class WorkspaceService {
     }
   }
 
+  diagnoseReadError(filePath: string, rawError?: any): {
+    code: "ENOENT" | "EISDIR" | "EACCES" | "AMBIGUOUS";
+    normalizedPath: string;
+    scopeRoot: string;
+    message: string;
+  } {
+    const scopeRoot = this.getRoot() ?? "workspace";
+    const normalizedPath = filePath.replace(/\\/g, "/");
+    const errCode = (rawError as any)?.code;
+    if (errCode === "EISDIR" || /directory/i.test(String(rawError ?? ""))) {
+      return { code: "EISDIR", normalizedPath, scopeRoot, message: `Target path is a directory: ${normalizedPath}` };
+    }
+    if (errCode === "EACCES" || errCode === "EPERM" || /Access denied|blocked/i.test(String(rawError ?? ""))) {
+      return { code: "EACCES", normalizedPath, scopeRoot, message: `Access denied for ${normalizedPath}` };
+    }
+    return { code: "ENOENT", normalizedPath, scopeRoot, message: `File not found in active scope: ${normalizedPath}` };
+  }
+
   async fileExists(filePath: string): Promise<Result<boolean>> {
     const target = this.resolve(filePath);
     if (!target.ok) return failure(target.message);

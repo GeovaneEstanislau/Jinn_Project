@@ -41,6 +41,7 @@ export class AgentOrchestrator {
   private noProgressTurns = 0;
   private partialFindings: string[] = [];
   private attemptedOpsSummary: string[] = [];
+  private readFailureByPath = new Map<string, { count: number; lastErrorCode: string; lastMessage: string; scopeRoot: string; candidates?: string[] }>();
 
   constructor(
     private readonly router: AgentRouter,
@@ -91,6 +92,7 @@ export class AgentOrchestrator {
     this.noProgressTurns = 0;
     this.partialFindings = [];
     this.attemptedOpsSummary = [];
+    this.readFailureByPath.clear();
     const workspaceHint = this.workspace ? "Use workspace-relative paths and inspect only the files needed for this task." : undefined;
     this.currentTask = { id: taskId, goal, state: this.state, messages: [{ role: "system", content: buildJinnSystemPrompt({ goal, workspaceHint, completedEvidenceCount: 0 }) }, { role: "user", content: `Goal: ${goal}` }], evidences: [] };
     await this.saveCanonical(providerId, "IN_PROGRESS");
@@ -162,20 +164,48 @@ export class AgentOrchestrator {
 
     if (operation.name === "read_file" && operation.risk.level !== "BLOCKED" && this.workspace) {
       let filePath = String(operation.arguments.path ?? "");
+      const normKey = filePath.replace(/\\/g, "/").toLowerCase();
       if (typeof (this.workspace as any).resolveScopedTarget === "function") {
         const resolved = await (this.workspace as any).resolveScopedTarget(filePath);
-        if (resolved.status === "ambiguous" || resolved.status === "not_found") {
+        if (resolved.status === "ambiguous") {
+          const prev = this.readFailureByPath.get(normKey);
+          const count = (prev?.count ?? 0) + 1;
+          const scopeRoot = (this.workspace as any).getRoot?.() ?? "workspace";
+          const candidates = (resolved.candidates ?? []).slice(0, 3);
+          this.readFailureByPath.set(normKey, { count, lastErrorCode: "AMBIGUOUS", lastMessage: `Ambiguous target "${filePath}".`, scopeRoot, candidates });
+          this.readCache.delete(filePath);
+          this.readCache.delete(normKey);
           this.state = "FAILED";
           this.currentTask.state = this.state;
-          this.currentTask.evidences.push(
-            resolved.status === "ambiguous"
-              ? `Ambiguous target "${filePath}". Candidates: ${resolved.candidates.join(", ")}`
-              : `Target not found in active scope: "${filePath}".`
-          );
+          this.currentTask.evidences.push(`Ambiguous target "${filePath}". Candidates: ${candidates.join(", ")}`);
           this.currentTask.messages.push({
             role: "tool",
             toolCallId: call.id,
-            content: JSON.stringify({ error: resolved.status, requestedPath: filePath, candidates: resolved.candidates })
+            content: JSON.stringify({
+              code: "AMBIGUOUS",
+              requestedPath: filePath,
+              scopeRoot,
+              candidates,
+              directive: count >= 2 ? "Escolha explicitamente um dos candidatos listados acima ou use search_text; não repita read_file sem desempate." : undefined
+            })
+          });
+          this.notify();
+          return;
+        }
+        if (resolved.status === "not_found") {
+          const prev = this.readFailureByPath.get(normKey);
+          const count = (prev?.count ?? 0) + 1;
+          const scopeRoot = (this.workspace as any).getRoot?.() ?? "workspace";
+          this.readFailureByPath.set(normKey, { count, lastErrorCode: "ENOENT", lastMessage: `Target not found in active scope: "${filePath}".`, scopeRoot });
+          this.readCache.delete(filePath);
+          this.readCache.delete(normKey);
+          this.state = "FAILED";
+          this.currentTask.state = this.state;
+          this.currentTask.evidences.push(`Target not found in active scope: "${filePath}".`);
+          this.currentTask.messages.push({
+            role: "tool",
+            toolCallId: call.id,
+            content: JSON.stringify({ code: "ENOENT", requestedPath: filePath, scopeRoot, candidates: [] })
           });
           this.notify();
           return;
@@ -188,6 +218,8 @@ export class AgentOrchestrator {
       if (result.ok) {
         const hash = createHash("sha256").update(result.value).digest("hex");
         const normPath = filePath.replace(/\\/g, "/").toLowerCase();
+        this.readFailureByPath.delete(normPath);
+        this.readFailureByPath.delete(normKey);
         const cacheKey = `${normPath}:${offset ?? ""}:${limit ?? ""}`;
         const cached = this.readCache.get(cacheKey) ?? this.readCache.get(filePath);
         if (cached && cached.hash === hash) {
@@ -224,6 +256,32 @@ export class AgentOrchestrator {
         this.currentTask.messages.push({ role: "tool", toolCallId: call.id, content: result.value });
         this.currentTask.evidences.push(result.value);
         await this.recordProgressAndTrace("read_file", normPath, operation.arguments, "SUCCESS", hash);
+        this.notify();
+        return;
+      } else {
+        const normPath = filePath.replace(/\\/g, "/").toLowerCase();
+        this.readCache.delete(filePath);
+        this.readCache.delete(normPath);
+        this.readCache.delete(`${normPath}::`);
+        const diag = typeof (this.workspace as any).diagnoseReadError === "function"
+          ? (this.workspace as any).diagnoseReadError(filePath, (result as any).error ?? result.message)
+          : { code: /directory/i.test(result.message) ? "EISDIR" : /access|blocked/i.test(result.message) ? "EACCES" : "ENOENT", normalizedPath: filePath, scopeRoot: "workspace", message: result.message };
+        const prev = this.readFailureByPath.get(normPath);
+        const count = (prev?.count ?? 0) + 1;
+        this.readFailureByPath.set(normPath, { count, lastErrorCode: diag.code, lastMessage: diag.message, scopeRoot: diag.scopeRoot });
+        let directive = "";
+        if (count >= 2) {
+          if (diag.code === "EISDIR") {
+            directive = ` Rota alternativa obrigatória: NÃO repita read_file(${diag.normalizedPath}); use list_tree(path="${diag.normalizedPath}", depth=2) ou leia um arquivo específico dentro do diretório.`;
+          } else if (diag.code === "EACCES") {
+            directive = ` Rota alternativa obrigatória: NÃO repita read_file(${diag.normalizedPath}); mude para um alvo equivalente dentro do escopo ou use search_text.`;
+          } else {
+            directive = ` Rota alternativa obrigatória: NÃO repita read_file(${diag.normalizedPath}); tente outra forma usando busca por similaridade (%nome_do_arquivo% excluindo tests/) ou list_tree no diretório pai.`;
+          }
+        }
+        const payload = JSON.stringify({ code: diag.code, normalizedPath: diag.normalizedPath, scopeRoot: diag.scopeRoot, attempt: count, message: `${diag.message}${directive}` });
+        this.currentTask.messages.push({ role: "tool", toolCallId: call.id, content: payload });
+        this.currentTask.evidences.push(payload);
         this.notify();
         return;
       }
