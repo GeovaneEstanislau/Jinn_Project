@@ -50,6 +50,17 @@ export interface AgentRequest {
   tools?: { name: string; description: string; parameters: Record<string, unknown> }[];
 }
 
+export type QuotaStatus = "AVAILABLE" | "LOW" | "EXHAUSTED" | "UNKNOWN";
+
+export interface QuotaSnapshot {
+  providerId: string;
+  status: QuotaStatus;
+  remainingPercent?: number;
+  resetAt?: number;
+  observedAt: number;
+  source: string;
+}
+
 export interface QuotaHandoffSignal {
   fromProviderId: string;
   toProviderId?: string;
@@ -98,5 +109,6 @@ export interface AIProvider {
   checkHealth(): Promise<ProviderHealth>;
   complete(request: AgentRequest, signal?: AbortSignal): Promise<AgentResponse>;
   stream?(request: AgentRequest, onChunk: (text: string) => void, signal?: AbortSignal): Promise<AgentResponse>;
+  getQuotaSnapshot?(): Promise<QuotaSnapshot>;
 }
 

@@ -1,6 +1,6 @@
 import { RiskAssessment } from "../core/risk";
 
-export type JinnToolName = "read_file" | "list_tree" | "search_text" | "replace_in_file" | "write_file" | "run_terminal";
+export type JinnToolName = "read_file" | "list_tree" | "search_text" | "replace_in_file" | "replace_lines" | "write_file" | "run_terminal";
 
 export interface ToolOperation {
   operationId: string;

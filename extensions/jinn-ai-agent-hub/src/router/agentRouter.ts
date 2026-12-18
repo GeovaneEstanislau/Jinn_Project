@@ -45,6 +45,16 @@ export class AgentRouter {
   }
 
   async complete(providerId: string, request: AgentRequest, signal?: AbortSignal, fallbackProviderIds: string[] = []): Promise<AgentResponse> {
+    let maxOutputTokens = request.maxOutputTokens;
+    if (maxOutputTokens === undefined) {
+      try {
+        const cfg = vscode.workspace?.getConfiguration?.("jinnAgentHub");
+        maxOutputTokens = cfg?.get<number>("maxOutputTokens") ?? 8192;
+      } catch {
+        maxOutputTokens = 8192;
+      }
+    }
+    const enhancedRequest = { ...request, maxOutputTokens };
     const mergedFallbacks = [...new Set([providerId, ...fallbackProviderIds].filter(Boolean))];
     let lastError: unknown;
     let exhaustedFrom: QuotaHandoffSignal | undefined;
@@ -63,7 +73,7 @@ export class AgentRouter {
       for (let attempt = 0; attempt <= this.retryAttempts; attempt += 1) {
         if (signal?.aborted) throw createAbortError(signal);
         try {
-          const response = await provider.complete(request, signal);
+          const response = await provider.complete(enhancedRequest, signal);
           if (exhaustedFrom && !response.quotaHandoff) {
             response.quotaHandoff = { ...exhaustedFrom, toProviderId: candidateId };
           } else if (

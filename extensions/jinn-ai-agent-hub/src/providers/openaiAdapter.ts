@@ -51,7 +51,7 @@ export class OpenAIAdapter implements AIProvider {
           model: request.model,
           messages: request.messages.map(message => ({ role: message.role, content: message.content, tool_calls: message.toolCalls?.map(call => ({ id: call.id, type: "function", function: { name: call.name, arguments: JSON.stringify(call.arguments) } })), tool_call_id: message.toolCallId })),
           temperature: request.temperature ?? 0.2,
-          max_tokens: request.maxOutputTokens ?? 4096,
+          max_tokens: request.maxOutputTokens ?? 8192,
           tools: request.tools?.map(tool => ({ type: "function", function: tool })),
           stream
         }),
