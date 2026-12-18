@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jinn AI Agent Hub: Task Ledger, Poda Segura de Histórico, Catálogo Multi-Provedor e 91 Testes no VS Code — Jinn OS</title>
+  <meta name="description"
+    content="Evolução do Jinn AI Agent Hub: Task Ledger em memória, poda segura de histórico, criação autônoma de documentos, failover 503 com estado degraded, catálogo multi-provedor e 91/91 testes no Vitest.">
+  <meta name="author" content="Geovane Estanislau">
+  <link rel="canonical" href="https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-task-ledger-e-catalogo-multiprovedor.html">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases"
+    href="https://jinn-os.dev.br/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-task-ledger-e-catalogo-multiprovedor.html">
+  <meta property="og:title" content="Jinn AI Agent Hub: Task Ledger, Poda Segura de Histórico e Catálogo Multi-Provedor">
+  <meta property="og:description"
+    content="Memória de trabalho determinística (TaskLedger), poda segura acima de 70%, failover 503, catálogo de provedores com localOnly estrito e 91/91 testes aprovados.">
+  <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
+
+  <!-- Artigo Meta -->
+  <meta name="article:tag" content="VS CODE, AI AGENTS, TASK LEDGER, MULTI-PROVIDER, LOCAL-FIRST">
+  <meta name="article:published_time" content="2026-12-18T19:26:00Z">
+  <meta name="publish" content="true">
+
+  <!-- Google tag (gtag.js) - Google Ads -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-884426711"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'AW-884426711');
+  </script>
+
+  <!-- Google News Reader Revenue Manager (Subscribe with Google) -->
+  <script async type="application/javascript" src="https://news.google.com/swg/js/v1/swg-basic.js"></script>
+  <script>
+    (self.SWG_BASIC = self.SWG_BASIC || []).push(basicSubscriptions => {
+      basicSubscriptions.init({
+        type: "NewsArticle",
+        isPartOfType: ["Product"],
+        isPartOfProductId: "CAowhb3iCw:openaccess",
+        autoPromptType: "none",
+        clientOptions: { theme: "light", lang: "pt-BR" },
+      });
+    });
+  </script>
+
+  <!-- Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Jinn Engineering Observatory: Schema.org TechArticle (Auto-Generated) -->
+  <script type="application/ld+json" id="jinn-techarticle-jsonld">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "TechArticle",
+    "NewsArticle"
+  ],
+  "headline": "Jinn AI Agent Hub: Task Ledger, Poda Segura de Histórico, Catálogo Multi-Provedor e 91 Testes no VS Code",
+  "description": "Evolução do Jinn AI Agent Hub: Task Ledger em memória, poda segura de histórico, criação autônoma de documentos, failover 503 com estado degraded, catálogo multi-provedor e 91/91 testes no Vitest.",
+  "image": [
+    "https://jinn-os.dev.br/assets/wallpaper.jpg"
+  ],
+  "datePublished": "2026-12-18T16:26:00-03:00",
+  "dateModified": "2026-12-18T16:26:00-03:00",
+  "inLanguage": "pt-BR",
+  "articleSection": [
+    "Security Lab"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Geovane da Conceição Estanislau",
+    "url": "https://github.com/GeovaneEstanislau"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Jinn Engineering Observatory",
+    "url": "https://jinn-os.dev.br/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://jinn-os.dev.br/assets/wallpaper.jpg"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-task-ledger-e-catalogo-multiprovedor.html"
+  },
+  "about": [
+    {
+      "@type": "Thing",
+      "name": "Deterministic Scheduling"
+    },
+    {
+      "@type": "Thing",
+      "name": "Energy-Proportional Computing"
+    },
+    {
+      "@type": "Thing",
+      "name": "SMP Per-CPU Accounting"
+    },
+    {
+      "@type": "Thing",
+      "name": "Lazy TTL Cache Evaluation"
+    },
+    {
+      "@type": "Thing",
+      "name": "Microkernel Architecture"
+    },
+    {
+      "@type": "Thing",
+      "name": "W^X Memory Enforcement"
+    },
+    {
+      "@type": "Thing",
+      "name": "Ring 3 Driver Isolation"
+    },
+    {
+      "@type": "Thing",
+      "name": "Supply-Chain Integrity"
+    }
+  ],
+  "mentions": [
+    {
+      "@type": "Organization",
+      "name": "Cloudflare"
+    },
+    {
+      "@type": "Organization",
+      "name": "Arm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Siemens"
+    },
+    {
+      "@type": "Organization",
+      "name": "STMicroelectronics"
+    },
+    {
+      "@type": "Organization",
+      "name": "LF Edge"
+    },
+    {
+      "@type": "Organization",
+      "name": "Huawei"
+    },
+    {
+      "@type": "Thing",
+      "name": "Academic Systems Research Labs"
+    },
+    {
+      "@type": "Organization",
+      "name": "Intel"
+    },
+    {
+      "@type": "Organization",
+      "name": "AMD"
+    },
+    {
+      "@type": "Organization",
+      "name": "Qualcomm"
+    },
+    {
+      "@type": "Organization",
+      "name": "Bosch"
+    },
+    {
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
+    }
+  ],
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, VS CODE, AI AGENTS, TASK LEDGER, MULTI-PROVIDER, LOCAL-FIRST, Deterministic Scheduling, Energy-Proportional Computing, SMP Per-CPU Accounting, Lazy TTL Cache Evaluation, Microkernel Architecture, Zero-Idle, HLT, SMP, APIC Timer Gating"
+}
+  </script>
+  <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
+</head>
+
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <header class="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="https://jinn-os.dev.br/" class="flex items-center gap-2 text-emerald-400 font-semibold tracking-tight hover:text-emerald-300 transition">
+        <i data-lucide="cpu" class="w-5 h-5"></i>
+        <span>Jinn OS</span>
+      </a>
+      <nav class="flex items-center gap-5 text-sm text-slate-400">
+        <a href="https://jinn-os.dev.br/artigos/" class="hover:text-slate-100 transition">Artigos</a>
+        <a href="https://github.com/GeovaneEstanislau/Jinn_Project" class="hover:text-slate-100 transition">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-12">
+    <article class="space-y-8">
+      <header class="space-y-4 border-b border-slate-800 pb-8">
+        <div class="flex flex-wrap items-center gap-3 text-xs font-medium uppercase tracking-wider text-emerald-400">
+          <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">Build in Public</span>
+          <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">VS Code</span>
+          <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Task Ledger</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+          Jinn AI Agent Hub: Task Ledger, Poda Segura de Histórico, Catálogo Multi-Provedor e 91 Testes no VS Code
+        </h1>
+        <p class="text-sm text-slate-400 flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-2">
+            <i data-lucide="user" class="w-4 h-4"></i>
+            <span>Geovane Estanislau</span>
+          </span>
+          <span class="flex items-center gap-2">
+            <i data-lucide="calendar" class="w-4 h-4"></i>
+            <time datetime="2026-12-18T16:26:00-03:00">18 de dezembro de 2026</time>
+          </span>
+        </p>
+      </header>
+
+      <section class="space-y-4 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Controle determinístico para agentes de engenharia</h2>
+        <p>
+          Nesta rodada de evolução do <strong>Jinn AI Agent Hub</strong> (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">extensions/jinn-ai-agent-hub</code>), concentramos esforços em eliminar loops de releitura, preservar a memória operacional da tarefa e estruturar o catálogo multi-provedor com foco em segurança e previsibilidade.
+        </p>
+      </section>
+
+      <section class="space-y-6 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Principais entregas de hoje</h2>
+
+        <div class="space-y-4">
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">1. Task Ledger e Poda Segura de Histórico</h3>
+            <p class="text-base">
+              O <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">TaskLedger</code> mantém o quadro compacto da tarefa (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">[QUADRO DA TAREFA]</code>) injetado a cada turno após o prompt do usuário, enquanto <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">pruneHistorySafe</code> poda mensagens antigas acima de 70% do limite de contexto com marcadores explícitos.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">2. Criação Autônoma de Documentos via <code class="text-emerald-300">write_file</code></h3>
+            <p class="text-base">
+              Tarefas abertas de criação documental agora atribuem um destino padrão válido no escopo (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">docs/JINN_AI_AGENT_HUB_EVOLUTION.md</code>) e bloqueiam repetições de <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">list_tree</code> após evidências iniciais.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">3. Failover 503 com Estado <code class="text-emerald-300">degraded</code> e Auditoria Sanitizada</h3>
+            <p class="text-base">
+              O <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">AgentRouter</code> passa a rastrear modelos degradados (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">backoffTurns</code> 1 &rarr; 2 &rarr; 4 &rarr; 8) e emitir eventos sanitizados (<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">transient_failover</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">cloud_probe</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">cloud_recovered</code>).
+            </p>
+          </div>
+
+          <div class="p-5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <h3 class="text-lg font-semibold text-emerald-300">4. Catálogo Multi-Provedor e <code class="text-emerald-300">VsCodeLmAdapter</code></h3>
+            <p class="text-base">
+              Catálogo declarativo em <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">src/providers/catalog.ts</code> com validação estrita de <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">https://</code> remoto, detecção de loopback para <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">isLocal</code> e bloqueio completo de provedores externos (incluindo <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">VsCodeLmAdapter</code>) quando <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">localOnly</code> está ativo.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-4 text-slate-300 leading-relaxed text-lg">
+        <h2 class="text-2xl font-semibold text-white">Validação Automatizada</h2>
+        <p>
+          A suíte Vitest da extensão registra <strong>33 arquivos de teste e 91 testes aprovados</strong> (incluindo harness de replay com 4 fixtures sanitizadas em <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">tests/fixtures/traces/</code>), além de <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">compile</code>, <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">bundle</code> e pacote <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">.vsix</code> <code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm">0.1.0</code>.
+        </p>
+      </section>
+
+      <section class="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-4 text-slate-200">
+        <h2 class="text-2xl font-semibold text-white">Repositório Oficial</h2>
+        <p>
+          <a href="https://github.com/GeovaneEstanislau/Jinn_Project" class="text-emerald-400 underline hover:text-emerald-300 font-medium">
+            https://github.com/GeovaneEstanislau/Jinn_Project
+          </a>
+        </p>
+      </section>
+          <!-- Jinn Ecosystem & Open Collaboration Block (Auto-Generated) -->
+      <section aria-labelledby="ecosystems-collaboration-heading" class="not-prose my-10 p-6 rounded-xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div class="space-y-2">
+          <p class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Jinn Engineering Observatory • Semântica &amp; Colaboração Aberta</p>
+          <h3 id="ecosystems-collaboration-heading" class="text-lg sm:text-xl font-bold text-white">
+            Domínios Técnicos &amp; Ecossistemas Relacionados
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Badges clicáveis indexados por bancada, domínio de engenharia e organizações/padrões do Radar Expandido (Nível B contextual, sem endosso implícito):
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
+          <a href="/artigos/?eco=zero-idle-efficiency" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-emerald-950/80 border-emerald-700/70 text-emerald-300 hover:border-emerald-400"><span>Zero-Idle &amp; SMP</span><span class="opacity-70">&bull; Energy-Proportional Runtime, SMP Accounting &amp; Low-Overhead Scheduling</span></a>
+          <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/artigos/?q=Cloudflare" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Cloudflare</a>
+          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+          <a href="/artigos/?q=Siemens" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Siemens</a>
+          <a href="/artigos/?q=STMicroelectronics" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">STMicroelectronics</a>
+          <a href="/artigos/?q=LF+Edge" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">LF Edge</a>
+          <a href="/artigos/?q=Huawei" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Huawei</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
+          <a href="/artigos/?q=Intel" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Intel</a>
+          <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
+          <a href="/artigos/?q=Qualcomm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Qualcomm</a>
+          <a href="/artigos/?q=Bosch" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Bosch</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-cyan-300 font-mono">
+            Aplicabilidade: Indústria, Uso Doméstico e Servidores
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-emerald-300">Indústria &amp; Edge</div>
+              <p class="text-slate-400 leading-relaxed">Controladores fanless, subestações e telemetria off-grid com APs em HLT e contabilidade SMP por núcleo em QEMU (validação térmica/watts física via Tabela B).</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-cyan-300">Uso Doméstico &amp; Educação</div>
+              <p class="text-slate-400 leading-relaxed">Notebooks antigos, mini-PCs domésticos e estações silenciosas sem polling contínuo em repouso.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-1">
+              <div class="font-mono font-semibold text-purple-300">Servidores &amp; HPC</div>
+              <p class="text-slate-400 leading-relaxed">Consolidação de micro-instâncias, gateways de borda e redução de wake-ups espúrios de timer APIC.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-4 space-y-3">
+          <h4 class="text-sm font-bold text-emerald-300 font-mono">
+            Chamada Aberta para Pilotos (Indústria Local, Universidades &amp; Setor Público Ético)
+          </h4>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Convidamos <strong>integradores de automação industrial</strong>, <strong>laboratórios universitários de arquitetura/SO</strong> e <strong>instituições públicas eticamente responsáveis</strong> a reproduzirem estes experimentos em silício real (fechando lacunas emulador vs. hardware da Tabela B) ou propor estudos-piloto com <strong>Jinn OS</strong>, <strong>Aladdin</strong> e <strong>JHCS</strong>.
+          </p>
+          <div class="flex flex-wrap gap-2.5 text-xs font-mono pt-1">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 transition-colors">
+              GitHub: Jinn_Project
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/jhcs-rs" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-purple-400 text-slate-200 hover:text-purple-300 transition-colors">
+              GitHub: jhcs-rs
+            </a>
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/ENGINEERING_STATUS_AND_LIMITATIONS.md" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 transition-colors">
+              Fronteira Honesta &amp; Tabela B
+            </a>
+            <a href="/solucoes/edge-industrial-zero-idle.html" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-emerald-300 transition-colors">
+              Soluções &amp; Benchmarks
+            </a>
+            <a href="/#win-contact" class="px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-600/70 hover:bg-cyan-900 text-cyan-200 transition-colors">
+              Contato Técnico &amp; Pilotos
+            </a>
+          </div>
+        </div>
+      </section>
+      <!-- /Jinn Ecosystem & Open Collaboration Block -->
+    </article>
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-8 text-center text-sm text-slate-500">
+    <p>Jinn OS &amp; Jinn AI Agent Hub — Build in Public.</p>
+  </footer>
+
+  <script>
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+
+</html>

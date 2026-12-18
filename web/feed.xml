@@ -8,6 +8,20 @@
     <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
     <atom:link href="https://jinn-os.dev.br/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>Jinn AI Agent Hub: Task Ledger, Poda Segura de Histórico, Catálogo Multi-Provedor e 91 Testes no VS Code</title>
+      <link>https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-task-ledger-e-catalogo-multiprovedor.html</link>
+      <guid isPermaLink="false">jinn-os-artigo-jinn-ai-agent-hub-task-ledger-e-catalogo-multiprovedor</guid>
+      <pubDate>Fri, 18 Dec 2026 16:26:00 -0300</pubDate>
+      <description>Evolução do Jinn AI Agent Hub: Task Ledger em memória, poda segura de histórico, criação autônoma de documentos, failover 503 com estado degraded, catálogo multi-provedor e 91/91 testes no Vitest. [Ganho técnico: Indicadores citados no relatório: 70%] [Ecossistemas &amp; Menções: Cloudflare, Arm, Siemens, STMicroelectronics, LF Edge, Huawei, Academic Systems Research Labs, Intel] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, VS CODE, AI AGENTS, TASK LEDGER, MULTI-PROVIDER, LOCAL-FIRST, Deterministic Scheduling] [Evidências visuais: Jinn AI Agent Hub: Task Ledger, Poda Segura de Histórico, Catálogo Multi-Provedor e 91 Testes no VS Code (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>zero-idle-efficiency</category>
+      <category>microkernel-security</category>
+      <category>security-lab</category>
+      <category>Deterministic Scheduling</category>
+      <category>Energy-Proportional Computing</category>
+      <category>SMP Per-CPU Accounting</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>Jinn AI Agent Hub: evolução autônoma, handoff por cota, circuit breaker e fundação multi-agente no VS Code</title>
       <link>https://jinn-os.dev.br/artigos/jinn-ai-agent-hub-evolucao-autonoma.html</link>
       <guid isPermaLink="false">jinn-os-artigo-jinn-ai-agent-hub-evolucao-autonoma</guid>
@@ -721,6 +735,30 @@
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
     <item>
+      <title>feat(jinn-ai-agent-hub): add read fallback, circuit breaker guards, and 68/68 tests</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/e8c936e5e6eaa609120744a375ca37a654af67be</link>
+      <guid isPermaLink="false">e8c936e5e6eaa609120744a375ca37a654af67be</guid>
+      <pubDate>Fri, 18 Dec 2026 12:07:39 -0300</pubDate>
+      <description>feat(jinn-ai-agent-hub): add read fallback, circuit breaker guards, and 68/68 tests [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, post-mortems, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: feat(jinn-ai-agent-hub): add read fallback, circuit breaker guards, and 68/68 tests (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>compute-simd</category>
+      <category>post-mortems</category>
+      <category>SIMD Vectorization</category>
+      <category>Heterogeneous Compute Scheduling</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
+      <title>feat(jinn-ai-agent-hub): add SHA-256 read cache, circuit breaker, replace fallback, and proportional matching</title>
+      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/ed06b9f007944eed25d50f43e31df7e2c6eaaa57</link>
+      <guid isPermaLink="false">ed06b9f007944eed25d50f43e31df7e2c6eaaa57</guid>
+      <pubDate>Fri, 18 Dec 2026 11:49:17 -0300</pubDate>
+      <description>feat(jinn-ai-agent-hub): add SHA-256 read cache, circuit breaker, replace fallback, and proportional matching [Ecossistemas &amp; Menções: Red Hat, Canonical, Google, Siemens, Bosch, STMicroelectronics, Industrial Automation Integrators, Sovereign Public Infrastructure] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, post-mortems, Microkernel Architecture, W^X Memory Enforcement, Ring 3 Driver Isolation, Supply-Chain Integrity, TLS 1.3 Cryptography] [Evidências visuais: feat(jinn-ai-agent-hub): add SHA-256 read cache, circuit breaker, replace fallback, and proportional matching (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <category>microkernel-security</category>
+      <category>post-mortems</category>
+      <category>Microkernel Architecture</category>
+      <category>W^X Memory Enforcement</category>
+      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
+    </item>
+    <item>
       <title>feat(jinn-ai-agent-hub): add 503 backoff, duplicate read guard, quota handoff, one-time approval, AbortController, and live editor highlight</title>
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/4b6a936dde596df964e7f9989655e51f73ad4ea4</link>
       <guid isPermaLink="false">4b6a936dde596df964e7f9989655e51f73ad4ea4</guid>
@@ -809,35 +847,11 @@
       <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/a73d85580204e8f37db82c9a9cf7355783ee36f5</link>
       <guid isPermaLink="false">a73d85580204e8f37db82c9a9cf7355783ee36f5</guid>
       <pubDate>Thu, 10 Dec 2026 00:52:13 -0300</pubDate>
-      <description>docs(web): publish JHCS multiplatform CI, MCU sim and QEMU/VirtualBox validation [announce] [Ecossistemas &amp; Menções: Academic Systems Research Labs, AMD, Arm, Tenstorrent, Intel, NVIDIA, SiFive, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, compute-lab, Heterogeneous Compute Scheduling, SIMD Vectorization, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): publish JHCS multiplatform CI, MCU sim and QEMU/VirtualBox validation [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
+      <description>---END--- [Ecossistemas &amp; Menções: Academic Systems Research Labs, AMD, Arm, Tenstorrent, Intel, NVIDIA, SiFive, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, compute-lab, Heterogeneous Compute Scheduling, SIMD Vectorization, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): publish JHCS multiplatform CI, MCU sim and QEMU/VirtualBox validation [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
       <category>compute-simd</category>
       <category>compute-lab</category>
       <category>Heterogeneous Compute Scheduling</category>
       <category>SIMD Vectorization</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>feat(cpu): enable XSAVE and cancel browser fetch on Esc</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/903b29319b134fc25a90d4a3c6e05956df188cb3</link>
-      <guid isPermaLink="false">903b29319b134fc25a90d4a3c6e05956df188cb3</guid>
-      <pubDate>Wed, 9 Dec 2026 18:38:11 -0300</pubDate>
-      <description>Co-authored-by: Copilot &lt;223556219+Copilot@users.noreply.github.com&gt; [Ecossistemas &amp; Menções: Sovereign Public Infrastructure, Cloudflare, Akamai, Google, Huawei, RISC-V International, LF Edge, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, architecture-rfcs, Zero-Copy IPC, L2/L3 Fast-Path Networking, Three-Tier DNS Resolution, TLS 1.3 Cryptography, Bare-Metal TCP/IP Stack] [Evidências visuais: feat(cpu): enable XSAVE and cancel browser fetch on Esc (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>fastpath-ipc-net</category>
-      <category>architecture-rfcs</category>
-      <category>Zero-Copy IPC</category>
-      <category>L2/L3 Fast-Path Networking</category>
-      <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
-    </item>
-    <item>
-      <title>docs(web): expand comparison table to 52 individual system rows [announce]</title>
-      <link>https://github.com/GeovaneEstanislau/Jinn_Project/commit/f1f74c2776b8b623868bff11247095c52f8e0f9e</link>
-      <guid isPermaLink="false">f1f74c2776b8b623868bff11247095c52f8e0f9e</guid>
-      <pubDate>Wed, 9 Dec 2026 12:33:08 -0300</pubDate>
-      <description>---END--- [Ecossistemas &amp; Menções: Intel, AMD, Arm, NVIDIA, Tenstorrent, SiFive, Academic Systems Research Labs, Industrial Automation Integrators] [Palavras-chave: Jinn OS, Microkernel, Rust no_std, x86_64, performance-lab, SIMD Vectorization, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Workload Efficiency, JHCS] [Evidências visuais: docs(web): expand comparison table to 52 individual system rows [announce] (https://jinn-os.dev.br/assets/wallpaper.jpg)] [Aplicabilidade: Indústria, Uso Doméstico e Servidores | Chamada Aberta para Pilotos: https://jinn-os.dev.br/#win-contact | https://github.com/GeovaneEstanislau/Jinn_Project]</description>
-      <category>compute-simd</category>
-      <category>performance-lab</category>
-      <category>SIMD Vectorization</category>
-      <category>Heterogeneous Compute Scheduling</category>
       <enclosure url="https://jinn-os.dev.br/assets/wallpaper.jpg" length="70707" type="image/jpeg" />
     </item>
   </channel>

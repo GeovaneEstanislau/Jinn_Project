@@ -1,0 +1,10 @@
+{
+  "name": "03-explore-until-max-turns",
+  "goal": "Edit JINN_EVOLUTION.md",
+  "turns": [
+    { "toolCalls": [{ "id": "s1", "name": "search_text", "arguments": { "query": "missing_a" } }] },
+    { "toolCalls": [{ "id": "s2", "name": "search_text", "arguments": { "query": "missing_b" } }] },
+    { "toolCalls": [{ "id": "s3", "name": "search_text", "arguments": { "query": "missing_c" } }] },
+    { "toolCalls": [{ "id": "s4", "name": "search_text", "arguments": { "query": "missing_d" } }] }
+  ]
+}

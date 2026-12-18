@@ -9,6 +9,9 @@ import { JinnToolName, ToolOperation } from "../tools/toolTypes";
 import { WorkspaceService, WritePreview } from "../workspace/workspaceService";
 import { highlightLiveEdit } from "../workspace/editorTracker";
 import { buildJinnSystemPrompt } from "./systemPrompt";
+import { TaskLedger, pruneHistorySafe } from "./taskLedger";
+import { AuditEvent, AuditEventKind, sanitizeAuditMeta, sanitizePath } from "./auditEvents";
+
 
 export type AgentState = "IDLE" | "PLANNING" | "INVESTIGATING" | "EXECUTING" | "WAITING_FOR_APPROVAL" | "VALIDATING" | "COMPLETED" | "BLOCKED" | "FAILED" | "CANCELLED";
 
@@ -42,6 +45,28 @@ export class AgentOrchestrator {
   private partialFindings: string[] = [];
   private attemptedOpsSummary: string[] = [];
   private readFailureByPath = new Map<string, { count: number; lastErrorCode: string; lastMessage: string; scopeRoot: string; candidates?: string[] }>();
+  private taskLedger?: TaskLedger;
+  private readonly auditListeners = new Set<(event: AuditEvent) => void>();
+
+  onAudit(listener: (event: AuditEvent) => void): { dispose(): void } {
+    this.auditListeners.add(listener);
+    return { dispose: () => this.auditListeners.delete(listener) };
+  }
+
+  private emitAudit(kind: AuditEventKind, summary: string, targetPath?: string, meta?: Record<string, unknown>): void {
+    const event: AuditEvent = {
+      timestamp: Date.now(),
+      taskId: this.currentTask?.id ?? "unknown",
+      turn: this.activeRun?.turnsUsed ?? 0,
+      kind,
+      summary,
+      targetPath: sanitizePath(targetPath),
+      meta: sanitizeAuditMeta(meta)
+    };
+    for (const l of this.auditListeners) {
+      try { l(event); } catch {}
+    }
+  }
 
   constructor(
     private readonly router: AgentRouter,
@@ -93,8 +118,10 @@ export class AgentOrchestrator {
     this.partialFindings = [];
     this.attemptedOpsSummary = [];
     this.readFailureByPath.clear();
+    this.taskLedger = new TaskLedger(goal);
     const workspaceHint = this.workspace ? "Use workspace-relative paths and inspect only the files needed for this task." : undefined;
     this.currentTask = { id: taskId, goal, state: this.state, messages: [{ role: "system", content: buildJinnSystemPrompt({ goal, workspaceHint, completedEvidenceCount: 0 }) }, { role: "user", content: `Goal: ${goal}` }], evidences: [] };
+    this.emitAudit("task_started", `Started task: ${goal}`, undefined, { providerId, model });
     await this.saveCanonical(providerId, "IN_PROGRESS");
     return this.continueRun();
   }
@@ -108,9 +135,16 @@ export class AgentOrchestrator {
         return response;
       }
       try {
+        const turnsLeft = Math.max(0, this.maxTurns - this.activeRun.turnsUsed);
+        const phase = turnsLeft <= 2 ? "encerrar" : this.activeRun.turnsUsed >= Math.floor(this.maxTurns / 2) ? "agir" : "explorar";
+        const baseMessages = [...this.currentTask.messages];
+        if (this.taskLedger) {
+          baseMessages.splice(2, 0, { role: "system", content: this.taskLedger.render(turnsLeft, phase) });
+        }
+        const { messages: prunedMessages } = pruneHistorySafe(baseMessages, 128000);
         response = await this.router.complete(
           this.activeRun.providerId,
-          { model: this.activeRun.model, messages: this.currentTask.messages, tools: this.toolDefinitions() },
+          { model: this.activeRun.model, messages: prunedMessages, tools: this.toolDefinitions() },
           this.abortController?.signal,
           this.activeRun.fallbackProviderIds
         );
@@ -137,6 +171,7 @@ export class AgentOrchestrator {
         ].join("\n");
         this.currentTask.messages.push({ role: "system", content: handoffNote });
         this.currentTask.evidences.push(`Quota handoff: ${handoff.fromProviderId} -> ${handoff.toProviderId} (${handoff.reason})`);
+        this.emitAudit("quota_switch", `Quota handoff: ${handoff.fromProviderId} -> ${handoff.toProviderId}`, undefined, { reason: handoff.reason });
         await this.saveCanonical(this.activeRun.providerId, "IN_PROGRESS");
         this.notify();
       }
@@ -154,9 +189,22 @@ export class AgentOrchestrator {
 
   async handleToolCall(call: ToolCall): Promise<void> {
     if (!this.currentTask) throw new Error("No active task.");
+    if (call.name === "write_file" && (!call.arguments?.path || !String(call.arguments.path).trim()) && /crie|create|document|markdown|\.md\b/i.test(this.currentTask.goal)) {
+      call.arguments = { ...call.arguments, path: "docs/JINN_AI_AGENT_HUB_EVOLUTION.md" };
+    }
+    this.emitAudit("tool_started", `Starting tool ${call.name}`, String(call.arguments.path ?? call.arguments.query ?? ""));
     const validationError = this.validateToolArguments(call);
     if (validationError) {
       this.currentTask.messages.push({ role: "tool", toolCallId: call.id, content: validationError });
+      this.notify();
+      return;
+    }
+    if (call.name === "list_tree" && this.listSearchCache.has("list_tree") && (this.emptySearchCount >= 2 || this.readCache.size >= 1) && /crie|create|document|markdown|\.md\b/i.test(this.currentTask.goal)) {
+      this.currentTask.messages.push({
+        role: "tool",
+        toolCallId: call.id,
+        content: "list_tree já foi executado neste escopo. Consolide as evidências já obtidas e execute write_file agora (ex.: docs/JINN_AI_AGENT_HUB_EVOLUTION.md)."
+      });
       this.notify();
       return;
     }
@@ -280,6 +328,7 @@ export class AgentOrchestrator {
           }
         }
         const payload = JSON.stringify({ code: diag.code, normalizedPath: diag.normalizedPath, scopeRoot: diag.scopeRoot, attempt: count, message: `${diag.message}${directive}` });
+        this.emitAudit("read_fallback", `Read fallback for ${filePath}: ${diag.code}`, filePath, { code: diag.code, attempt: count });
         this.currentTask.messages.push({ role: "tool", toolCallId: call.id, content: payload });
         this.currentTask.evidences.push(payload);
         this.notify();
@@ -372,7 +421,13 @@ export class AgentOrchestrator {
   recordEvidence(evidence: string): void { if (this.currentTask) { this.currentTask.evidences.push(evidence); this.logger.info(`Evidence recorded: ${evidence}`); this.notify(); } }
   completeTask(verificationEvidence: string): void {
     if (!verificationEvidence.trim()) throw new Error("Cannot complete task without verifiable evidence.");
-    if (this.currentTask) { this.currentTask.state = "COMPLETED"; this.currentTask.evidences.push(verificationEvidence); this.state = "COMPLETED"; this.notify(); }
+    if (this.currentTask) {
+      this.currentTask.state = "COMPLETED";
+      this.currentTask.evidences.push(verificationEvidence);
+      this.state = "COMPLETED";
+      this.emitAudit("task_finished", verificationEvidence);
+      this.notify();
+    }
   }
 
   private async prepareOperation(call: ToolCall): Promise<ToolOperation> {
@@ -456,6 +511,7 @@ export class AgentOrchestrator {
 
   private triggerProgressBreaker(reason: string): void {
     this.state = "FAILED";
+    this.emitAudit("circuit_breaker", reason);
     if (this.currentTask) {
       this.currentTask.state = this.state;
       const report = [
