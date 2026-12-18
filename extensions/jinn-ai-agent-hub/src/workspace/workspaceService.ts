@@ -21,10 +21,27 @@ export class WorkspaceService {
     const root = this.getRoot();
     if (!root) return failure("No active workspace folder found.");
     const normalized = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
-    const target = path.resolve(root, normalized);
-    const relative = path.relative(root, target);
-    if (relative.startsWith("..") || path.isAbsolute(relative)) return failure("Access outside the workspace is blocked.");
-    return success(target);
+    
+    // Check if path is absolute or relative
+    let target = path.isAbsolute(relativePath) ? path.resolve(relativePath) : path.resolve(root, normalized);
+    
+    const config = typeof vscode !== "undefined" && vscode.workspace && typeof vscode.workspace.getConfiguration === "function"
+      ? vscode.workspace.getConfiguration("jinnAgentHub")
+      : undefined;
+    const externalRoots = config?.get<string[]>("allowedExternalRoots") ?? [];
+    const allowedRoots = [root, ...externalRoots];
+    
+    for (const allowedRoot of allowedRoots) {
+      const resolvedRoot = path.resolve(allowedRoot);
+      const relative = path.relative(resolvedRoot, target);
+      if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
+        if (target === resolvedRoot || target.startsWith(resolvedRoot + path.sep) || target.startsWith(resolvedRoot + "/")) {
+          return success(target);
+        }
+      }
+    }
+
+    return failure("Access outside the workspace is blocked.");
   }
 
   isSensitivePath(relativePath: string): boolean {
@@ -52,7 +69,10 @@ export class WorkspaceService {
     const target = this.resolve(filePath);
     if (!target.ok) return failure(target.message);
     try { return success(await fs.readFile(target.value, "utf8")); }
-    catch (error) { return failure(`Failed to read file: ${String(error)}`, error); }
+    catch (error: any) {
+      if (error?.code === "EISDIR") return failure(`Target path is a directory, not a file: ${filePath}. Use list_tree to inspect directory contents or pass a specific file path to read_file.`, error);
+      return failure(`Failed to read file: ${String(error)}`, error);
+    }
   }
 
   async fileExists(filePath: string): Promise<Result<boolean>> {

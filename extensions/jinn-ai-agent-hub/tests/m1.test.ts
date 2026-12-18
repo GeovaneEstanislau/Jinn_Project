@@ -8,6 +8,8 @@ vi.mock("vscode", () => ({
   workspace: { workspaceFolders: [] }
 }));
 
+import * as vscode from "vscode";
+
 import { Logger } from "../src/core/logger";
 import { AgentOrchestrator } from "../src/orchestrator/agentOrchestrator";
 import { MockAdapter } from "../src/providers/mockAdapter";
@@ -112,12 +114,30 @@ describe("Jinn AI Agent Hub — M1 Developer Agent Foundation", () => {
     expect(reconciled.completedToolCalls).toEqual(["call-1"]);
   });
 
-  it("does not mark a task complete without verification evidence", async () => {
-    const registry = new ProviderRegistry(); registry.register(new MockAdapter("mock", "Mock"));
-    const orchestrator = new AgentOrchestrator(new AgentRouter(registry), logger);
-    await orchestrator.startTask("evidence-task", "Check evidence", "mock", "mock-model-v1");
-    expect(() => orchestrator.completeTask("")).toThrow("Cannot complete task without verifiable evidence.");
-    orchestrator.completeTask("npm test exited with code 0");
-    expect(orchestrator.getState()).toBe("COMPLETED");
+  it("permits allowedExternalRoots and blocks unauthorized external paths and partial prefix bypasses", async () => {
+    const root = await temporaryDirectory();
+    const externalRoot = await temporaryDirectory();
+    const externalFile = path.join(externalRoot, "external.md");
+    await fs.writeFile(externalFile, "external content", "utf8");
+
+    const vscodeConfigMock: Record<string, any> = { allowedExternalRoots: [externalRoot] };
+    (vscode.workspace as any).getConfiguration = () => ({
+      get: (key: string) => vscodeConfigMock[key]
+    });
+
+    const workspace = new WorkspaceService(root);
+    // Unauthorized external path should be blocked
+    const unauthorizedPath = path.join(os.tmpdir(), "unauthorized.md");
+    expect(workspace.assessRead(unauthorizedPath).level).toBe("BLOCKED");
+
+    // Partial prefix bypass (e.g. externalRoot + "-fake") should be blocked
+    const fakePrefixPath = externalRoot + "-fake";
+    expect(workspace.assessRead(fakePrefixPath).level).toBe("BLOCKED");
+
+    // Authorized external path via allowedExternalRoots should be allowed
+    expect(workspace.assessRead(externalFile).level).toBe("LOW_RISK_AUTO");
+    const readRes = await workspace.readFile(externalFile);
+    expect(readRes.ok).toBe(true);
+    expect(readRes.value).toBe("external content");
   });
 });

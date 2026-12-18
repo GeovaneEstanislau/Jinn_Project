@@ -27,3 +27,22 @@ export function providerHttpErrorMessage(provider: string, status: number, detai
 export function providerErrorKind(status: number): "quota_exceeded" | "rate_limit" | "transient" | "request" {
   return status === 402 ? "quota_exceeded" : status === 429 ? "rate_limit" : status >= 500 ? "transient" : "request";
 }
+
+export function extractRemainingQuotaPercent(headers?: Pick<Headers, "get">): number | undefined {
+  if (!headers) return undefined;
+  const pairs: Array<[string, string]> = [
+    ["x-ratelimit-remaining-requests", "x-ratelimit-limit-requests"],
+    ["x-ratelimit-remaining-tokens", "x-ratelimit-limit-tokens"],
+    ["x-ratelimit-remaining", "x-ratelimit-limit"]
+  ];
+  let lowest: number | undefined;
+  for (const [remKey, limKey] of pairs) {
+    const rem = Number(headers.get(remKey));
+    const lim = Number(headers.get(limKey));
+    if (Number.isFinite(rem) && Number.isFinite(lim) && lim > 0) {
+      const pct = Math.max(0, Math.min(100, (rem / lim) * 100));
+      lowest = lowest === undefined ? pct : Math.min(lowest, pct);
+    }
+  }
+  return lowest;
+}
