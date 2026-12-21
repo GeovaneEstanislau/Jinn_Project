@@ -29,4 +29,6 @@ test_out.txt
 site/**
 
 gguf/
+scripts/**
+jinn-bench-*.json
 
