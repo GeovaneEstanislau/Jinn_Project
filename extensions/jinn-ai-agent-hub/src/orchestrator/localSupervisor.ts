@@ -130,10 +130,14 @@ export class LocalSupervisor {
         temperature: 0,
         timeoutMs: 5_000
       });
+      const explanation = typeof response.text === "string" ? response.text.trim() : "";
+      if (!explanation) {
+        return { decision };
+      }
       return {
         decision,
         modelExplanation: {
-          text: response.text,
+          text: explanation,
           source: "MODEL",
           verified: false
         }

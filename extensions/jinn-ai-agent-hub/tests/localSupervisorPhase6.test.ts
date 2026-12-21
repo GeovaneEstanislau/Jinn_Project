@@ -164,4 +164,16 @@ describe("JINN-SUPERVISOR-LOCAL-006", () => {
       verified: false
     });
   });
+
+  it("ignores empty and whitespace model explanations", async () => {
+    const emptyModel = {
+      generate: vi.fn(async () => ({ text: "   " }))
+    };
+    const result = await new LocalSupervisor(emptyModel, { enableModelExplanation: true }).supervise({
+      taskId: "task-1",
+      briefing: briefing({ pendingItems: [item("PENDING", "d2")] })
+    });
+    expect(result.decision.action).toBe("CONTINUE_PENDING");
+    expect(result.modelExplanation).toBeUndefined();
+  });
 });
