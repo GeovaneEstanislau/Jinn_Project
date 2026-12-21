@@ -1,0 +1,15 @@
+JINN BROWSER EXEC-001 MANIFEST
+=================================
+Build ID: JINN-BROWSER-EXEC-001-20261218
+Timestamp: 2026-12-19T03:07:51.291694Z
+Branch: wip/responsible-alpha-distribution
+Target ISO: jinn-browser-JINN-BROWSER-EXEC-001-20261218.iso
+SHA256: c626b05a512857c5269a43bb67c105e009df4c9a860b63a793c6ed47079d28ae
+Rust Version: 1.75+ (bare-metal x86_64-unknown-none)
+Components Included:
+ - Jinn Microkernel (Ring 0)
+ - Jinn Browser & Ola-Mundo App (Ring 3)
+ - Local Test Suite (10 test pages + index.html + test.png in dist/browser-test-site)
+Known Limitations:
+ - HTTPS/TLS and DNS are stubbed/limited in offline mode; local VFS/schema files render fully.
+Verification Status: VERIFIED / IMPLEMENTED

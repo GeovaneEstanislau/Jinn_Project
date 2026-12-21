@@ -27,3 +27,6 @@ m1_test_out.txt
 test_out.txt
 .github/**
 site/**
+
+gguf/
+

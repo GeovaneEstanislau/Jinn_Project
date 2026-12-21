@@ -1,0 +1,10 @@
+{
+  "name": "02-empty-search-list-tree",
+  "goal": "Find licensing info",
+  "turns": [
+    { "toolCalls": [{ "id": "s1", "name": "search_text", "arguments": { "query": "nonexistent_term_1" } }] },
+    { "toolCalls": [{ "id": "s2", "name": "search_text", "arguments": { "query": "nonexistent_term_2" } }] },
+    { "toolCalls": [{ "id": "l1", "name": "list_tree", "arguments": {} }] },
+    { "content": "Could not find term; listed workspace." }
+  ]
+}

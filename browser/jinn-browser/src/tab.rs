@@ -238,6 +238,40 @@ pub struct TabSnapshot {
 }
 
 impl TabSnapshot {
+    /// Sanitiza a URL removendo o fragmento (#) e mascarando parâmetros sensíveis de query string
+    pub fn sanitized_url(url: &Url) -> Url {
+        let mut s = url.as_str().to_string();
+        // Remove fragmento
+        if let Some(pos) = s.find('#') {
+            s.truncate(pos);
+        }
+        // Mascara parâmetros sensíveis na query string
+        let sensitive_keys = ["token", "access_token", "id_token", "session", "sid", "auth", "password", "key", "code", "jwt", "secret"];
+        if let Some(q_pos) = s.find('?') {
+            let base = &s[..q_pos];
+            let query = &s[q_pos + 1..];
+            let mut new_params = Vec::new();
+            for pair in query.split('&') {
+                if pair.is_empty() { continue; }
+                let mut kv = pair.splitn(2, '=');
+                let k = kv.next().unwrap_or("");
+                let _v = kv.next().unwrap_or("");
+                let is_sensitive = sensitive_keys.iter().any(|&sk| k.eq_ignore_ascii_case(sk));
+                if is_sensitive {
+                    new_params.push(format!("{}=<REDACTED>", k));
+                } else {
+                    new_params.push(pair.to_string());
+                }
+            }
+            if new_params.is_empty() {
+                s = base.to_string();
+            } else {
+                s = format!("{}?{}", base, new_params.join("&"));
+            }
+        }
+        Url::parse(&s).unwrap_or_else(|_| url.clone())
+    }
+
     pub fn estimated_bytes(&self) -> usize {
         let history_bytes: usize = self.history.iter().map(|u| u.as_str().len() + 32).sum();
         let form_bytes: usize = self.form_state.iter().map(|(k, v)| k.len() + v.len() + 16).sum();
@@ -456,14 +490,19 @@ impl Tab {
                 .unwrap_or_else(|| "Página".to_string());
 
             let url = session.current_url().cloned().unwrap_or_else(|| Url::parse("about:blank").unwrap());
+            let sanitized_u = TabSnapshot::sanitized_url(&url);
+            let _sanitized_u = TabSnapshot::sanitized_url(&url);
+            let sanitized_history: Vec<Url> = session.history.iter().map(|u| TabSnapshot::sanitized_url(u)).collect();
+            let sanitized_u = TabSnapshot::sanitized_url(&url);
+            let sanitized_history: Vec<Url> = session.history.iter().map(|u| TabSnapshot::sanitized_url(u)).collect();
 
             self.snapshot = Some(TabSnapshot {
-                url,
-                history: session.history.clone(),
+                url: sanitized_u,
+                history: sanitized_history,
                 history_index: session.history_index,
                 scroll_y: session.scroll_y,
                 title,
-                form_state: BTreeMap::new(),
+                form_state: BTreeMap::new(), // Form state explicitly empty per spec
                 saved_media_position_ms: self.media.current_position_ms,
             });
         }
@@ -497,16 +536,27 @@ impl Tab {
             return Ok(());
         }
 
-        let snapshot = self.snapshot.as_ref().ok_or_else(|| {
-            EngineError::Internal("Snapshot ausente para restauração da aba".into())
-        })?;
+        let snapshot = match self.snapshot.as_ref() {
+            Some(s) => s,
+            None => {
+                // Restaurador tolerante sem snapshot: reabre a aba com URL existente ou página em branco, sem pânico
+                let fallback_url = self.session.as_ref().and_then(|s| s.current_url().cloned()).unwrap_or_else(|| Url::parse("about:blank").unwrap());
+                let mut session = BrowserSession::new(640, 480, loader);
+                let _ = session.load_url(fallback_url);
+                self.session = Some(session);
+                self.state = TabState::Active;
+                self.task_context.resume();
+                self.restoration_failed = true;
+                return Ok(());
+            }
+        };
 
         // Reconstrói a sessão do navegador
         let mut session = BrowserSession::new(640, 480, loader);
         session.history = snapshot.history.clone();
         session.history_index = snapshot.history_index;
 
-        // Tenta carregar o documento preservado; em caso de falha de rede, preserva o snapshot
+        // Tenta carregar o documento preservado; em caso de falha de rede, preserva o snapshot e retorna o erro sem pânico
         match session.load_url(snapshot.url.clone()) {
             Ok(()) => {
                 session.scroll(snapshot.scroll_y);
@@ -518,7 +568,7 @@ impl Tab {
                 Ok(())
             }
             Err(e) => {
-                // Em caso de falha de rede/VFS, marca a falha sem destruir o snapshot
+                // Em caso de falha de rede/VFS, marca a falha sem destruir o snapshot e propaga o erro de forma tolerante
                 self.restoration_failed = true;
                 Err(e)
             }

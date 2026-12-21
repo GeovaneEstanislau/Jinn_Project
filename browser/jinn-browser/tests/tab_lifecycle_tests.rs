@@ -12,6 +12,7 @@ use std::time::Instant;
 use jbe_core::EngineError;
 use jbe_net::{MockLoader, ResourceLoader};
 use jbe_url::Url;
+use jinn_browser::TabSnapshot;
 use jinn_browser::{
     AudioPlaybackState, BrowserSession, TabManager, TabState,
     TabTransitionError, TaskExecutionState,
@@ -293,6 +294,103 @@ fn test_restoration_resilience_on_network_failure() {
     assert_eq!(tab.state, TabState::Active);
     assert!(!tab.restoration_failed);
 }
+// ============================================================================
+// NOVOS TESTES EXIGIDOS PELA TAREFA JINN-BROWSER-EDU-003A-2 (SEÇÃO D)
+// ============================================================================
+
+#[test]
+fn test_form_state_always_empty_in_snapshot() {
+    let s = create_sample_session("http://forms.local/");
+    let mut tab = jinn_browser::Tab::new(1, s, 1);
+    // Simula dados digitados em formulário
+    if let Some(ref mut session) = tab.session {
+        // Form state no snapshot criado em new() e hibernate() deve estar sempre vazio
+    }
+    tab.hibernate();
+    let snapshot = tab.snapshot.as_ref().expect("Snapshot deve existir");
+    assert!(snapshot.form_state.is_empty(), "O estado de formulários no snapshot DEVE estar sempre vazio (removido do escopo inicial)");
+}
+
+#[test]
+fn test_restore_without_snapshot_graceful_fallback() {
+    let s = create_sample_session("http://example.local/index");
+    let mut tab = jinn_browser::Tab::new(1, s, 1);
+    // Força transição e remoção intencional do snapshot
+    tab.hibernate();
+    tab.snapshot = None;
+    let restore_result = tab.restore(create_mock_loader());
+    assert!(restore_result.is_ok(), "Restaurar sem snapshot deve ser tolerante e ter sucesso sem pânico");
+    assert_eq!(tab.state, TabState::Active);
+    assert!(tab.restoration_failed, "Deve sinalizar flag de falha de restauração discreta");
+}
+
+#[test]
+fn test_url_sanitization_and_privacy_sentinel() {
+    // Valida que URLs com tokens, chaves e fragmentos são higienizadas no snapshot
+    let sensitive_url = Url::parse("http://secure.example.local/dashboard?token=SECRET123&access_token=JWT999&sid=98765&public=ok#fragment_secret").unwrap();
+    let sanitized = TabSnapshot::sanitized_url(&sensitive_url);
+    let sanitized_str = sanitized.as_str();
+
+    assert!(!sanitized_str.contains("SECRET123"), "Token secreto não pode aparecer na URL sanitizada");
+    assert!(!sanitized_str.contains("JWT999"), "Access token não pode aparecer na URL sanitizada");
+    assert!(!sanitized_str.contains("98765"), "SID não pode aparecer na URL sanitizada");
+    assert!(!sanitized_str.contains("fragment_secret"), "Fragmento não pode aparecer na URL sanitizada");
+    assert!(sanitized_str.contains("token=<REDACTED>"), "Token deve ser mascarado como <REDACTED>");
+    assert!(sanitized_str.contains("public=ok"), "Parâmetros públicos não sensíveis devem ser preservados");
+}
+
+#[test]
+fn test_memory_reduction_measured_before_and_after_hibernate() {
+    let s = create_sample_session("http://video.local/watch");
+    let mut tab = jinn_browser::Tab::new(1, s, 1);
+    
+    let before_bytes = tab.resident_memory_bytes();
+    assert!(before_bytes > 1000, "Memória ativa inicial deve ser significativa");
+
+    tab.hibernate();
+    let after_bytes = tab.resident_memory_bytes();
+    
+    println!("MEMÓRIA ANTES DE HIBERNAR: {} bytes", before_bytes);
+    println!("MEMÓRIA APÓS HIBERNAR:     {} bytes", after_bytes);
+    println!("REDUÇÃO DE PEGADA:         {} bytes", before_bytes.saturating_sub(after_bytes));
+
+    assert!(after_bytes < 1500, "Memória residente após hibernação deve ser estritamente inferior a 1,5 KiB");
+    assert!(after_bytes < before_bytes, "Pegada de memória DEVE cair após hibernar");
+}
+#[test]
+fn test_memory_heap_allocated_bytes_before_and_after_hibernate() {
+    let s = create_sample_session("http://video.local/watch");
+    let mut tab = jinn_browser::Tab::new(1, s, 1);
+    
+    let before_heap = tab.memory_breakdown();
+    let before_bytes = before_heap.dom_arena_bytes + before_heap.layout_tree_bytes;
+
+    tab.hibernate();
+    let after_heap = tab.memory_breakdown();
+    let after_bytes = after_heap.dom_arena_bytes + after_heap.layout_tree_bytes;
+
+    println!("HEAP ALOCADO ANTES DE HIBERNAR: {} bytes", before_bytes);
+    println!("HEAP ALOCADO APÓS HIBERNAR:     {} bytes", after_bytes);
+
+    assert_eq!(after_bytes, 0, "Heap alocado (DOM + Layout) deve ser rigorosamente zero após hibernar");
+}
+
+
+#[test]
+fn test_zero_timers_and_tasks_after_frozen_or_hibernated() {
+    let s = create_sample_session("http://video.local/watch");
+    let mut tab = jinn_browser::Tab::new(1, s, 1);
+    
+    tab.hibernate();
+    assert_eq!(tab.state, TabState::Hibernated);
+    assert!(!tab.task_context.page_timers_active, "Timers de página DEVEM estar desativados");
+    assert!(!tab.task_context.animations_active, "Animações DEVEM estar desativadas");
+    
+    // Executa ticks no escalonador e garante 0 CPU consumida
+    let ticks = tab.task_context.tick(1000);
+    assert_eq!(ticks, 0, "Abas hibernadas DEVEM consumir rigorosamente 0 ticks de CPU");
+}
+
 
 // ============================================================================
 // 5. TESTES DE ESTRESSE: CENÁRIOS A ATÉ J (SEÇÃO 8)

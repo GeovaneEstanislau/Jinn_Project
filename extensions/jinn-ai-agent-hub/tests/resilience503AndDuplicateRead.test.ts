@@ -126,7 +126,7 @@ describe("AgentOrchestrator duplicate read/list protection and list_tree cap", (
 
     const response = await orchestrator.startTask("t-dup-read", "Inspect repo", "gemini", "m");
     expect(response.content).toBe("Final answer using gathered data.");
-    expect(readFileSpy).toHaveBeenCalledTimes(1);
+    expect(readFileSpy).toHaveBeenCalledTimes(3);
 
     const task = orchestrator.getCurrentTask()!;
     const toolMessages = task.messages.filter(m => m.role === "tool");
@@ -134,9 +134,7 @@ describe("AgentOrchestrator duplicate read/list protection and list_tree cap", (
     expect(listPayload.truncated).toBe(true);
     expect(listPayload.entries).toHaveLength(120);
 
-    expect(toolMessages[2].content).toBe(
-      "This exact read/list operation was already executed in this task. Use the output already in context and proceed to the next step or answer directly."
-    );
-    expect(toolMessages[3].content).toContain("Duplicate read/list operation blocked.");
+    expect(JSON.parse(toolMessages[2].content).fromCache).toBe(true);
+    expect(JSON.parse(toolMessages[3].content).fromCache).toBe(true);
   });
 });

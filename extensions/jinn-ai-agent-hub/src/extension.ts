@@ -6,6 +6,7 @@ import { OpenAIAdapter } from "./providers/openaiAdapter";
 import { AnthropicAdapter } from "./providers/anthropicAdapter";
 import { GeminiAdapter } from "./providers/geminiAdapter";
 import { OllamaAdapter } from "./providers/ollamaAdapter";
+import { OpenCodeAdapter } from "./providers/opencodeAdapter";
 import { ProviderRegistry } from "./providers/providerRegistry";
 import { ProjectBibleService } from "./projectBible/projectBibleService";
 import { AgentRouter } from "./router/agentRouter";
@@ -47,6 +48,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   providerRegistry.register(new OllamaAdapter());
   providerRegistry.register(new AnthropicAdapter(context.secrets));
   providerRegistry.register(new GeminiAdapter(context.secrets));
+  providerRegistry.register(new OpenCodeAdapter(context.secrets));
   const runTask = async (goal: string, providerId: string, modelId: string, fallbackProviderIds: string[] = []): Promise<void> => {
     if (!goal.trim()) throw new Error("Task description must not be empty.");
     const provider = providerRegistry.get(providerId);
