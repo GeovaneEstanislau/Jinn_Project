@@ -9,3 +9,6 @@ coverage/
 artifacts/
 *.tmp
 *.temp
+
+gguf/
+

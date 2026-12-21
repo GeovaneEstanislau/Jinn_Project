@@ -2,12 +2,12 @@
   "name": "jinn-ai-agent-hub",
   "displayName": "Jinn AI Agent Hub",
   "description": "Local-first surgical AI developer agent hub for VS Code.",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha",
   "publisher": "jinn-os",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/GeovaneEstanislau/jinn-ai-agent-hub.git"
+    "url": "https://github.com/GeovaneEstanislau/Jinn_Project.git"
   },
   "homepage": "https://jinn-os.dev.br",
   "bugs": {
