@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventJournal } from "../src/orchestrator/eventJournal";
 import { DevelopmentTimeline } from "../src/timeline/developmentTimeline";
 import { ContinuityManager } from "../src/router/continuityManager";
+import { AgentOrchestrator } from "../src/orchestrator/agentOrchestrator";
+import { AgentRouter } from "../src/router/agentRouter";
+import { ProviderRegistry } from "../src/providers/providerRegistry";
+import { vi } from "vitest";
+
+vi.mock("vscode", () => ({ workspace: {}, window: {} }));
 
 const noopLogger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
@@ -109,5 +115,36 @@ describe("JINN-SUPERVISOR-JOURNAL-003 — EventJournal & DevelopmentTimeline", (
 
     const escaped = await timeline.observeFile("../secret.txt", "T-30");
     expect(escaped.kind).toBe("INACCESSIBLE");
+  });
+
+  it("emits critical task events to an optional EventJournal without changing supervisor decisions", async () => {
+    const journal = new EventJournal(path.join(tmpDir, "orchestrator.jsonl"));
+    const registry = new ProviderRegistry();
+    registry.register({
+      id: "provider-hook",
+      displayName: "Hook Provider",
+      listModels: async () => [],
+      checkHealth: async () => ({ available: true, checkedAt: Date.now() }),
+      complete: async (req) => ({ content: "Verified with evidence", model: req.model })
+    });
+    const router = new AgentRouter(registry);
+    const continuity = new ContinuityManager(noopLogger as any, undefined);
+    const orchestrator = new AgentOrchestrator(
+      router,
+      noopLogger as any,
+      undefined,
+      undefined,
+      continuity,
+      undefined,
+      undefined,
+      journal
+    );
+
+    await orchestrator.startTask("T-HOOK", "Test journal hooks", "provider-hook", "model-hook");
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    const read = await journal.readAll();
+    expect(read.events.some(e => e.eventType === "TASK_STARTED" && e.taskId === "T-HOOK")).toBe(true);
+    expect(read.events.some(e => e.eventType === "TASK_COMPLETED" && e.taskId === "T-HOOK")).toBe(true);
   });
 });

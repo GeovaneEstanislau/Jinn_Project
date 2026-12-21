@@ -143,4 +143,55 @@ describe("JINN-SUPERVISOR-INFERENCE-005 — LlamaCppAdapter (simulated runtime)"
     await expect(adapter.generate({ prompt: "cancelled", signal: ac.signal })).rejects.toMatchObject({ code: "CANCELLED" });
     await adapter.stop();
   });
+
+  it("does not treat an occupied port at /health 503 as available", async () => {
+    const fakeFetch = vi.fn(async (url: string) => {
+      if (url.endsWith("/health")) return { ok: false, status: 503 };
+      throw new Error("unexpected");
+    }) as any;
+    const fakeSpawn = vi.fn(() => new FakeChildProcess()) as any;
+    const adapter = new LlamaCppAdapter(
+      { binaryPath: binPath, modelPath },
+      fakeFetch,
+      fakeSpawn
+    );
+
+    await expect(adapter.start()).rejects.toMatchObject({ code: "PORT_IN_USE" });
+    expect(fakeSpawn).not.toHaveBeenCalled();
+  });
+
+  it("stop() waits for process exit instead of returning immediately", async () => {
+    const delayedProc = new FakeChildProcess();
+    delayedProc.kill = vi.fn(() => {
+      delayedProc.killed = true;
+      setTimeout(() => {
+        delayedProc.exitCode = 0;
+        delayedProc.emit("exit", 0);
+      }, 20);
+      return true;
+    });
+
+    let healthPhase = false;
+    const fakeFetch = vi.fn(async (url: string) => {
+      if (url.endsWith("/health")) {
+        if (!healthPhase) {
+          healthPhase = true;
+          throw new Error("ECONNREFUSED");
+        }
+        return { ok: true, status: 200 };
+      }
+      throw new Error("unexpected");
+    }) as any;
+    const adapter = new LlamaCppAdapter(
+      { binaryPath: binPath, modelPath, healthPollIntervalMs: 5, startupTimeoutMs: 500 },
+      fakeFetch,
+      vi.fn(() => delayedProc) as any
+    );
+
+    await adapter.start();
+    const startedAt = Date.now();
+    await adapter.stop();
+    expect(delayedProc.exitCode).toBe(0);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(15);
+  });
 });

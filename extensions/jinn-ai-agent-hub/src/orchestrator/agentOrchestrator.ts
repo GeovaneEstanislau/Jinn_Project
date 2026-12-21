@@ -11,11 +11,22 @@ import { highlightLiveEdit } from "../workspace/editorTracker";
 import { buildJinnSystemPrompt } from "./systemPrompt";
 import { TaskLedger, pruneHistorySafe } from "./taskLedger";
 import { AuditEvent, AuditEventKind, sanitizeAuditMeta, sanitizePath } from "./auditEvents";
+import { ContextEngine } from "./contextEngine";
+import { LocalSupervisor, SupervisorResult } from "./localSupervisor";
+import { EventJournal, JournalEventType } from "./eventJournal";
 
 
 export type AgentState = "IDLE" | "PLANNING" | "INVESTIGATING" | "EXECUTING" | "WAITING_FOR_APPROVAL" | "VALIDATING" | "COMPLETED" | "BLOCKED" | "FAILED" | "CANCELLED";
 
-export interface OrchestratorTask { id: string; goal: string; state: AgentState; messages: AgentMessage[]; evidences: string[]; pendingApproval?: PendingApproval; }
+export interface OrchestratorTask {
+  id: string;
+  goal: string;
+  state: AgentState;
+  messages: AgentMessage[];
+  evidences: string[];
+  pendingApproval?: PendingApproval;
+  supervisorResult?: SupervisorResult;
+}
 interface ActiveRun { providerId: string; model: string; fallbackProviderIds: string[]; turnsUsed: number; }
 
 export class AgentOrchestrator {
@@ -66,6 +77,62 @@ export class AgentOrchestrator {
     for (const l of this.auditListeners) {
       try { l(event); } catch {}
     }
+    this.appendJournalEvent(kind, summary, targetPath, event.meta);
+  }
+
+  private appendJournalEvent(
+    kind: AuditEventKind,
+    summary: string,
+    targetPath?: string,
+    meta?: Record<string, unknown>,
+    operationId?: string
+  ): void {
+    if (!this.eventJournal) return;
+    const mapping: Partial<Record<AuditEventKind, JournalEventType>> = {
+      task_started: "TASK_STARTED",
+      tool_started: "TOOL_CALL_STARTED",
+      circuit_breaker: "TOOL_CALL_UNKNOWN",
+      task_finished: "TASK_COMPLETED"
+    };
+    const eventType = mapping[kind];
+    if (!eventType) return;
+    void this.eventJournal.append({
+      taskId: this.currentTask?.id ?? "unknown",
+      eventType,
+      operationId,
+      providerId: this.activeRun?.providerId,
+      payload: sanitizeAuditMeta({
+        summary,
+        ...(targetPath ? { targetPath: sanitizePath(targetPath) } : {}),
+        ...(meta ?? {})
+      }),
+      evidenceRefs: targetPath ? [sanitizePath(targetPath)!] : undefined
+    }).catch(error => {
+      this.logger.error(`EventJournal append failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  private appendOperationJournal(
+    eventType: "TOOL_CALL_PREPARED" | "TOOL_CALL_STARTED" | "TOOL_CALL_COMPLETED" | "TOOL_CALL_FAILED",
+    operation: ToolOperation,
+    result?: string
+  ): void {
+    if (!this.eventJournal) return;
+    const evidenceRefs = result?.trim() ? [sanitizePath(operation.arguments.path ? String(operation.arguments.path) : result.slice(0, 80))] : undefined;
+    void this.eventJournal.append({
+      taskId: this.currentTask?.id ?? "unknown",
+      eventType,
+      operationId: operation.operationId,
+      providerId: this.activeRun?.providerId,
+      payload: sanitizeAuditMeta({
+        name: operation.name,
+        summary: operation.summary,
+        status: operation.status
+      }),
+      evidenceRefs: evidenceRefs?.filter((ref): ref is string => Boolean(ref))
+    }).catch(error => {
+      this.logger.error(`EventJournal append failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
   }
 
   constructor(
@@ -74,12 +141,39 @@ export class AgentOrchestrator {
     private readonly workspace?: WorkspaceService,
     private readonly terminal?: TerminalExecutor,
     private readonly continuity?: ContinuityManager,
-    private readonly traceDirectory?: string
+    private readonly traceDirectory?: string,
+    private readonly localSupervisor: LocalSupervisor = new LocalSupervisor(),
+    private readonly eventJournal?: EventJournal
   ) {}
 
   getLastTracePath(): string | undefined { return this.lastTracePath; }
   getState(): AgentState { return this.state; }
   getCurrentTask(): OrchestratorTask | undefined { return this.currentTask ? structuredClone(this.currentTask) : undefined; }
+  async evaluateSupervisorHandoff(options: {
+    reconciliationTaskId?: string;
+    structuredConflicts?: readonly string[];
+  } = {}): Promise<SupervisorResult | undefined> {
+    if (!this.continuity) return undefined;
+    const checkpoint = this.continuity.getCheckpoint();
+    if (!checkpoint) return undefined;
+    const briefing = new ContextEngine().buildHandoffBriefing({
+      checkpoint,
+      budget: { maxTokens: 4000, reserveForResponse: 500, systemTokens: 300 }
+    });
+    const supervisorInput = {
+      taskId: checkpoint.taskId,
+      briefing,
+      reconciliationTaskId: options.reconciliationTaskId,
+      structuredConflicts: options.structuredConflicts,
+      ...(checkpoint.deliverables !== undefined ? { deliverables: checkpoint.deliverables } : {})
+    };
+    const result = await this.localSupervisor.supervise(supervisorInput);
+    if (this.currentTask) {
+      this.currentTask.supervisorResult = result;
+      this.notify();
+    }
+    return structuredClone(result);
+  }
   onDidChange(listener: () => void): { dispose(): void } { this.listeners.add(listener); return { dispose: () => this.listeners.delete(listener) }; }
   getPendingWritePreview(): WritePreview | undefined {
     const operationId = this.currentTask?.pendingApproval?.operationId;
@@ -93,6 +187,15 @@ export class AgentOrchestrator {
     this.currentTask.state = this.state;
     this.currentTask.pendingApproval = undefined;
     this.activeRun = undefined;
+    if (this.eventJournal) {
+      void this.eventJournal.append({
+        taskId: this.currentTask.id,
+        eventType: "TASK_INTERRUPTED",
+        payload: sanitizeAuditMeta({ reason: "Task cancelled by user." })
+      }).catch(error => {
+        this.logger.error(`EventJournal append failed: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
     this.notify();
   }
 
@@ -209,6 +312,7 @@ export class AgentOrchestrator {
       return;
     }
     const operation = await this.prepareOperation(call);
+    this.appendOperationJournal("TOOL_CALL_PREPARED", operation);
 
     if (operation.name === "read_file" && operation.risk.level !== "BLOCKED" && this.workspace) {
       let filePath = String(operation.arguments.path ?? "");
@@ -386,6 +490,7 @@ export class AgentOrchestrator {
     this.lastDuplicateKey = undefined;
     if (operation.risk.level === "BLOCKED") {
       this.state = "BLOCKED"; this.currentTask.state = this.state; this.currentTask.evidences.push(`Blocked ${call.name}: ${operation.risk.reason}`);
+      this.appendOperationJournal("TOOL_CALL_FAILED", registered);
       await this.continuity?.updateOperation(registered.operationId, "BLOCKED", operation.risk.reason); this.notify(); return;
     }
     if (registered.risk.level === "REQUIRE_APPROVAL") {
@@ -449,6 +554,7 @@ export class AgentOrchestrator {
   private async executeOperation(operation: ToolOperation): Promise<void> {
     if (!this.workspace || !this.terminal) throw new Error("Tool services are not configured.");
     this.state = "EXECUTING"; if (this.currentTask) this.currentTask.state = this.state;
+    this.appendOperationJournal("TOOL_CALL_STARTED", operation);
     if (this.continuity) await this.continuity.updateOperation(operation.operationId, "IN_PROGRESS");
     let output = "";
     if (operation.name === "read_file") { const result = await this.workspace.readFile(String(operation.arguments.path ?? "")); output = result.ok ? result.value : result.message; }
@@ -457,6 +563,11 @@ export class AgentOrchestrator {
     else if (operation.name === "write_file" || operation.name === "replace_in_file" || operation.name === "replace_lines") { const preview = this.writePreviews.get(operation.operationId); const result = preview ? await this.workspace.applyWrite(preview) : { ok: false as const, message: "Missing approved write preview." }; if (result.ok) { this.hasAppliedWrite = true; this.noProgressTurns = 0; this.opResultCache.clear(); this.listSearchCache.clear(); if (preview?.path) { const norm = preview.path.replace(/\\/g, "/").toLowerCase(); this.replaceFailureByPath.delete(norm); } if (preview) void highlightLiveEdit((this.workspace as any).getRoot?.(), preview); } output = result.ok ? `Applied diff for ${preview?.path}` : result.message; }
     else if (operation.name === "run_terminal") { const result = await this.terminal.runCommand(String(operation.arguments.command ?? ""), typeof operation.arguments.cwd === "string" ? operation.arguments.cwd : undefined); output = result.ok ? JSON.stringify(result.value) : result.message; if (output.includes("fatal: not a git repository")) { output += "\nTarget directory is not a Git repository; do not run git commands there."; } }
     if (this.continuity) await this.continuity.updateOperation(operation.operationId, "COMPLETED", output);
+    this.appendOperationJournal(
+      output.toLowerCase().includes("blocked") || output.toLowerCase().includes("missing approved") ? "TOOL_CALL_FAILED" : "TOOL_CALL_COMPLETED",
+      operation,
+      output
+    );
     if (operation.name === "read_file" || operation.name === "list_tree" || operation.name === "search_text") {
       this.opResultCache.set(operation.idempotencyKey, { turn: this.activeRun?.turnsUsed ?? 0, output: output.slice(0, 4000) });
     }
