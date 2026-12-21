@@ -1,0 +1,139 @@
+name: Publish Jinn AI Agent Hub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      report_path:
+        description: Caminho do relatorio Markdown
+        required: true
+        default: docs/releases/JINN-AI-AGENT-HUB-V0.1.0-ALPHA.md
+      slug:
+        description: Slug da publicacao
+        required: true
+        default: jinn-ai-agent-hub-v0.1.0-alpha
+      title:
+        description: Titulo da publicacao
+        required: true
+        default: "Jinn AI Agent Hub v0.1.0-alpha: Supervisao Deterministica e Runtime Local"
+  push:
+    branches:
+      - wip/responsible-alpha-distribution
+    paths:
+      - "docs/releases/*.md"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-notify:
+    runs-on: ubuntu-latest
+    env:
+      REPORT_PATH: ${{ github.event.inputs.report_path || 'docs/releases/JINN-AI-AGENT-HUB-V0.1.0-ALPHA.md' }}
+      POST_SLUG: ${{ github.event.inputs.slug || 'jinn-ai-agent-hub-v0.1.0-alpha' }}
+      POST_TITLE: "${{ github.event.inputs.title || 'Jinn AI Agent Hub v0.1.0-alpha: Supervisao Deterministica e Runtime Local' }}"
+      SITE_DIR: web
+      SITE_URL: https://jinn-os.dev.br
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install markdown converter
+        run: python -m pip install --upgrade pip markdown
+
+      - name: Generate HTML article
+        run: |
+          python - <<'PY'
+          import datetime
+          import os
+          from pathlib import Path
+          import markdown
+
+          report_path = Path(os.environ["REPORT_PATH"])
+          site_dir = Path(os.environ["SITE_DIR"])
+          slug = os.environ["POST_SLUG"]
+          title = os.environ["POST_TITLE"]
+          site_url = os.environ["SITE_URL"].rstrip("/")
+          published = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).isoformat()
+
+          body_html = markdown.markdown(
+              report_path.read_text(encoding="utf-8"),
+              extensions=["fenced_code", "tables"]
+          )
+          posts_dir = site_dir / "artigos"
+          posts_dir.mkdir(parents=True, exist_ok=True)
+          out_file = posts_dir / f"{slug}.html"
+
+          html = f"""<!DOCTYPE html>
+          <html lang="pt-BR">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>{title} - Jinn OS</title>
+            <meta name="description" content="{title}">
+            <meta name="article:published_time" content="{published}">
+            <meta name="publish" content="true">
+            <meta name="summary_short" content="Release alpha responsavel do Jinn AI Agent Hub com supervisao deterministica e runtime local.">
+            <meta name="evidence" content="40 arquivos de teste, 134 testes aprovados e npm run package exit 0">
+            <link rel="canonical" href="{site_url}/artigos/{slug}.html">
+            <link rel="alternate" type="application/rss+xml" title="Jinn OS RSS" href="{site_url}/rss.xml">
+            <link rel="alternate" type="application/rss+xml" title="Jinn OS Feed" href="{site_url}/feed.xml">
+            <link rel="stylesheet" href="../style.css">
+          </head>
+          <body class="bg-slate-950 text-slate-100">
+            <main class="mx-auto max-w-4xl px-6 py-10">
+              <article>
+                <header class="mb-8 border-b border-slate-800 pb-6">
+                  <h1 class="text-3xl font-bold">{title}</h1>
+                  <p class="mt-2 text-slate-400">Licenca GPL-3.0-or-later</p>
+                </header>
+                {body_html}
+              </article>
+            </main>
+          </body>
+          </html>
+          """
+          out_file.write_text(html, encoding="utf-8")
+          print(f"Post gerado em: {out_file}")
+          PY
+
+      - name: Rebuild RSS, Atom and sitemap
+        run: python web/build_feed.py
+
+      - name: Notify WebSub Hub
+        run: |
+          curl -fsS -X POST https://pubsubhubbub.appspot.com/ \
+            -d "hub.mode=publish" \
+            -d "hub.url=${{ env.SITE_URL }}/rss.xml" || true
+          curl -fsS -X POST https://pubsubhubbub.appspot.com/ \
+            -d "hub.mode=publish" \
+            -d "hub.url=${{ env.SITE_URL }}/feed.xml" || true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.SITE_DIR }}
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-and-notify
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

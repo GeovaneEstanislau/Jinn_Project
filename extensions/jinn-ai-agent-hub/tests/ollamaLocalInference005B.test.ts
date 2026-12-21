@@ -33,6 +33,7 @@ describe("JINN-SUPERVISOR-INFERENCE-005B — OllamaLocalAdapter (simulated)", ()
       const parsed = JSON.parse(String(init.body));
       expect(parsed.stream).toBe(false);
       expect(parsed.options.num_ctx).toBe(4096);
+      expect(parsed.format).toBe("json");
       return {
         ok: true,
         status: 200,
@@ -46,6 +47,24 @@ describe("JINN-SUPERVISOR-INFERENCE-005B — OllamaLocalAdapter (simulated)", ()
     expect(res.doneReason).toBe("length");
     expect(res.tokensGenerated).toBe(10);
     await expect(adapter.stop()).resolves.toBeUndefined();
+  });
+
+  it("omits format when the request does not require JSON", async () => {
+    const fakeFetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const parsed = JSON.parse(String(init.body));
+      expect(parsed).not.toHaveProperty("format");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ response: "plain text", eval_count: 3, done_reason: "stop" })
+      };
+    }) as any;
+
+    const adapter = new OllamaLocalAdapter({ model: "qwen2.5:1.5b" }, fakeFetch);
+    await expect(adapter.generate({ prompt: "Summarize without JSON" })).resolves.toMatchObject({
+      text: "plain text",
+      truncated: false
+    });
   });
 
   it("rejects prompt overflow, HTTP error, invalid response, timeout, and cancellation", async () => {
