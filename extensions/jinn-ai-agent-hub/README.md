@@ -12,7 +12,7 @@ Jinn is designed as **local-first** infrastructure, not as a generic hosted chat
 - Project Bible initializer that creates `.jinn/` Markdown files without overwriting existing files.
 - Provider-neutral request, response, model, health, and tool-call contracts.
 - OpenAI-compatible, Ollama Local, Anthropic Claude, and Google Gemini adapter seams using VS Code `SecretStorage` where a credential is required.
-- Optional future-cloud-ready quota/error contract, without a Jinn backend, account requirement, telemetry, or gateway dependency in this extension.
+- Provider-neutral request, response, model, health, and tool-call contracts.
 - Controlled multi-turn orchestration, human approval gates, `jinn-diff:` previews, and canonical task continuity.
 - Surgical `replace_in_file` edits with unique SEARCH/REPLACE validation.
 - Sensitive-path blocking, terminal safeguards, retries, and ordered provider fallback.
@@ -49,7 +49,7 @@ Open this folder in VS Code and press `F5` to launch an Extension Development Ho
 - A remote AI request can transmit selected prompts, code, task context, tool results, diagnostics, and diffs to the provider configured by the user.
 - Local-first does not mean that remote provider calls are private by default; review each provider's terms and privacy policy before using it with confidential code.
 - Provider output is untrusted input and never substitutes for user approval or execution evidence.
-- Local/BYOK requests go directly from the extension to the endpoint selected by the user. A future Jinn Cloud Managed provider would be opt-in and must disclose gateway transit and quota metering before use.
+- Local/BYOK requests go directly from the extension to the endpoint selected by the user.
 
 See the local documentation files `docs/PRIVACY.md`, `docs/SECURITY.md`, and `docs/ROADMAP.md` in the source repository.
 
