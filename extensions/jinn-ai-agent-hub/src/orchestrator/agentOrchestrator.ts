@@ -16,7 +16,7 @@ import { LocalSupervisor, SupervisorResult } from "./localSupervisor";
 import { EventJournal, JournalEventType } from "./eventJournal";
 
 
-export type AgentState = "IDLE" | "PLANNING" | "INVESTIGATING" | "EXECUTING" | "WAITING_FOR_APPROVAL" | "VALIDATING" | "COMPLETED" | "BLOCKED" | "FAILED" | "CANCELLED";
+export type AgentState = "IDLE" | "PLANNING" | "INVESTIGATING" | "EXECUTING" | "WAITING_FOR_APPROVAL" | "WAITING_FOR_USER" | "VALIDATING" | "COMPLETED" | "BLOCKED" | "FAILED" | "CANCELLED";
 
 export interface OrchestratorTask {
   id: string;
@@ -26,6 +26,12 @@ export interface OrchestratorTask {
   evidences: string[];
   pendingApproval?: PendingApproval;
   supervisorResult?: SupervisorResult;
+  lastError?: string;
+  handoffNotice?: string;
+  startedAt?: number;
+  activeProviderId?: string;
+  activeModelId?: string;
+  streamingText?: string;
 }
 interface ActiveRun { providerId: string; model: string; fallbackProviderIds: string[]; turnsUsed: number; }
 
@@ -223,10 +229,104 @@ export class AgentOrchestrator {
     this.readFailureByPath.clear();
     this.taskLedger = new TaskLedger(goal);
     const workspaceHint = this.workspace ? "Use workspace-relative paths and inspect only the files needed for this task." : undefined;
-    this.currentTask = { id: taskId, goal, state: this.state, messages: [{ role: "system", content: buildJinnSystemPrompt({ goal, workspaceHint, completedEvidenceCount: 0 }) }, { role: "user", content: `Goal: ${goal}` }], evidences: [] };
+    this.currentTask = {
+      id: taskId,
+      goal,
+      state: this.state,
+      messages: [{ role: "system", content: buildJinnSystemPrompt({ goal, workspaceHint, completedEvidenceCount: 0 }) }, { role: "user", content: `Goal: ${goal}` }],
+      evidences: [],
+      startedAt: Date.now(),
+      activeProviderId: providerId,
+      activeModelId: model
+    };
     this.emitAudit("task_started", `Started task: ${goal}`, undefined, { providerId, model });
     await this.saveCanonical(providerId, "IN_PROGRESS");
     return this.continueRun();
+  }
+
+  async sendUserMessage(message: string, providerId?: string, model?: string, fallbackProviderIds?: string[]): Promise<AgentResponse> {
+    const trimmed = message.trim();
+    if (!trimmed) throw new Error("Message must not be empty.");
+    if (!this.currentTask) {
+      if (!providerId || !model) throw new Error("Select a provider and model before starting a conversation.");
+      return this.startTask(`task-${randomUUID()}`, trimmed, providerId, model, fallbackProviderIds ?? []);
+    }
+    if (["PLANNING", "INVESTIGATING", "EXECUTING", "VALIDATING"].includes(this.state)) {
+      throw new Error("Aguarde a resposta atual ou clique em Cancelar antes de enviar outra mensagem.");
+    }
+    const previousProviderId = this.activeRun?.providerId ?? this.currentTask.activeProviderId;
+    const nextProvider = providerId ?? previousProviderId;
+    const nextModel = model ?? this.activeRun?.model ?? this.currentTask.activeModelId;
+    if (!nextProvider || !nextModel) {
+      throw new Error("Select a provider and model before continuing the conversation.");
+    }
+    if (previousProviderId && previousProviderId !== nextProvider) {
+      const completedOps = this.continuity?.getCheckpoint()?.operations
+        .filter(op => op.status === "COMPLETED")
+        .map(op => `${op.name}: ${op.summary.split("\n")[0]}`) ?? [];
+      const cachedFiles = [...new Set(
+        [...this.readCache.keys()].map(k => k.split(":")[0]).filter(Boolean)
+      )];
+      const handoffNote = [
+        `[AGENT HANDOFF] Continuing task from provider "${previousProviderId}" on "${nextProvider}".`,
+        `Original goal: ${this.currentTask.goal}`,
+        completedOps.length
+          ? `Already completed operations (DO NOT repeat): ${completedOps.join("; ")}`
+          : "No write/command operations recorded as completed yet.",
+        cachedFiles.length
+          ? `Files already read (re-read only if modified or missing from context): ${cachedFiles.slice(0, 20).join(", ")}`
+          : "No files cached yet.",
+        `Continue from where the previous agent stopped.`
+      ].join("\n");
+      this.currentTask.messages.push({ role: "system", content: handoffNote });
+      this.currentTask.handoffNotice = `Tarefa continuada em ${nextProvider} (anterior: ${previousProviderId})`;
+      this.currentTask.evidences.push(`Provider handoff on follow-up: ${previousProviderId} -> ${nextProvider}`);
+    }
+    this.activeRun = {
+      providerId: nextProvider,
+      model: nextModel,
+      fallbackProviderIds: fallbackProviderIds ?? this.activeRun?.fallbackProviderIds ?? [],
+      turnsUsed: 0
+    };
+    this.abortController = new AbortController();
+    this.currentTask.lastError = undefined;
+    this.currentTask.startedAt = Date.now();
+    this.currentTask.messages.push({ role: "user", content: trimmed });
+    this.state = "INVESTIGATING";
+    this.currentTask.state = this.state;
+    this.notify();
+    await this.saveCanonical(nextProvider, "IN_PROGRESS");
+    return this.continueRun();
+  }
+
+  resetTask(): void {
+    this.abortController?.abort(new Error("New task started by user."));
+    this.currentTask = undefined;
+    this.activeRun = undefined;
+    this.state = "IDLE";
+    this.readCache.clear();
+    this.listSearchCache.clear();
+    this.writePreviews.clear();
+    this.hasAppliedWrite = false;
+    this.sessionApproved = false;
+    this.notify();
+  }
+
+  exportTaskSnapshot(): OrchestratorTask | undefined {
+    return this.currentTask ? structuredClone(this.currentTask) : undefined;
+  }
+
+  restoreTaskSnapshot(snapshot: OrchestratorTask | undefined): void {
+    if (!snapshot) return;
+    this.currentTask = structuredClone(snapshot);
+    this.state = snapshot.state === "INVESTIGATING" || snapshot.state === "EXECUTING" || snapshot.state === "PLANNING"
+      ? "WAITING_FOR_USER"
+      : snapshot.state;
+    this.currentTask.state = this.state;
+    this.activeRun = snapshot.activeProviderId && snapshot.activeModelId
+      ? { providerId: snapshot.activeProviderId, model: snapshot.activeModelId, fallbackProviderIds: [], turnsUsed: 0 }
+      : undefined;
+    this.notify();
   }
 
   private async continueRun(): Promise<AgentResponse> {
@@ -235,8 +335,15 @@ export class AgentOrchestrator {
     let response: AgentResponse = { content: "", model: this.activeRun.model };
     while (this.activeRun.turnsUsed < this.maxTurns) {
       if (this.abortController?.signal.aborted) {
+        this.state = "CANCELLED";
+        this.currentTask.state = this.state;
+        this.notify();
         return response;
       }
+      this.currentTask.activeProviderId = this.activeRun.providerId;
+      this.currentTask.activeModelId = this.activeRun.model;
+      this.currentTask.streamingText = "";
+      this.notify();
       try {
         const turnsLeft = Math.max(0, this.maxTurns - this.activeRun.turnsUsed);
         const phase = turnsLeft <= 2 ? "encerrar" : this.activeRun.turnsUsed >= Math.floor(this.maxTurns / 2) ? "agir" : "explorar";
@@ -249,12 +356,28 @@ export class AgentOrchestrator {
           this.activeRun.providerId,
           { model: this.activeRun.model, messages: prunedMessages, tools: this.toolDefinitions() },
           this.abortController?.signal,
-          this.activeRun.fallbackProviderIds
+          this.activeRun.fallbackProviderIds,
+          chunk => {
+            if (!this.currentTask || this.abortController?.signal.aborted) return;
+            this.currentTask.streamingText = `${this.currentTask.streamingText ?? ""}${chunk}`;
+            this.notify();
+          }
         );
+        this.currentTask.streamingText = undefined;
       } catch (error) {
         if (this.abortController?.signal.aborted) {
+          this.state = "CANCELLED";
+          this.currentTask.state = this.state;
+          this.notify();
           return response;
         }
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        this.state = "FAILED";
+        this.currentTask.state = this.state;
+        this.currentTask.lastError = errorMessage;
+        this.currentTask.evidences.push(`Error: ${errorMessage}`);
+        this.emitAudit("task_finished", `Task failed: ${errorMessage}`, undefined, { providerId: this.activeRun.providerId, model: this.activeRun.model });
+        this.notify();
         throw error;
       }
       this.activeRun.turnsUsed += 1;
@@ -272,6 +395,8 @@ export class AgentOrchestrator {
           completedOps.length ? `Already completed operations (DO NOT repeat): ${completedOps.join("; ")}` : "No write operations completed yet.",
           `Continue from the current state and complete the remaining work safely.`
         ].join("\n");
+        this.currentTask.handoffNotice = `Troca de agente: ${handoff.fromProviderId} → ${handoff.toProviderId} (${handoff.reason})`;
+        this.currentTask.activeProviderId = handoff.toProviderId;
         this.currentTask.messages.push({ role: "system", content: handoffNote });
         this.currentTask.evidences.push(`Quota handoff: ${handoff.fromProviderId} -> ${handoff.toProviderId} (${handoff.reason})`);
         this.emitAudit("quota_switch", `Quota handoff: ${handoff.fromProviderId} -> ${handoff.toProviderId}`, undefined, { reason: handoff.reason });

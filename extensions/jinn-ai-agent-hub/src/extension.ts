@@ -49,6 +49,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   providerRegistry.register(new AnthropicAdapter(context.secrets));
   providerRegistry.register(new GeminiAdapter(context.secrets));
   providerRegistry.register(new OpenCodeAdapter(context.secrets));
+  const savedConversation = context.globalState.get<any>("jinn.activeConversation");
+  if (savedConversation) {
+    orchestrator.restoreTaskSnapshot(savedConversation);
+  }
   const runTask = async (goal: string, providerId: string, modelId: string, fallbackProviderIds: string[] = []): Promise<void> => {
     if (!goal.trim()) throw new Error("Task description must not be empty.");
     const provider = providerRegistry.get(providerId);
@@ -57,7 +61,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const selectedModel = modelId || models[0]?.id;
     if (!selectedModel || !models.some(model => model.id === selectedModel)) throw new Error("Select a model offered by the selected provider.");
     viewProvider.setActiveProvider(providerId, selectedModel);
-    await orchestrator.startTask(`task-${randomUUID()}`, goal.trim(), providerId, selectedModel, fallbackProviderIds);
+    await orchestrator.sendUserMessage(goal.trim(), providerId, selectedModel, fallbackProviderIds);
   };
   const clearApiKey = async (providerId = "openai"): Promise<void> => {
     if (providerId === "ollama") { vscode.window.showInformationMessage("Ollama Local at localhost does not use an API key."); return; }
@@ -67,11 +71,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   const apiKeyStatus = async (providerId = "openai"): Promise<"configured" | "missing" | "not_required"> => providerId === "ollama" ? "not_required" : (await context.secrets.get(`jinn.provider.${providerId}.apikey`)) ? "configured" : "missing";
   const viewProvider = new HubViewProvider(context.extensionUri, orchestrator, providerRegistry, diffProvider, configureApiKey, clearApiKey, openDiff, runTask, apiKeyStatus);
-  viewProvider.setActiveProvider("openai", "gpt-4o-mini");
+  const selectInitialProvider = async (): Promise<void> => {
+    const saved = orchestrator.getCurrentTask();
+    const candidates = providerRegistry.list();
+    if (saved?.activeProviderId) {
+      const savedStatus = await apiKeyStatus(saved.activeProviderId);
+      if (savedStatus !== "missing") {
+        viewProvider.setActiveProvider(saved.activeProviderId, saved.activeModelId);
+        return;
+      }
+    }
+    for (const provider of candidates) {
+      const status = await apiKeyStatus(provider.id);
+      if (status !== "missing") {
+        const models = await provider.listModels();
+        viewProvider.setActiveProvider(provider.id, models[0]?.id);
+        return;
+      }
+    }
+    const first = candidates[0];
+    if (first) {
+      const models = await first.listModels();
+      viewProvider.setActiveProvider(first.id, models[0]?.id);
+    }
+  };
+  await selectInitialProvider();
 
   context.subscriptions.push(
     viewProvider,
-    orchestrator.onDidChange(() => viewProvider.refresh()),
+    orchestrator.onDidChange(() => {
+      void context.globalState.update("jinn.activeConversation", orchestrator.exportTaskSnapshot());
+      viewProvider.refresh();
+    }),
     vscode.workspace.registerTextDocumentContentProvider("jinn-diff", diffProvider),
     vscode.window.registerWebviewViewProvider(HubViewProvider.viewId, viewProvider, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand("jinnAgentHub.open", async () => vscode.commands.executeCommand("workbench.view.extension.jinnAgentHub")),

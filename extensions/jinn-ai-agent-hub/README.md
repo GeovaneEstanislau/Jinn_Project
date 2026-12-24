@@ -19,9 +19,9 @@ Jinn is designed as **local-first** infrastructure, not as a generic hosted chat
 
 ## Not yet implemented
 
-- Durable task and continuity persistence across VS Code restarts.
+- Durable checkpoint persistence via `ContinuityManager` (in `globalStorageUri`).
 - Symbol/reference retrieval, selective indexing, and configurable context budgeting.
-- Production-ready streaming and provider-model discovery.
+- Token-by-token streaming in the Webview and live provider-model discovery.
 - Registry publication and production release assets/screenshots.
 - Public Marketplace, Open VSX, GitHub, or website publication.
 
