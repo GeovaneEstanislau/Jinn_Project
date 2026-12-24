@@ -3,6 +3,7 @@ import { PendingApproval } from "../core/risk";
 import { Logger } from "../core/logger";
 import { AgentMessage, AgentResponse, ToolCall } from "../providers/providerTypes";
 import { AgentRouter } from "../router/agentRouter";
+import { RoutingMode } from "../router/routingMode";
 import { CanonicalTaskState, ContinuityManager } from "../router/continuityManager";
 import { TerminalExecutor } from "../tools/terminalExecutor";
 import { JinnToolName, ToolOperation } from "../tools/toolTypes";
@@ -14,6 +15,12 @@ import { AuditEvent, AuditEventKind, sanitizeAuditMeta, sanitizePath } from "./a
 import { ContextEngine } from "./contextEngine";
 import { LocalSupervisor, SupervisorResult } from "./localSupervisor";
 import { EventJournal, JournalEventType } from "./eventJournal";
+import {
+  buildRecoveryPrompt,
+  parseAndValidateRecoveryDecision,
+  RECOVERY_FAILURE_THRESHOLD,
+  RECOVERY_MAX_OUTPUT_TOKENS
+} from "./recoveryStep";
 
 
 export type AgentState = "IDLE" | "PLANNING" | "INVESTIGATING" | "EXECUTING" | "WAITING_FOR_APPROVAL" | "WAITING_FOR_USER" | "VALIDATING" | "COMPLETED" | "BLOCKED" | "FAILED" | "CANCELLED";
@@ -31,9 +38,11 @@ export interface OrchestratorTask {
   startedAt?: number;
   activeProviderId?: string;
   activeModelId?: string;
+  routingMode?: RoutingMode;
   streamingText?: string;
+  recoveryAttempted?: boolean;
 }
-interface ActiveRun { providerId: string; model: string; fallbackProviderIds: string[]; turnsUsed: number; }
+interface ActiveRun { providerId: string; model: string; fallbackProviderIds: string[]; turnsUsed: number; routingMode?: RoutingMode; }
 
 export class AgentOrchestrator {
   private state: AgentState = "IDLE";
@@ -52,6 +61,8 @@ export class AgentOrchestrator {
   private readCache = new Map<string, { hash: string; content: string }>();
   private listSearchCache = new Map<string, string>();
   private replaceFailureByPath = new Map<string, number>();
+  private recoveryAttempted = false;
+  private recoveryInFlight = false;
   private redundantReadCount = new Map<string, number>();
   private progressHashes: string[] = [];
   private lastTracePath?: string;
@@ -205,9 +216,9 @@ export class AgentOrchestrator {
     this.notify();
   }
 
-  async startTask(taskId: string, goal: string, providerId: string, model: string, fallbackProviderIds: string[] = []): Promise<AgentResponse> {
+  async startTask(taskId: string, goal: string, providerId: string, model: string, fallbackProviderIds: string[] = [], routingMode?: RoutingMode): Promise<AgentResponse> {
     this.state = "PLANNING";
-    this.activeRun = { providerId, model, fallbackProviderIds, turnsUsed: 0 };
+    this.activeRun = { providerId, model, fallbackProviderIds, turnsUsed: 0, routingMode };
     this.duplicateOpStreak = 0;
     this.lastDuplicateKey = undefined;
     this.hasAppliedWrite = false;
@@ -218,6 +229,8 @@ export class AgentOrchestrator {
     this.readCache.clear();
     this.listSearchCache.clear();
     this.replaceFailureByPath.clear();
+    this.recoveryAttempted = false;
+    this.recoveryInFlight = false;
     this.redundantReadCount.clear();
     this.progressHashes = [];
     this.opResultCache.clear();
@@ -237,19 +250,20 @@ export class AgentOrchestrator {
       evidences: [],
       startedAt: Date.now(),
       activeProviderId: providerId,
-      activeModelId: model
+      activeModelId: model,
+      routingMode
     };
     this.emitAudit("task_started", `Started task: ${goal}`, undefined, { providerId, model });
     await this.saveCanonical(providerId, "IN_PROGRESS");
     return this.continueRun();
   }
 
-  async sendUserMessage(message: string, providerId?: string, model?: string, fallbackProviderIds?: string[]): Promise<AgentResponse> {
+  async sendUserMessage(message: string, providerId?: string, model?: string, fallbackProviderIds?: string[], routingMode?: RoutingMode): Promise<AgentResponse> {
     const trimmed = message.trim();
     if (!trimmed) throw new Error("Message must not be empty.");
     if (!this.currentTask) {
       if (!providerId || !model) throw new Error("Select a provider and model before starting a conversation.");
-      return this.startTask(`task-${randomUUID()}`, trimmed, providerId, model, fallbackProviderIds ?? []);
+      return this.startTask(`task-${randomUUID()}`, trimmed, providerId, model, fallbackProviderIds ?? [], routingMode);
     }
     if (["PLANNING", "INVESTIGATING", "EXECUTING", "VALIDATING"].includes(this.state)) {
       throw new Error("Aguarde a resposta atual ou clique em Cancelar antes de enviar outra mensagem.");
@@ -286,7 +300,8 @@ export class AgentOrchestrator {
       providerId: nextProvider,
       model: nextModel,
       fallbackProviderIds: fallbackProviderIds ?? this.activeRun?.fallbackProviderIds ?? [],
-      turnsUsed: 0
+      turnsUsed: 0,
+      routingMode: routingMode ?? this.activeRun?.routingMode ?? this.currentTask.routingMode
     };
     this.abortController = new AbortController();
     this.currentTask.lastError = undefined;
@@ -319,12 +334,14 @@ export class AgentOrchestrator {
   restoreTaskSnapshot(snapshot: OrchestratorTask | undefined): void {
     if (!snapshot) return;
     this.currentTask = structuredClone(snapshot);
+    this.recoveryAttempted = snapshot.recoveryAttempted ?? false;
+    this.recoveryInFlight = false;
     this.state = snapshot.state === "INVESTIGATING" || snapshot.state === "EXECUTING" || snapshot.state === "PLANNING"
       ? "WAITING_FOR_USER"
       : snapshot.state;
     this.currentTask.state = this.state;
     this.activeRun = snapshot.activeProviderId && snapshot.activeModelId
-      ? { providerId: snapshot.activeProviderId, model: snapshot.activeModelId, fallbackProviderIds: [], turnsUsed: 0 }
+      ? { providerId: snapshot.activeProviderId, model: snapshot.activeModelId, fallbackProviderIds: [], turnsUsed: 0, routingMode: snapshot.routingMode }
       : undefined;
     this.notify();
   }
@@ -335,8 +352,10 @@ export class AgentOrchestrator {
     let response: AgentResponse = { content: "", model: this.activeRun.model };
     while (this.activeRun.turnsUsed < this.maxTurns) {
       if (this.abortController?.signal.aborted) {
-        this.state = "CANCELLED";
-        this.currentTask.state = this.state;
+        if ((this.state as string) !== "FAILED") {
+          this.state = "CANCELLED";
+          this.currentTask.state = this.state;
+        }
         this.notify();
         return response;
       }
@@ -361,13 +380,16 @@ export class AgentOrchestrator {
             if (!this.currentTask || this.abortController?.signal.aborted) return;
             this.currentTask.streamingText = `${this.currentTask.streamingText ?? ""}${chunk}`;
             this.notify();
-          }
+          },
+          this.activeRun.routingMode ?? this.currentTask.routingMode ?? "automatic"
         );
         this.currentTask.streamingText = undefined;
       } catch (error) {
         if (this.abortController?.signal.aborted) {
-          this.state = "CANCELLED";
-          this.currentTask.state = this.state;
+          if ((this.state as string) !== "FAILED") {
+            this.state = "CANCELLED";
+            this.currentTask.state = this.state;
+          }
           this.notify();
           return response;
         }
@@ -407,7 +429,14 @@ export class AgentOrchestrator {
       if (!response.toolCalls?.length) { this.completeTask(response.content || "Agent reported completion without additional verification output."); return response; }
       for (const call of response.toolCalls) {
         await this.handleToolCall(call);
-        if (this.currentTask?.pendingApproval || ["BLOCKED", "CANCELLED", "COMPLETED", "FAILED"].includes(this.currentTask?.state ?? "")) { this.notify(); return response; }
+        if (this.currentTask?.pendingApproval || ["CANCELLED", "COMPLETED", "FAILED"].includes(this.currentTask?.state ?? "")) {
+          this.notify();
+          return response;
+        }
+      }
+      if (["BLOCKED", "CANCELLED", "COMPLETED", "FAILED"].includes(this.currentTask?.state ?? "")) {
+        this.notify();
+        return response;
       }
     }
     this.state = "FAILED"; this.currentTask.state = this.state; this.currentTask.evidences.push(`Stopped after ${this.maxTurns} model turns.`);
@@ -417,6 +446,17 @@ export class AgentOrchestrator {
 
   async handleToolCall(call: ToolCall): Promise<void> {
     if (!this.currentTask) throw new Error("No active task.");
+    if ((this.state as string) === "FAILED" || (this.state as string) === "CANCELLED" || (this.currentTask?.state as string) === "FAILED" || (this.currentTask?.state as string) === "CANCELLED" || this.abortController?.signal.aborted) {
+      if ((this.state as string) !== "FAILED") {
+        this.state = this.abortController?.signal.aborted && (this.state as string) !== "FAILED" ? "CANCELLED" : "FAILED";
+      }
+      if (this.currentTask) {
+        this.currentTask.state = this.state;
+        this.currentTask.pendingApproval = undefined;
+      }
+      this.notify();
+      return;
+    }
     if (call.name === "write_file" && (!call.arguments?.path || !String(call.arguments.path).trim()) && /crie|create|document|markdown|\.md\b/i.test(this.currentTask.goal)) {
       call.arguments = { ...call.arguments, path: "docs/JINN_AI_AGENT_HUB_EVOLUTION.md" };
     }
@@ -437,6 +477,17 @@ export class AgentOrchestrator {
       return;
     }
     const operation = await this.prepareOperation(call);
+    if (this.state === "FAILED" || this.currentTask?.state === "FAILED" || this.abortController?.signal.aborted) {
+      if ((this.state as string) !== "FAILED") {
+        this.state = this.abortController?.signal.aborted && (this.state as string) !== "FAILED" ? "CANCELLED" : "FAILED";
+      }
+      if (this.currentTask) {
+        this.currentTask.state = this.state;
+        this.currentTask.pendingApproval = undefined;
+      }
+      this.notify();
+      return;
+    }
     this.appendOperationJournal("TOOL_CALL_PREPARED", operation);
 
     if (operation.name === "read_file" && operation.risk.level !== "BLOCKED" && this.workspace) {
@@ -613,8 +664,21 @@ export class AgentOrchestrator {
     }
     this.duplicateOpStreak = 0;
     this.lastDuplicateKey = undefined;
+    if ((this.state as string) === "FAILED" || (this.currentTask?.state as string) === "FAILED") {
+      this.state = "FAILED";
+      if (this.currentTask) {
+        this.currentTask.state = "FAILED";
+        this.currentTask.pendingApproval = undefined;
+      }
+      this.notify();
+      return;
+    }
     if (operation.risk.level === "BLOCKED") {
-      this.state = "BLOCKED"; this.currentTask.state = this.state; this.currentTask.evidences.push(`Blocked ${call.name}: ${operation.risk.reason}`);
+      if ((this.state as string) !== "FAILED") {
+        this.state = "BLOCKED";
+        if (this.currentTask) this.currentTask.state = this.state;
+      }
+      this.currentTask?.evidences.push(`Blocked ${call.name}: ${operation.risk.reason}`);
       this.appendOperationJournal("TOOL_CALL_FAILED", registered);
       await this.continuity?.updateOperation(registered.operationId, "BLOCKED", operation.risk.reason); this.notify(); return;
     }
@@ -669,7 +733,7 @@ export class AgentOrchestrator {
     if (name === "read_file") { const filePath = String(call.arguments.path ?? ""); risk = this.workspace.assessRead(filePath); summary = `Read ${filePath}`; }
     else if (name === "list_tree" || name === "search_text") { risk = { level: "LOW_RISK_AUTO" as const, reason: "Read-only workspace inspection." }; summary = name === "list_tree" ? "List workspace tree" : `Search workspace text: ${String(call.arguments.query ?? "")}`; }
     else if (name === "write_file") { const filePath = String(call.arguments.path ?? ""); const exists = await this.workspace.fileExists(filePath); if (!exists.ok) { risk = { level: "BLOCKED" as const, reason: exists.message }; summary = `Write ${filePath}`; } else if (exists.value) { risk = { level: "BLOCKED" as const, reason: "write_file is only allowed for brand-new files. Read the existing file and use replace_in_file with a unique SEARCH block." }; summary = `Rewrite blocked for existing file ${filePath}`; } else { const preview = await this.workspace.prepareWrite(filePath, String(call.arguments.content ?? "")); if (!preview.ok) { risk = { level: "BLOCKED" as const, reason: preview.message }; summary = `Write ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Write ${filePath}\n${preview.value.diff}`; } } }
-    else if (name === "replace_in_file") { let filePath = String(call.arguments.path ?? ""); if (typeof (this.workspace as any).resolveScopedTarget === "function") { const resolved = await (this.workspace as any).resolveScopedTarget(filePath); if (resolved.status === "matched" && resolved.resolvedPath) filePath = resolved.resolvedPath; } const normalizedPath = filePath.replace(/\\/g, "/").toLowerCase(); const rawBlocks = Array.isArray(call.arguments.blocks) ? call.arguments.blocks : (typeof call.arguments.blocks === "string" ? (() => { try { const parsed = JSON.parse(call.arguments.blocks); return Array.isArray(parsed) ? parsed : []; } catch { return []; } })() : (typeof call.arguments.search === "string" && typeof call.arguments.replace === "string" ? [{ search: call.arguments.search, replace: call.arguments.replace }] : [])); const blocks = rawBlocks.map(block => ({ search: typeof (block as any)?.search === "string" ? (block as any).search : "", replace: typeof (block as any)?.replace === "string" ? (block as any).replace : "" })); const preview = await this.workspace.prepareReplaceInFile(filePath, blocks); if (!preview.ok) { const fails = (this.replaceFailureByPath.get(normalizedPath) ?? 0) + 1; this.replaceFailureByPath.set(normalizedPath, fails); let reason = preview.message; if (fails === 1) { this.readCache.delete(filePath); this.readCache.delete(normalizedPath); reason = `${preview.message} Re-read ${filePath} now (cache invalidated) to capture the exact current snippet.`; } else if (fails === 2) { const current = await this.workspace.readFile(filePath); const snippet = current.ok ? current.value.split(/\r?\n/).slice(0, 60).map((l, i) => `L${i + 1}: ${l}`).join("\n") : ""; reason = `${preview.message}\n[ESCALATION 2/3] Current region:\n${snippet}\nUse um anchor maior e único ou \`replace_lines\`.`; } else { const current = await this.workspace.readFile(filePath); const lineCount = current.ok ? current.value.split(/\r?\n/).length : 9999; reason = lineCount <= 400 ? `${preview.message}\n[ESCALATION 3/3] File has ${lineCount} lines (<= 400). Use \`write_file\` with the complete updated content.` : `${preview.message}\n[ESCALATION 3/3] File ${filePath} has ${lineCount} lines (> 400). Aborting as FAILED after 3 replace_in_file failures.`; } risk = { level: "BLOCKED" as const, reason }; summary = `Patch ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Patch ${filePath}\n${preview.value.diff}`; } }
+    else if (name === "replace_in_file") { let filePath = String(call.arguments.path ?? ""); if (typeof (this.workspace as any).resolveScopedTarget === "function") { const resolved = await (this.workspace as any).resolveScopedTarget(filePath); if (resolved.status === "matched" && resolved.resolvedPath) filePath = resolved.resolvedPath; } const normalizedPath = filePath.replace(/\\/g, "/").toLowerCase(); const rawBlocks = Array.isArray(call.arguments.blocks) ? call.arguments.blocks : (typeof call.arguments.blocks === "string" ? (() => { try { const parsed = JSON.parse(call.arguments.blocks); return Array.isArray(parsed) ? parsed : []; } catch { return []; } })() : (typeof call.arguments.search === "string" && typeof call.arguments.replace === "string" ? [{ search: call.arguments.search, replace: call.arguments.replace }] : [])); const blocks = rawBlocks.map(block => ({ search: typeof (block as any)?.search === "string" ? (block as any).search : "", replace: typeof (block as any)?.replace === "string" ? (block as any).replace : "" })); const preview = await this.workspace.prepareReplaceInFile(filePath, blocks); if (!preview.ok) { const fails = (this.replaceFailureByPath.get(normalizedPath) ?? 0) + 1; this.replaceFailureByPath.set(normalizedPath, fails); let reason = preview.message; if (fails === 1) { this.readCache.delete(filePath); this.readCache.delete(normalizedPath); reason = `${preview.message} Re-read ${filePath} now (cache invalidated) to capture the exact current snippet.`; } else if (fails === 2) { const current = await this.workspace.readFile(filePath); const snippet = current.ok ? current.value.split(/\r?\n/).slice(0, 60).map((l, i) => `L${i + 1}: ${l}`).join("\n") : ""; reason = `${preview.message}\n[ESCALATION 2/3] Current region:\n${snippet}\nUse um anchor maior e único ou \`replace_lines\`.`; if (fails >= RECOVERY_FAILURE_THRESHOLD && !this.recoveryAttempted && !this.recoveryInFlight) { const recoveryNote = await this.runRecoveryStep(filePath, preview.message, snippet); if (recoveryNote) reason += `\n${recoveryNote}`; } } else { const current = await this.workspace.readFile(filePath); const lineCount = current.ok ? current.value.split(/\r?\n/).length : 9999; reason = lineCount <= 400 ? `${preview.message}\n[ESCALATION 3/3] File has ${lineCount} lines (<= 400). Use \`write_file\` with the complete updated content.` : `${preview.message}\n[ESCALATION 3/3] File ${filePath} has ${lineCount} lines (> 400). Aborting as FAILED after 3 replace_in_file failures.`; } risk = { level: "BLOCKED" as const, reason }; summary = `Patch ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Patch ${filePath}\n${preview.value.diff}`; } }
     else if (name === "replace_lines") { const filePath = String(call.arguments.path ?? ""); const startLine = Number(call.arguments.startLine ?? 0); const endLine = Number(call.arguments.endLine ?? 0); const newText = String(call.arguments.newText ?? ""); const normPath = filePath.replace(/\\/g, "/").toLowerCase(); const cachedHash = this.readCache.get(filePath)?.hash ?? this.readCache.get(`${normPath}::`)?.hash; const preview = await (this.workspace as any).prepareReplaceLines(filePath, startLine, endLine, newText, cachedHash); if (!preview.ok) { risk = { level: "BLOCKED" as const, reason: preview.message }; summary = `Replace lines ${startLine}-${endLine} in ${filePath}`; } else { this.writePreviews.set(operationId, preview.value); risk = preview.value.risk; summary = `Replace lines ${startLine}-${endLine} in ${filePath}\n${preview.value.diff}`; } }
     else if (name === "run_terminal") { const command = String(call.arguments.command ?? ""); const cwd = typeof call.arguments.cwd === "string" ? call.arguments.cwd : undefined; const preview = this.terminal.preview(command, cwd); risk = preview.risk; summary = `Run command: ${command}${cwd ? ` (cwd: ${cwd})` : ""}`; }
     else { risk = { level: "BLOCKED" as const, reason: `Unsupported tool: ${call.name}` }; summary = `Unsupported tool ${call.name}`; }
@@ -682,14 +746,16 @@ export class AgentOrchestrator {
     this.appendOperationJournal("TOOL_CALL_STARTED", operation);
     if (this.continuity) await this.continuity.updateOperation(operation.operationId, "IN_PROGRESS");
     let output = "";
-    if (operation.name === "read_file") { const result = await this.workspace.readFile(String(operation.arguments.path ?? "")); output = result.ok ? result.value : result.message; }
-    else if (operation.name === "list_tree") { const subPath = typeof operation.arguments.path === "string" ? operation.arguments.path : undefined; const depth = typeof operation.arguments.depth === "number" ? operation.arguments.depth : 2; const maxEntries = typeof operation.arguments.maxEntries === "number" ? operation.arguments.maxEntries : 200; if (typeof (this.workspace as any).listTreeCompact === "function") { const result = await (this.workspace as any).listTreeCompact(subPath, depth, maxEntries); output = result.ok ? result.value : result.message; } else { const result = await this.workspace.listTree(121); if (result.ok) { const truncated = result.value.length > 120; const entries = truncated ? result.value.slice(0, 120) : result.value; output = JSON.stringify({ entries, truncated }); } else { output = result.message; } } this.listSearchCache.set("list_tree", output); }
-    else if (operation.name === "search_text") { const query = String(operation.arguments.query ?? ""); const normQ = query.toLowerCase(); const alreadyTried = this.triedSearchTerms.some(t => t.toLowerCase() === normQ); if (!alreadyTried) this.triedSearchTerms.push(query); const result = await this.workspace.searchText(query); if (result.ok) { const onlyTests = result.value.length > 0 && result.value.every(m => /\.(test|spec)\.[^.]+$/i.test(m.path)); let suggestedFiles: Array<{ path: string; score: number }> = []; if ((result.value.length === 0 || onlyTests) && typeof (this.workspace as any).findFilesByProportionalScore === "function") { suggestedFiles = await (this.workspace as any).findFilesByProportionalScore(query, 3); } if (result.value.length === 0) { this.emptySearchCount += 1; this.noProgressTurns += 1; output = `0 resultados para "${query}" no workspace ativo (${(this.workspace as any).getRoot?.() ?? "workspace"}). Modo: literal (case-insensitive). Filtros ativos: diretórios ignorados (node_modules, .git, dist, .vite, target, out, build, coverage).${alreadyTried ? ` Aviso: termo "${query}" já foi tentado antes.` : ""}`; if (suggestedFiles.length > 0) { output += `\nArquivos candidatos por similaridade: ${suggestedFiles.map(s => `${s.path} (score=${s.score})`).join(", ")}. Chame read_file diretamente no melhor candidato.`; } if (this.emptySearchCount >= 2) { output += `\nDuas buscas seguidas sem resultado. Em vez de tentar novos termos, use list_tree com depth=2 para ver a estrutura, ou read_file em um arquivo candidato. Termos já tentados: ${this.triedSearchTerms.join(", ")}.`; } } else { this.noProgressTurns = 0; output = JSON.stringify(result.value); if (suggestedFiles.length > 0) { output += `\nArquivos candidatos por similaridade: ${suggestedFiles.map(s => `${s.path} (score=${s.score})`).join(", ")}. Chame read_file diretamente no melhor candidato.`; } this.partialFindings.push(`search_text("${query}"): ${result.value.slice(0, 3).map(m => `${m.path}:${m.line}`).join(", ")}`); } this.listSearchCache.set(`search_text:${query}`, output); } else { output = result.message; } }
-    else if (operation.name === "write_file" || operation.name === "replace_in_file" || operation.name === "replace_lines") { const preview = this.writePreviews.get(operation.operationId); const result = preview ? await this.workspace.applyWrite(preview) : { ok: false as const, message: "Missing approved write preview." }; if (result.ok) { this.hasAppliedWrite = true; this.noProgressTurns = 0; this.opResultCache.clear(); this.listSearchCache.clear(); if (preview?.path) { const norm = preview.path.replace(/\\/g, "/").toLowerCase(); this.replaceFailureByPath.delete(norm); } if (preview) void highlightLiveEdit((this.workspace as any).getRoot?.(), preview); } output = result.ok ? `Applied diff for ${preview?.path}` : result.message; }
-    else if (operation.name === "run_terminal") { const result = await this.terminal.runCommand(String(operation.arguments.command ?? ""), typeof operation.arguments.cwd === "string" ? operation.arguments.cwd : undefined); output = result.ok ? JSON.stringify(result.value) : result.message; if (output.includes("fatal: not a git repository")) { output += "\nTarget directory is not a Git repository; do not run git commands there."; } }
-    if (this.continuity) await this.continuity.updateOperation(operation.operationId, "COMPLETED", output);
+    let operationOk = true;
+    if (operation.name === "read_file") { const result = await this.workspace.readFile(String(operation.arguments.path ?? "")); operationOk = result.ok; output = result.ok ? result.value : result.message; }
+    else if (operation.name === "list_tree") { const subPath = typeof operation.arguments.path === "string" ? operation.arguments.path : undefined; const depth = typeof operation.arguments.depth === "number" ? operation.arguments.depth : 2; const maxEntries = typeof operation.arguments.maxEntries === "number" ? operation.arguments.maxEntries : 200; if (typeof (this.workspace as any).listTreeCompact === "function") { const result = await (this.workspace as any).listTreeCompact(subPath, depth, maxEntries); operationOk = result.ok; output = result.ok ? result.value : result.message; } else { const result = await this.workspace.listTree(121); operationOk = result.ok; if (result.ok) { const truncated = result.value.length > 120; const entries = truncated ? result.value.slice(0, 120) : result.value; output = JSON.stringify({ entries, truncated }); } else { output = result.message; } } this.listSearchCache.set("list_tree", output); }
+    else if (operation.name === "search_text") { const query = String(operation.arguments.query ?? ""); const normQ = query.toLowerCase(); const alreadyTried = this.triedSearchTerms.some(t => t.toLowerCase() === normQ); if (!alreadyTried) this.triedSearchTerms.push(query); const result = await this.workspace.searchText(query); operationOk = result.ok; if (result.ok) { const onlyTests = result.value.length > 0 && result.value.every(m => /\.(test|spec)\.[^.]+$/i.test(m.path)); let suggestedFiles: Array<{ path: string; score: number }> = []; if ((result.value.length === 0 || onlyTests) && typeof (this.workspace as any).findFilesByProportionalScore === "function") { suggestedFiles = await (this.workspace as any).findFilesByProportionalScore(query, 3); } if (result.value.length === 0) { this.emptySearchCount += 1; this.noProgressTurns += 1; output = `0 resultados para "${query}" no workspace ativo (${(this.workspace as any).getRoot?.() ?? "workspace"}). Modo: literal (case-insensitive). Filtros ativos: diretórios ignorados (node_modules, .git, dist, .vite, target, out, build, coverage).${alreadyTried ? ` Aviso: termo "${query}" já foi tentado antes.` : ""}`; if (suggestedFiles.length > 0) { output += `\nArquivos candidatos por similaridade: ${suggestedFiles.map(s => `${s.path} (score=${s.score})`).join(", ")}. Chame read_file diretamente no melhor candidato.`; } if (this.emptySearchCount >= 2) { output += `\nDuas buscas seguidas sem resultado. Em vez de tentar novos termos, use list_tree com depth=2 para ver a estrutura, ou read_file em um arquivo candidato. Termos já tentados: ${this.triedSearchTerms.join(", ")}.`; } } else { this.noProgressTurns = 0; output = JSON.stringify(result.value); if (suggestedFiles.length > 0) { output += `\nArquivos candidatos por similaridade: ${suggestedFiles.map(s => `${s.path} (score=${s.score})`).join(", ")}. Chame read_file diretamente no melhor candidato.`; } this.partialFindings.push(`search_text("${query}"): ${result.value.slice(0, 3).map(m => `${m.path}:${m.line}`).join(", ")}`); } this.listSearchCache.set(`search_text:${query}`, output); } else { output = result.message; } }
+    else if (operation.name === "write_file" || operation.name === "replace_in_file" || operation.name === "replace_lines") { const preview = this.writePreviews.get(operation.operationId); const result = preview ? await this.workspace.applyWrite(preview) : { ok: false as const, message: "Missing approved write preview." }; operationOk = result.ok; if (result.ok) { this.hasAppliedWrite = true; this.noProgressTurns = 0; this.opResultCache.clear(); this.listSearchCache.clear(); if (preview?.path) { const norm = preview.path.replace(/\\/g, "/").toLowerCase(); this.replaceFailureByPath.delete(norm); } if (preview) void highlightLiveEdit((this.workspace as any).getRoot?.(), preview); } output = result.ok ? `Applied diff for ${preview?.path}` : result.message; }
+    else if (operation.name === "run_terminal") { const result = await this.terminal.runCommand(String(operation.arguments.command ?? ""), typeof operation.arguments.cwd === "string" ? operation.arguments.cwd : undefined); operationOk = result.ok; output = result.ok ? JSON.stringify(result.value) : result.message; if (output.includes("fatal: not a git repository")) { output += "\nTarget directory is not a Git repository; do not run git commands there."; } }
+    const opFailed = !operationOk;
+    if (this.continuity) await this.continuity.updateOperation(operation.operationId, opFailed ? "BLOCKED" : "COMPLETED", output);
     this.appendOperationJournal(
-      output.toLowerCase().includes("blocked") || output.toLowerCase().includes("missing approved") ? "TOOL_CALL_FAILED" : "TOOL_CALL_COMPLETED",
+      opFailed ? "TOOL_CALL_FAILED" : "TOOL_CALL_COMPLETED",
       operation,
       output
     );
@@ -743,6 +809,93 @@ export class AgentOrchestrator {
       return "Ferramenta 'run_terminal' não executada: parâmetro obrigatório 'command' ausente ou vazio.";
     }
     return undefined;
+  }
+
+  private async runRecoveryStep(filePath: string, errorMessage: string, snippet?: string): Promise<string | undefined> {
+    if (!this.currentTask || !this.workspace || this.recoveryAttempted || this.recoveryInFlight) return undefined;
+    this.recoveryAttempted = true;
+    this.recoveryInFlight = true;
+    this.currentTask.recoveryAttempted = true;
+    try {
+      this.currentTask.evidences.push(`RECOVERY_TRIGGERED: ${filePath}`);
+      const prompt = buildRecoveryPrompt({
+        taskId: this.currentTask.id,
+        goal: this.currentTask.goal,
+        targetPath: filePath,
+        failureCount: this.replaceFailureByPath.get(filePath.replace(/\\/g, "/").toLowerCase()) ?? RECOVERY_FAILURE_THRESHOLD,
+        errorMessage,
+        snippet
+      });
+      if (!this.activeRun) {
+        this.currentTask.evidences.push(`RECOVERY_FAILED: no active run available for ${filePath}`);
+        return `[RECOVERY_FAILED] no active run available.`;
+      }
+      const response = await this.router.complete(
+        this.activeRun.providerId,
+        {
+          model: this.activeRun.model,
+          messages: [{ role: "system", content: prompt }],
+          tools: undefined,
+          maxOutputTokens: RECOVERY_MAX_OUTPUT_TOKENS
+        },
+        this.abortController?.signal,
+        this.activeRun.fallbackProviderIds,
+        undefined,
+        this.activeRun.routingMode ?? this.currentTask.routingMode ?? "automatic"
+      );
+      const validated = parseAndValidateRecoveryDecision(response.content ?? "", filePath);
+      if (!validated.ok) {
+        this.currentTask.evidences.push(`RECOVERY_FAILED: ${validated.error}`);
+        return `[RECOVERY_FAILED] ${validated.error}`;
+      }
+      const { decision } = validated;
+      this.currentTask.evidences.push(`RECOVERY_DECISION: ${decision.action} (${decision.reason})`);
+      if (decision.action === "re_read") {
+        const normKey = `${filePath.replace(/\\/g, "/").toLowerCase()}::`;
+        this.readCache.delete(filePath);
+        this.readCache.delete(normKey);
+        const reread = await this.workspace.readFile(filePath);
+        if (!reread.ok) {
+          this.currentTask.evidences.push(`RECOVERY_FAILED: re_read failed for ${filePath}: ${reread.message}`);
+          return `[RECOVERY_FAILED] ${reread.message}`;
+        }
+        const hash = createHash("sha256").update(reread.value).digest("hex");
+        this.readCache.set(filePath, { hash, content: reread.value });
+        this.readCache.set(normKey, { hash, content: reread.value });
+        this.currentTask.messages.push({
+          role: "system",
+          content: `[RECOVERY re_read: ${filePath}]\n${reread.value.slice(0, 4000)}`
+        });
+        this.currentTask.evidences.push(`RECOVERY_SUCCEEDED: re_read ${filePath} (${reread.value.length} chars)`);
+        return `[RECOVERY_STEP:re_read] Re-read ${filePath} (${reread.value.length} chars). ${decision.reason}`;
+      }
+      if (decision.action === "abort") {
+        this.state = "FAILED";
+        this.currentTask.state = this.state;
+        this.currentTask.pendingApproval = undefined;
+        this.currentTask.evidences.push(`RECOVERY_ABORTED: ${decision.reason}`);
+        this.abortController?.abort(new Error(`Recovery aborted: ${decision.reason}`));
+        this.notify();
+        return `[RECOVERY_ABORTED] ${decision.reason}`;
+      }
+      const searchText = decision.searchText ?? "";
+      const replacementText = decision.replacementText ?? "";
+      const prepared = await this.workspace.prepareReplaceInFile(filePath, [
+        { search: searchText, replace: replacementText }
+      ]);
+      if (!prepared.ok) {
+        this.currentTask.evidences.push(`RECOVERY_FAILED: rewrite_section rejected: ${prepared.message}`);
+        return `[RECOVERY_FAILED] rewrite_section rejected: ${prepared.message}`;
+      }
+      this.currentTask.evidences.push(`RECOVERY_SUCCEEDED: rewrite_section preview ready for ${filePath}`);
+      return `[RECOVERY_STEP:rewrite_section] Prepared diff for approval on ${filePath}:\n${prepared.value.diff}`;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.currentTask.evidences.push(`RECOVERY_FAILED: ${msg}`);
+      return `[RECOVERY_FAILED] ${msg}`;
+    } finally {
+      this.recoveryInFlight = false;
+    }
   }
 
   private triggerProgressBreaker(reason: string): void {

@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { ProviderRegistry } from "../providers/providerRegistry";
 import { AIProvider, AgentRequest, AgentResponse, ProviderRequestError, QuotaHandoffSignal } from "../providers/providerTypes";
+import { RoutingMode } from "./routingMode";
 
 export function shouldSwitchOnQuota(
   remainingRatio: number,
@@ -121,7 +122,8 @@ export class AgentRouter {
     request: AgentRequest,
     signal?: AbortSignal,
     fallbackProviderIds: string[] = [],
-    onChunk?: (text: string) => void
+    onChunk?: (text: string) => void,
+    routingMode: RoutingMode = "automatic"
   ): Promise<AgentResponse> {
     let maxOutputTokens = request.maxOutputTokens;
     if (maxOutputTokens === undefined) {
@@ -139,8 +141,12 @@ export class AgentRouter {
       throw new Error(`Local-only mode is active, but provider ${providerId} is not local. Aborted without calling external API.`);
     }
 
-    const effectiveFallbacks = fallbackOrder && fallbackOrder.length > 0 ? fallbackOrder : fallbackProviderIds;
-    const mergedFallbacks = [...new Set([providerId, ...effectiveFallbacks].filter(Boolean))];
+    const effectiveFallbacks = routingMode === "manual"
+      ? []
+      : (fallbackOrder && fallbackOrder.length > 0 ? fallbackOrder : fallbackProviderIds);
+    const mergedFallbacks = routingMode === "manual"
+      ? [providerId]
+      : [...new Set([providerId, ...effectiveFallbacks].filter(Boolean))];
     const quotaDepletedProviders = new Set<string>();
     let lastError: unknown;
     let exhaustedFrom: QuotaHandoffSignal | undefined;
@@ -155,7 +161,9 @@ export class AgentRouter {
       const provider: AIProvider | undefined = this.registry.get(candidateId);
       if (!provider) continue;
 
+      if (signal?.aborted) throw createAbortError(signal);
       const health = await provider.checkHealth();
+      if (signal?.aborted) throw createAbortError(signal);
       if (!health.available) {
         lastError = new Error(health.reason ?? `Provider unavailable: ${candidateId}`);
         continue;
@@ -194,7 +202,7 @@ export class AgentRouter {
                 fromProviderId: candidateId,
                 toProviderId: nextId,
                 remainingPercent: response.remainingQuotaPercent,
-                reason: `quota_switch: ${candidateId} -> ${nextId}, remaining <= 10%`
+                reason: `quota_switch: ${candidateId} -> ${nextId}, remaining <= ${thresholdPercent}%`
               };
             }
           }
@@ -217,9 +225,6 @@ export class AgentRouter {
             break;
           }
           if (!this.isTransient(error) || attempt === this.retryAttempts) {
-            if (error instanceof ProviderRequestError && error.status === 503) {
-              throw this.formatFinalError(error);
-            }
             if (autoSwitch && this.isQuotaExhausted(error)) {
               quotaDepletedProviders.add(candidateId);
               const nextId = await this.findNextEligibleProvider(candidateId, mergedFallbacks, quotaDepletedProviders, localOnly);
@@ -230,7 +235,7 @@ export class AgentRouter {
                 fromProviderId: candidateId,
                 toProviderId: nextId,
                 remainingPercent: 0,
-                reason: `quota_switch: ${candidateId} -> ${nextId ?? "none"}, remaining <= 10% (Quota exhausted)`
+                reason: `quota_switch: ${candidateId} -> ${nextId ?? "none"}, remaining <= ${thresholdPercent}% (Quota exhausted)`
               };
             }
             break;
