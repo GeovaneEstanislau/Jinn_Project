@@ -491,9 +491,6 @@ impl Tab {
 
             let url = session.current_url().cloned().unwrap_or_else(|| Url::parse("about:blank").unwrap());
             let sanitized_u = TabSnapshot::sanitized_url(&url);
-            let _sanitized_u = TabSnapshot::sanitized_url(&url);
-            let sanitized_history: Vec<Url> = session.history.iter().map(|u| TabSnapshot::sanitized_url(u)).collect();
-            let sanitized_u = TabSnapshot::sanitized_url(&url);
             let sanitized_history: Vec<Url> = session.history.iter().map(|u| TabSnapshot::sanitized_url(u)).collect();
 
             self.snapshot = Some(TabSnapshot {

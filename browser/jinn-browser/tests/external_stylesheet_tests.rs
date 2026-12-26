@@ -2,6 +2,7 @@ use jbe_core::EngineError;
 use jbe_net::{LoadedResource, ResourceLoader};
 use jbe_url::Url;
 use jinn_browser::BrowserSession;
+use std::collections::HashMap;
 
 struct StaticLoader;
 
@@ -13,12 +14,14 @@ impl ResourceLoader for StaticLoader {
                 url: url.clone(),
                 mime_type: "text/html".into(),
                 bytes: br#"<!doctype html><html><head><link rel="stylesheet" href="/style.css"></head><body><h1>Jinn</h1></body></html>"#.to_vec(),
+                headers: HashMap::new(),
             })
         } else if s.ends_with("/style.css") {
             Ok(LoadedResource {
                 url: url.clone(),
                 mime_type: "text/css".into(),
                 bytes: b"h1 { color: #112233; font-size: 24px; }".to_vec(),
+                headers: HashMap::new(),
             })
         } else {
             Err(EngineError::ResourceNotFound(s.into()))

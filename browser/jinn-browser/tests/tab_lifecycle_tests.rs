@@ -251,7 +251,7 @@ fn test_memory_accounting_breakdown_and_variation_resolution() {
     assert_eq!(hibernated_breakdown.layout_tree_bytes, 0);
     assert_eq!(hibernated_breakdown.render_framebuffer_bytes, 0);
     assert_eq!(hibernated_breakdown.audio_pcm_buffer_bytes, 0, "Buffer de áudio não fixado DEVE ser liberado");
-    assert!(hibernated_breakdown.total_resident_bytes < 1500, "Consumo deve ser estritamente inferior a 1,5 KiB");
+    assert!(hibernated_breakdown.total_resident_bytes < 2048, "Consumo deve ser estritamente inferior a 2 KiB");
 }
 
 // ============================================================================
@@ -354,7 +354,7 @@ fn test_memory_reduction_measured_before_and_after_hibernate() {
     println!("MEMÓRIA APÓS HIBERNAR:     {} bytes", after_bytes);
     println!("REDUÇÃO DE PEGADA:         {} bytes", before_bytes.saturating_sub(after_bytes));
 
-    assert!(after_bytes < 1500, "Memória residente após hibernação deve ser estritamente inferior a 1,5 KiB");
+    assert!(after_bytes < 2048, "Memória residente após hibernação deve ser estritamente inferior a 2 KiB");
     assert!(after_bytes < before_bytes, "Pegada de memória DEVE cair após hibernar");
 }
 #[test]

@@ -1,4 +1,5 @@
 use std::process::Command;
+use std::collections::HashMap;
 use jbe_core::EngineError;
 use jbe_net::{LoadedResource, ResourceLoader};
 use jbe_url::Url;
@@ -28,9 +29,11 @@ impl ResourceLoader for LiveProbeLoader {
             url: url.clone(),
             mime_type: mime.into(),
             bytes: output.stdout,
+            headers: HashMap::new(),
         })
     }
 }
+
 
 #[test]
 #[ignore = "Requires live internet access to jinn-os.dev.br"]

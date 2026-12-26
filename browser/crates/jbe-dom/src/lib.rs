@@ -28,6 +28,7 @@ pub struct Node {
     pub node_type: NodeType,
     pub parent: Option<NodeId>,
     pub children: Vec<NodeId>,
+    pub shadow_root: Option<NodeId>,
 }
 
 impl Node {
@@ -38,6 +39,7 @@ impl Node {
             node_type,
             parent: None,
             children: Vec::new(),
+            shadow_root: None,
         }
     }
 
@@ -103,12 +105,40 @@ impl Node {
     }
 }
 
-/// Arena-based DOM Tree.
+/// Custom element definition for Web Components.
 #[derive(Debug, Clone)]
+pub struct CustomElementDefinition {
+    pub tag_name: String,
+    pub template_html: Option<String>,
+}
+
+/// Mutation record for MutationObserver.
+#[derive(Debug, Clone)]
+pub struct MutationRecord {
+    pub target: NodeId,
+    pub added_nodes: Vec<NodeId>,
+    pub removed_nodes: Vec<NodeId>,
+    pub attribute_name: Option<String>,
+}
+
+/// Arena-based DOM Tree.
+#[derive(Clone)]
 pub struct DomTree {
     nodes: Vec<Node>,
     root: NodeId,
     limits: EngineLimits,
+    custom_elements: std::collections::HashMap<String, CustomElementDefinition>,
+    mutations: Vec<MutationRecord>,
+}
+
+impl std::fmt::Debug for DomTree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DomTree")
+            .field("nodes_count", &self.nodes.len())
+            .field("root", &self.root)
+            .field("custom_elements", &self.custom_elements.keys().collect::<Vec<_>>())
+            .finish()
+    }
 }
 
 impl DomTree {
@@ -120,7 +150,46 @@ impl DomTree {
             nodes: vec![root_node],
             root: root_id,
             limits,
+            custom_elements: std::collections::HashMap::new(),
+            mutations: Vec::new(),
         }
+    }
+
+    /// Defines a custom element (Web Components customElements.define).
+    pub fn define_custom_element(&mut self, tag_name: &str, template_html: Option<String>) {
+        let lower = tag_name.to_ascii_lowercase();
+        self.custom_elements.insert(
+            lower.clone(),
+            CustomElementDefinition {
+                tag_name: lower,
+                template_html,
+            },
+        );
+    }
+
+    /// Retrieves a custom element definition if registered.
+    pub fn get_custom_element(&self, tag_name: &str) -> Option<&CustomElementDefinition> {
+        self.custom_elements.get(&tag_name.to_ascii_lowercase())
+    }
+
+    /// Attaches a Shadow Root to a host element.
+    pub fn attach_shadow(&mut self, host_id: NodeId, shadow_root_id: NodeId) -> Result<(), EngineError> {
+        if host_id.index() >= self.nodes.len() || shadow_root_id.index() >= self.nodes.len() {
+            return Err(EngineError::InvalidNodeId(host_id.index()));
+        }
+        self.nodes[host_id.index()].shadow_root = Some(shadow_root_id);
+        self.nodes[shadow_root_id.index()].parent = Some(host_id);
+        Ok(())
+    }
+
+    /// Records a DOM mutation for MutationObserver.
+    pub fn record_mutation(&mut self, record: MutationRecord) {
+        self.mutations.push(record);
+    }
+
+    /// Takes and clears recorded mutations (MutationObserver delivery).
+    pub fn take_mutations(&mut self) -> Vec<MutationRecord> {
+        std::mem::take(&mut self.mutations)
     }
 
     /// Returns the root Document node ID.
@@ -547,5 +616,41 @@ mod tests {
         assert_eq!(players.len(), 2);
         assert_eq!(players[0], video);
         assert_eq!(players[1], audio);
+    }
+
+    #[test]
+    fn test_web_components_and_shadow_dom() {
+        let mut dom = DomTree::new(EngineLimits::default());
+        dom.define_custom_element("youtube-player", Some("<div class=\"yt-shadow\"></div>".into()));
+
+        let def = dom.get_custom_element("YOUTUBE-PLAYER").unwrap();
+        assert_eq!(def.tag_name, "youtube-player");
+        assert!(def.template_html.is_some());
+
+        let host = dom.create_element("youtube-player", vec![]).unwrap();
+        let shadow_root = dom.create_element("#shadow-root", vec![]).unwrap();
+        dom.attach_shadow(host, shadow_root).unwrap();
+
+        let host_node = dom.get(host).unwrap();
+        assert_eq!(host_node.shadow_root, Some(shadow_root));
+        let shadow_node = dom.get(shadow_root).unwrap();
+        assert_eq!(shadow_node.parent, Some(host));
+    }
+
+    #[test]
+    fn test_mutation_observer_records() {
+        let mut dom = DomTree::new(EngineLimits::default());
+        let div = dom.create_element("div", vec![]).unwrap();
+        dom.record_mutation(MutationRecord {
+            target: div,
+            added_nodes: vec![],
+            removed_nodes: vec![],
+            attribute_name: Some("class".into()),
+        });
+
+        let mutations = dom.take_mutations();
+        assert_eq!(mutations.len(), 1);
+        assert_eq!(mutations[0].attribute_name.as_deref(), Some("class"));
+        assert!(dom.take_mutations().is_empty());
     }
 }

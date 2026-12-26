@@ -15,7 +15,28 @@ pub enum Display {
     #[default]
     Inline,
     Flex,
+    Grid,
     None,
+}
+
+/// CSS position property value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Position {
+    #[default]
+    Static,
+    Relative,
+    Absolute,
+    Fixed,
+    Sticky,
+}
+
+/// CSS flex wrap property.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FlexWrap {
+    #[default]
+    NoWrap,
+    Wrap,
+    WrapReverse,
 }
 
 /// CSS flex direction property.
@@ -87,10 +108,16 @@ pub enum BoxSizing {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComputedStyle {
     pub display: Display,
+    pub position: Position,
+    pub z_index: i32,
     pub box_sizing: BoxSizing,
     pub flex_direction: FlexDirection,
+    pub flex_wrap: FlexWrap,
     pub justify_content: JustifyContent,
     pub align_items: AlignItems,
+    pub grid_template_columns: Vec<f32>,
+    pub row_gap: f32,
+    pub column_gap: f32,
     pub overflow: Overflow,
     pub border_radius: f32,
     pub opacity: f32,
@@ -105,16 +132,23 @@ pub struct ComputedStyle {
     pub font_size: f32,
     pub font_weight: FontWeight,
     pub text_align: TextAlign,
+    pub custom_properties: HashMap<String, String>,
 }
 
 impl Default for ComputedStyle {
     fn default() -> Self {
         Self {
             display: Display::Inline,
+            position: Position::Static,
+            z_index: 0,
             box_sizing: BoxSizing::ContentBox,
             flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::NoWrap,
             justify_content: JustifyContent::FlexStart,
             align_items: AlignItems::Stretch,
+            grid_template_columns: Vec::new(),
+            row_gap: 0.0,
+            column_gap: 0.0,
             overflow: Overflow::Visible,
             border_radius: 0.0,
             opacity: 1.0,
@@ -129,6 +163,7 @@ impl Default for ComputedStyle {
             font_size: 14.0,
             font_weight: FontWeight::Normal,
             text_align: TextAlign::Left,
+            custom_properties: HashMap::new(),
         }
     }
 }

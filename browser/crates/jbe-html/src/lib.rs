@@ -679,4 +679,41 @@ mod tests {
         assert_eq!(pdf_node.get_attribute("src"), Some("manual.pdf"));
         assert_eq!(pdf_node.get_attribute("page"), Some("1"));
     }
+
+    #[test]
+    fn test_youtube_resilient_dom_and_async_loading() {
+        let limits = EngineLimits::default();
+        let html = r#"
+            <html>
+                <head>
+                    <link rel="preload" href="player.js" as="script">
+                    <script src="async_loader.js" async></script>
+                    <script src="defer_loader.js" defer></script>
+                </head>
+                <body>
+                    <div id="player-container">
+                        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" sandbox="allow-scripts"></iframe>
+                        <template id="video-control-tpl">
+                            <button class="play-btn">Play</button>
+                        </template>
+                    </div>
+                </body>
+            </html>
+        "#;
+        let dom = parse_html(html, &limits).unwrap();
+        assert!(dom.find_first_by_tag("link").is_some());
+        assert!(dom.find_first_by_tag("script").is_some());
+        assert!(dom.find_first_by_tag("svg").is_some());
+        assert!(dom.find_first_by_tag("path").is_some());
+        assert!(dom.find_first_by_tag("iframe").is_some());
+        assert!(dom.find_first_by_tag("template").is_some());
+        assert!(dom.find_first_by_tag("button").is_some());
+
+        let link = dom.find_first_by_tag("link").unwrap();
+        assert_eq!(dom.get(link).unwrap().get_attribute("rel"), Some("preload"));
+
+        let iframe = dom.find_first_by_tag("iframe").unwrap();
+        assert_eq!(dom.get(iframe).unwrap().get_attribute("sandbox"), Some("allow-scripts"));
+    }
 }

@@ -15,6 +15,7 @@ pub enum BoxType {
     Block,
     Inline,
     Flex,
+    Grid,
     AnonymousBlock,
     Text(String),
 }
@@ -141,6 +142,7 @@ fn build_box_tree(
                 Display::Block => BoxType::Block,
                 Display::Inline => BoxType::Inline,
                 Display::Flex => BoxType::Flex,
+                Display::Grid => BoxType::Grid,
                 Display::None => return None,
             };
 
