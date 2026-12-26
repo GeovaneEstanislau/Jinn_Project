@@ -1984,7 +1984,9 @@ impl MiniCss {
                     } else if prop.eq_ignore_ascii_case(b"max-width") {
                         if let Some(mw) = parse_px(val) { style.set_max_width(Some(mw)); }
                     } else if prop.eq_ignore_ascii_case(b"margin") {
-                        if let Some((v, h)) = parse_one_or_two_px(val) {
+                        if val.eq_ignore_ascii_case(b"auto") || find_subslice(val, b"auto").is_some() {
+                            style.text_align = TextAlign::Center;
+                        } else if let Some((v, h)) = parse_one_or_two_px(val) {
                             let vb = v.min(255) as u8;
                             let hb = h.min(255) as u8;
                             style.margin_top = vb; style.margin_bottom = vb;
