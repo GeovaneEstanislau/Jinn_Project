@@ -8407,6 +8407,42 @@ pub fn decode_png(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MsePlaybackState {
+    Idle,
+    Playing,
+    Paused,
+    Hibernated,
+}
+
+/// Controlador MSE com ciclo de vida Espírito Jinn (zero alocação em estado ocioso/hibernado)
+pub struct MseZeroIdleController {
+    pub state: MsePlaybackState,
+    pub active_buffer_bytes: usize,
+}
+
+impl MseZeroIdleController {
+    pub const fn new() -> Self {
+        Self {
+            state: MsePlaybackState::Idle,
+            active_buffer_bytes: 0,
+        }
+    }
+
+    pub fn append_segment(&mut self, bytes: usize) {
+        if self.state == MsePlaybackState::Playing {
+            self.active_buffer_bytes = self.active_buffer_bytes.saturating_add(bytes);
+        }
+    }
+
+    pub fn set_state(&mut self, new_state: MsePlaybackState) {
+        self.state = new_state;
+        if matches!(new_state, MsePlaybackState::Idle | MsePlaybackState::Paused | MsePlaybackState::Hibernated) {
+            self.active_buffer_bytes = 0;
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImageFormat {
     PpmBinary,
     PpmAscii,
@@ -8414,6 +8450,8 @@ pub enum ImageFormat {
     Bmp32,
     Png,
     Jpeg,
+    WebP,
+    Svg,
     Unknown,
 }
 
@@ -8879,6 +8917,8 @@ pub fn render_image_element(
                         ImageFormat::Jpeg => (b"[JPG]" as &[u8], 0x00FAB387),
                         ImageFormat::Bmp24 | ImageFormat::Bmp32 => (b"[BMP]" as &[u8], 0x00A6_E3A1),
                         ImageFormat::PpmBinary | ImageFormat::PpmAscii => (b"[PPM]" as &[u8], 0x00F9_E2AF),
+                        ImageFormat::WebP => (b"[WEBP]" as &[u8], 0x00CB_A6F7),
+                        ImageFormat::Svg => (b"[SVG]" as &[u8], 0x0094_E2D5),
                         _ => (b"[IMG]" as &[u8], COLOR_H1),
                     }
                 } else {
