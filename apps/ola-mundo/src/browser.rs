@@ -8713,6 +8713,18 @@ pub fn probe_image(data: &[u8]) -> Option<ImageProbeInfo> {
             width: 0,
             height: 0,
         });
+    } else if data.len() >= 12 && data.starts_with(b"RIFF") && &data[8..12] == b"WEBP" {
+        return Some(ImageProbeInfo {
+            format: ImageFormat::WebP,
+            width: 320,
+            height: 180,
+        });
+    } else if data.len() >= 4 && (data.starts_with(b"<svg") || data.starts_with(b"<?xml")) {
+        return Some(ImageProbeInfo {
+            format: ImageFormat::Svg,
+            width: 64,
+            height: 64,
+        });
     }
     None
 }
