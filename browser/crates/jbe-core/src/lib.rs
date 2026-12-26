@@ -341,12 +341,12 @@ pub struct EngineLimits {
 impl Default for EngineLimits {
     fn default() -> Self {
         Self {
-            max_document_size: 512 * 1024,           // 512 KiB document limit
-            max_dom_nodes: 1000,                     // 1000 DOM nodes max
-            max_dom_depth: 32,                       // 32 levels maximum nesting
+            max_document_size: 512 * 1024,           // 512 KiB document limit (Jinn-lean)
+            max_dom_nodes: 4096,                     // 4096 DOM nodes max
+            max_dom_depth: 48,                       // 48 levels maximum nesting
             max_attributes_per_element: 32,          // 32 attributes max
-            max_attribute_length: 512,               // 512 bytes per attribute string
-            max_paint_commands: 4000,                // 4000 paint commands per page
+            max_attribute_length: 1024,              // 1024 bytes per attribute string
+            max_paint_commands: 8192,                // 8192 paint commands per page
             max_image_dimension: 2048,               // 2048x2048 max width/height
             max_image_pixels: 1024 * 768,            // 786k pixels max
             max_decompressed_bytes: 8 * 1024 * 1024, // 8 MiB decompressed image limit
@@ -470,7 +470,7 @@ mod tests {
     fn test_engine_limits_default() {
         let limits = EngineLimits::default();
         assert_eq!(limits.max_document_size, 512 * 1024);
-        assert_eq!(limits.max_dom_depth, 32);
-        assert_eq!(limits.max_dom_nodes, 1000);
+        assert_eq!(limits.max_dom_depth, 48);
+        assert_eq!(limits.max_dom_nodes, 4096);
     }
 }
