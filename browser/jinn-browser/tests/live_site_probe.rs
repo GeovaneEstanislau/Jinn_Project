@@ -62,5 +62,22 @@ fn probe_jinn_os_dev_br_render_pipeline() {
 fn probe_youtube_com_render_pipeline() {
     let mut session = BrowserSession::new(1280, 720, Box::new(LiveProbeLoader));
     let res = session.navigate("https://www.youtube.com/");
-    println!("navigate(https://www.youtube.com/) => {:?}", res);
+    println!("navigate(https://www.youtube.com/) => {:?}", res.as_ref().map(|_| "OK"));
+    assert!(res.is_ok(), "Failed to load youtube.com: {:?}", res.err());
+    assert!(session.current_dom.is_some(), "DOM missing");
+    assert!(session.current_layout.is_some(), "Layout missing");
+
+    let ppm_path = std::path::Path::new("youtube_com_render.ppm");
+    let header = format!("P6\n{} {}\n255\n", session.backend.width, session.backend.height);
+    let mut ppm_bytes = header.into_bytes();
+    for &px in &session.backend.framebuffer {
+        let r = ((px >> 16) & 0xFF) as u8;
+        let g = ((px >> 8) & 0xFF) as u8;
+        let b = (px & 0xFF) as u8;
+        ppm_bytes.push(r);
+        ppm_bytes.push(g);
+        ppm_bytes.push(b);
+    }
+    std::fs::write(ppm_path, &ppm_bytes).expect("write PPM");
+    println!("PPM saved to {} ({} bytes)", ppm_path.display(), ppm_bytes.len());
 }
