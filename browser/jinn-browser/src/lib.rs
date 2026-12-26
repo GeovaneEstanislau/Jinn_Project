@@ -148,11 +148,29 @@ impl BrowserSession {
             stylesheet.rules.extend(parsed_sheet.rules);
         }
 
-        // 3.5. Execute Scripts (<script> tags)
+        // 3.5. Execute Scripts (<script src="..."> and inline <script> tags)
         for script_id in dom.find_all_by_tag("script") {
-            let script_code = dom.text_content(script_id);
-            if !script_code.trim().is_empty() {
-                let _ = self.js_runtime.eval(&script_code, &mut dom);
+            let src_attr = dom
+                .get(script_id)
+                .and_then(|node| node.get_attribute("src").map(|s| s.to_string()));
+
+            if let Some(src) = src_attr {
+                if let Ok(script_url) = url.resolve_relative(&src) {
+                    if let Ok(script_resource) = self.loader.load(&script_url) {
+                        if script_resource.bytes.len() <= self.limits.max_document_size {
+                            if let Ok(script_code) = String::from_utf8(script_resource.bytes) {
+                                if !script_code.trim().is_empty() {
+                                    let _ = self.js_runtime.eval(&script_code, &mut dom);
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                let script_code = dom.text_content(script_id);
+                if !script_code.trim().is_empty() {
+                    let _ = self.js_runtime.eval(&script_code, &mut dom);
+                }
             }
         }
 
