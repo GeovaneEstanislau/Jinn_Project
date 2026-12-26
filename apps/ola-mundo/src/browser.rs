@@ -110,7 +110,7 @@ pub const COLOR_SCROLL_THUMB_BORDER: u32 = 0x0089_DCEB;
 
 // ── Pipeline Completo: Flat Vector DOM, Mini-CSS e Mini-JS (no_std) ──────────
 
-pub const MAX_DOM_NODES: usize = 768;
+pub const MAX_DOM_NODES: usize = 2048;
 
 #[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -694,7 +694,7 @@ impl DomArena {
 
 // ── Mini-CSS e Resolução de Estilos ──────────────────────────────────────────
 
-pub const MAX_CSS_RULES: usize = 128;
+pub const MAX_CSS_RULES: usize = 256;
 pub const MAX_CSS_VARS: usize = 32;
 
 const SEL_ATOM_NONE: u8 = 0;
