@@ -2,7 +2,7 @@
   "name": "jinn-ai-agent-hub",
   "displayName": "Jinn AI Agent Hub",
   "description": "Local-first surgical AI developer agent hub for VS Code.",
-  "version": "0.1.0-alpha",
+  "version": "0.1.5-alpha",
   "publisher": "jinn-os",
   "license": "GPL-3.0-or-later",
   "repository": {
@@ -95,6 +95,26 @@
           "type": "boolean",
           "default": true,
           "description": "Automatically hand off the active task to the next configured provider when remaining quota drops to or below the configured threshold."
+        },
+        "jinnAgentHub.localOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "When enabled, never send requests to remote/cloud providers; restrict execution to local providers (e.g., Ollama)."
+        },
+        "jinnAgentHub.fallbackOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Ordered list of fallback provider IDs to try when the active provider fails, hits quota limits, or has an invalid API key."
+        },
+        "jinnAgentHub.requestTimeoutMs": {
+          "type": "integer",
+          "default": 60000,
+          "minimum": 5000,
+          "maximum": 300000,
+          "description": "Maximum time in milliseconds to wait for a provider request before timing out with a retryable error."
         }
       }
     },

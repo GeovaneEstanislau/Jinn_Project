@@ -1,0 +1,62 @@
+/* Jinn Browser Test Suite Stylesheet */
+body {
+    font-family: sans-serif;
+    margin: 20px;
+    padding: 10px;
+    background-color: #f4f6f8;
+    color: #111827;
+    line-height: 1.6;
+}
+
+h1, h2, h3 {
+    color: #1e3a8a;
+    border-bottom: 2px solid #3b82f6;
+    padding-bottom: 4px;
+}
+
+p {
+    margin-bottom: 15px;
+}
+
+.card {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.highlight {
+    background-color: #fef08a;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+
+th, td {
+    border: 1px solid #cbd5e1;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+th {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}

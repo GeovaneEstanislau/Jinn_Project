@@ -31,4 +31,6 @@ site/**
 gguf/
 scripts/**
 jinn-bench-*.json
+penpot-mcp/**
+RELATORIO_ANALISE.md
 

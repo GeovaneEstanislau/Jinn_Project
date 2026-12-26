@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { ProviderRegistry } from "../providers/providerRegistry";
 import { AIProvider, AgentRequest, AgentResponse, ProviderRequestError, QuotaHandoffSignal } from "../providers/providerTypes";
+import { RoutingMode } from "./routingMode";
 
 export function shouldSwitchOnQuota(
   remainingRatio: number,
@@ -116,7 +117,14 @@ export class AgentRouter {
     return undefined;
   }
 
-  async complete(providerId: string, request: AgentRequest, signal?: AbortSignal, fallbackProviderIds: string[] = []): Promise<AgentResponse> {
+  async complete(
+    providerId: string,
+    request: AgentRequest,
+    signal?: AbortSignal,
+    fallbackProviderIds: string[] = [],
+    onChunk?: (text: string) => void,
+    routingMode: RoutingMode = "automatic"
+  ): Promise<AgentResponse> {
     let maxOutputTokens = request.maxOutputTokens;
     if (maxOutputTokens === undefined) {
       try {
@@ -133,8 +141,12 @@ export class AgentRouter {
       throw new Error(`Local-only mode is active, but provider ${providerId} is not local. Aborted without calling external API.`);
     }
 
-    const effectiveFallbacks = fallbackOrder && fallbackOrder.length > 0 ? fallbackOrder : fallbackProviderIds;
-    const mergedFallbacks = [...new Set([providerId, ...effectiveFallbacks].filter(Boolean))];
+    const effectiveFallbacks = routingMode === "manual"
+      ? []
+      : (fallbackOrder && fallbackOrder.length > 0 ? fallbackOrder : fallbackProviderIds);
+    const mergedFallbacks = routingMode === "manual"
+      ? [providerId]
+      : [...new Set([providerId, ...effectiveFallbacks].filter(Boolean))];
     const quotaDepletedProviders = new Set<string>();
     let lastError: unknown;
     let exhaustedFrom: QuotaHandoffSignal | undefined;
@@ -149,7 +161,9 @@ export class AgentRouter {
       const provider: AIProvider | undefined = this.registry.get(candidateId);
       if (!provider) continue;
 
+      if (signal?.aborted) throw createAbortError(signal);
       const health = await provider.checkHealth();
+      if (signal?.aborted) throw createAbortError(signal);
       if (!health.available) {
         lastError = new Error(health.reason ?? `Provider unavailable: ${candidateId}`);
         continue;
@@ -157,8 +171,23 @@ export class AgentRouter {
 
       for (let attempt = 0; attempt <= this.retryAttempts; attempt += 1) {
         if (signal?.aborted) throw createAbortError(signal);
+        const timeoutMs = this.getRequestTimeoutMs();
+        const timeoutController = new AbortController();
+        let timedOut = false;
+        const timeoutTimer = setTimeout(() => {
+          timedOut = true;
+          timeoutController.abort(new ProviderRequestError(`Request to ${candidateId} timed out after ${Math.round(timeoutMs / 1000)}s.`, 408, undefined, "transient"));
+        }, timeoutMs);
+        const onOuterAbort = () => timeoutController.abort(signal?.reason);
+        signal?.addEventListener("abort", onOuterAbort, { once: true });
         try {
-          const response = await provider.complete(enhancedRequest, signal);
+          const response =
+            onChunk && typeof provider.stream === "function"
+              ? await provider.stream(enhancedRequest, onChunk, timeoutController.signal)
+              : await provider.complete(enhancedRequest, timeoutController.signal);
+          if (onChunk && typeof provider.stream !== "function" && response.content) {
+            onChunk(response.content);
+          }
           if (exhaustedFrom && !response.quotaHandoff) {
             response.quotaHandoff = { ...exhaustedFrom, toProviderId: candidateId };
           } else if (
@@ -173,21 +202,29 @@ export class AgentRouter {
                 fromProviderId: candidateId,
                 toProviderId: nextId,
                 remainingPercent: response.remainingQuotaPercent,
-                reason: `quota_switch: ${candidateId} -> ${nextId}, remaining <= 10%`
+                reason: `quota_switch: ${candidateId} -> ${nextId}, remaining <= ${thresholdPercent}%`
               };
             }
           }
           return response;
         } catch (error) {
-          lastError = error;
+          lastError = timedOut
+            ? new ProviderRequestError(`Tempo limite excedido ao aguardar ${candidateId}. Tente novamente.`, 408, undefined, "transient")
+            : error;
           if (signal?.aborted) throw error;
           if (error instanceof ProviderRequestError && (error.status === 400 || error.status === 401 || error.status === 402 || error.status === 403 || error.status === 404)) {
+            if ((error.status === 401 || error.status === 403) && !localOnly) {
+              const nextId = await this.findNextEligibleProvider(candidateId, mergedFallbacks, quotaDepletedProviders, localOnly);
+              exhaustedFrom = {
+                fromProviderId: candidateId,
+                toProviderId: nextId,
+                remainingPercent: 0,
+                reason: `invalid_api_key: ${candidateId} returned HTTP ${error.status} (chave inválida ou sem permissão)`
+              };
+            }
             break;
           }
           if (!this.isTransient(error) || attempt === this.retryAttempts) {
-            if (error instanceof ProviderRequestError && error.status === 503) {
-              throw this.formatFinalError(error);
-            }
             if (autoSwitch && this.isQuotaExhausted(error)) {
               quotaDepletedProviders.add(candidateId);
               const nextId = await this.findNextEligibleProvider(candidateId, mergedFallbacks, quotaDepletedProviders, localOnly);
@@ -198,7 +235,7 @@ export class AgentRouter {
                 fromProviderId: candidateId,
                 toProviderId: nextId,
                 remainingPercent: 0,
-                reason: `quota_switch: ${candidateId} -> ${nextId ?? "none"}, remaining <= 10% (Quota exhausted)`
+                reason: `quota_switch: ${candidateId} -> ${nextId ?? "none"}, remaining <= ${thresholdPercent}% (Quota exhausted)`
               };
             }
             break;
@@ -208,6 +245,9 @@ export class AgentRouter {
             ? 1500 * 2 ** attempt
             : Math.min(1000 * 2 ** attempt, 8000);
           await this.sleep(retryAfter ?? backoffMs, signal);
+        } finally {
+          clearTimeout(timeoutTimer);
+          signal?.removeEventListener("abort", onOuterAbort);
         }
       }
     }
@@ -218,6 +258,16 @@ export class AgentRouter {
   private isQuotaExhausted(error: unknown): boolean {
     if (!(error instanceof ProviderRequestError)) return false;
     return error.status === 429 || error.kind === "rate_limit" || error.kind === "quota_exceeded" || /quota|resource_exhausted/i.test(error.message);
+  }
+
+  private getRequestTimeoutMs(): number {
+    try {
+      const cfg = vscode.workspace?.getConfiguration?.("jinnAgentHub");
+      const raw = cfg?.get<number>("requestTimeoutMs") ?? 60000;
+      return Math.max(5000, Math.min(300000, raw));
+    } catch {
+      return 60000;
+    }
   }
 
   private isTransient(error: unknown): boolean {

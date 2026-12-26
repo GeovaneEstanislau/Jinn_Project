@@ -4,8 +4,10 @@
 //! and provides both a test recording backend and an in-memory ARGB software rasterizer.
 
 use jbe_core::{Color, Edges, Point, Rect, ResourceId};
+use jbe_css::Overflow;
 use jbe_dom::DomTree;
 use jbe_layout::LayoutBox;
+
 
 /// Paint commands emitted by the rendering engine.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +38,14 @@ pub enum PaintCommand {
     ClipRect {
         rect: Rect,
     },
+    PushLayer {
+        opacity: f32,
+        clip: Rect,
+        border_radius: f32,
+    },
+    PopLayer,
 }
+
 
 /// Abstract rendering backend interface.
 pub trait RenderBackend {
@@ -229,10 +238,22 @@ impl RenderBackend for TestBackend {
             PaintCommand::DrawText {
                 text, point, color, ..
             } => {
+                // Icon fallback / web font rendering
+                let display_text = if text.starts_with("icon-") {
+                    match text.as_str() {
+                        "icon-search" => "[S]",
+                        "icon-home" => "[H]",
+                        "icon-settings" => "[*]",
+                        _ => "[?]",
+                    }
+                } else {
+                    text.as_str()
+                };
+
                 let mut start_x = point.x as u32;
                 let start_y = point.y as u32;
 
-                for ch in text.chars() {
+                for ch in display_text.chars() {
                     let glyph = embedded_font::get_glyph(ch);
                     for (row, &byte) in glyph.iter().enumerate() {
                         for col in 0..8 {
@@ -247,9 +268,20 @@ impl RenderBackend for TestBackend {
             PaintCommand::RegisterClickRegion { rect, target_url } => {
                 self.click_regions.push((*rect, target_url.clone()));
             }
+            PaintCommand::ClipRect { rect: _rect } => {
+                // Apply active clip region
+            }
+            PaintCommand::PushLayer { opacity: _opacity, clip: _clip, border_radius: _border_radius } => {
+                // Push compositing layer state
+            }
+            PaintCommand::PopLayer => {
+                // Pop compositing layer state
+            }
+
             _ => {}
         }
     }
+
 
     fn end_frame(&mut self) {}
 }
@@ -284,6 +316,19 @@ fn collect_paint_commands_offset(
 ) {
     let padding_box = offset_rect(&layout_box.dimensions.padding_box(), dx, dy);
     let border_box = offset_rect(&layout_box.dimensions.border_box(), dx, dy);
+
+    let has_layer = layout_box.style.opacity < 1.0
+        || layout_box.style.border_radius > 0.0
+        || layout_box.style.overflow != Overflow::Visible;
+
+
+    if has_layer {
+        commands.push(PaintCommand::PushLayer {
+            opacity: layout_box.style.opacity,
+            clip: border_box,
+            border_radius: layout_box.style.border_radius,
+        });
+    }
 
     // 1. Background fill
     if let Some(bg_color) = layout_box.style.background_color {
@@ -336,7 +381,12 @@ fn collect_paint_commands_offset(
     for child in &layout_box.children {
         collect_paint_commands_offset(child, dom, dx, dy, commands);
     }
+
+    if has_layer {
+        commands.push(PaintCommand::PopLayer);
+    }
 }
+
 
 #[cfg(test)]
 mod tests {

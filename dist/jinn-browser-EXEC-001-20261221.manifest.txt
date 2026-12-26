@@ -1,0 +1,22 @@
+JINN BROWSER EXEC-001 MANIFEST
+=================================
+Build ID: JINN-BROWSER-EXEC-001-20261221
+Timestamp: 2026-12-21T09:21:00-03:00
+Branch: wip/responsible-alpha-distribution
+Commit: d042e8d
+Target ISO: dist\jinn-browser-EXEC-001-20261221.iso
+SHA256: 84E0307D7C731EF35419D079992CDAD65F04CC678E5E45992BC58325BBCA5C20
+Rust Version: rustc 1.102.0-nightly (cb1dc3302 2026-12-11)
+ISO Tool: D:\Projetos\Jinn\tools\xorriso\xorriso.exe (GNU xorriso 1.5.2) + limine.exe bios-install
+Build Script: scripts\run.ps1 -NoRun -SkipBuild -IsoPath "dist\jinn-browser-EXEC-001-20261221.iso"
+Components Included:
+ - Jinn Microkernel (iso_root\boot\kernel.elf)
+ - Jinn Browser & Ola-Mundo App (iso_root\apps\ola-mundo.elf, iso_root\apps\browser.elf)
+ - Aladdin Display Server (iso_root\apps\aladdin.elf)
+ - JHCS Daemon & Test Suite (iso_root\apps\jhcs-daemon.elf, iso_root\apps\jhcs-test.elf)
+ - Local Test Suite (iso_root\browser-tests\* : 01-text.html..10-combined.html, index.html, style.css, test.png)
+Known Limitations:
+ - Real browser binary in ISO is apps\ola-mundo\src\browser.rs (copied to both ola-mundo.elf and browser.elf).
+ - Fixed corrupted/concatenated dist\browser-test-site\index.html before packaging.
+ - Built with -SkipBuild reusing prebuilt kernel/app ELFs; no kernel modifications performed.
+ - Offline validation only; HTTPS/TLS/DNS live network test not executed in this run.

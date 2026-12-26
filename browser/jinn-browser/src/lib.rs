@@ -2,6 +2,16 @@
 
 pub mod tab;
 pub mod fullscreen;
+pub mod ai_core;
+pub mod storage;
+pub mod sandbox;
+
+pub use ai_core::{
+    GuardianAction, LocalSummarizer, PrefetchCandidate, ResourceGuardian, ScriptAudit,
+    SelectivePrefetcher,
+};
+pub use storage::{IndexedDbStore, OriginLocalStorage, StorageError};
+pub use sandbox::{SandboxHealth, SandboxPolicy, TabSandbox};
 
 pub use fullscreen::{
     BASE_WIN_H, BASE_WIN_PIXELS, BASE_WIN_W, DynamicSurfaceBuffer, FullscreenController,
@@ -110,19 +120,57 @@ impl BrowserSession {
             }
         }
 
-        // 3. CSS Stylesheets: default UA + extract <style> tags
+        // 3. CSS Stylesheets: external <link rel="stylesheet"> + inline <style> tags
         let mut stylesheet = StyleSheet::new();
+        for link_node in dom.find_all_by_tag("link") {
+            if let Some(node) = dom.get(link_node) {
+                let is_stylesheet = node
+                    .get_attribute("rel")
+                    .map(|rel| rel.split_whitespace().any(|t| t.eq_ignore_ascii_case("stylesheet")))
+                    .unwrap_or(false);
+                if is_stylesheet {
+                    if let Some(href) = node.get_attribute("href") {
+                        if let Ok(css_url) = url.resolve_relative(href) {
+                            if let Ok(css_resource) = self.loader.load(&css_url) {
+                                if let Ok(css_text) = String::from_utf8(css_resource.bytes) {
+                                    let parsed_sheet = StyleSheet::parse(&css_text);
+                                    stylesheet.rules.extend(parsed_sheet.rules);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         for style_node in dom.find_all_by_tag("style") {
             let css_text = dom.text_content(style_node);
             let parsed_sheet = StyleSheet::parse(&css_text);
             stylesheet.rules.extend(parsed_sheet.rules);
         }
 
-        // 3.5. Execute Scripts (<script> tags)
+        // 3.5. Execute Scripts (<script src="..."> and inline <script> tags)
         for script_id in dom.find_all_by_tag("script") {
-            let script_code = dom.text_content(script_id);
-            if !script_code.trim().is_empty() {
-                let _ = self.js_runtime.eval(&script_code, &mut dom);
+            let src_attr = dom
+                .get(script_id)
+                .and_then(|node| node.get_attribute("src").map(|s| s.to_string()));
+
+            if let Some(src) = src_attr {
+                if let Ok(script_url) = url.resolve_relative(&src) {
+                    if let Ok(script_resource) = self.loader.load(&script_url) {
+                        if script_resource.bytes.len() <= self.limits.max_document_size {
+                            if let Ok(script_code) = String::from_utf8(script_resource.bytes) {
+                                if !script_code.trim().is_empty() {
+                                    let _ = self.js_runtime.eval(&script_code, &mut dom);
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                let script_code = dom.text_content(script_id);
+                if !script_code.trim().is_empty() {
+                    let _ = self.js_runtime.eval(&script_code, &mut dom);
+                }
             }
         }
 

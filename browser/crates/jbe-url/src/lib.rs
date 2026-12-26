@@ -48,6 +48,25 @@ pub struct Url {
 }
 
 impl Url {
+    fn parse_http_like(rest: &str, scheme: UrlScheme) -> Result<Self, EngineError> {
+        let (authority_and_path, query) = split_query(rest);
+        let (authority, path) = match authority_and_path.find('/') {
+            Some(idx) => (&authority_and_path[..idx], &authority_and_path[idx..]),
+            None => (authority_and_path, "/"),
+        };
+
+        let (host, port) = parse_authority(authority)?;
+        let normalized_path = normalize_path(path)?;
+
+        Ok(Self {
+            scheme,
+            host: Some(host),
+            port,
+            path: normalized_path,
+            query,
+        })
+    }
+
     /// Parses an absolute URL string according to v0.1.0 rules.
     pub fn parse(input: &str) -> Result<Self, EngineError> {
         let input = input.trim();
@@ -74,12 +93,6 @@ impl Url {
         }
 
         // 2. Reject explicitly unsupported schemes with helpful errors
-        if input.starts_with("https://") {
-            return Err(EngineError::UnsupportedScheme(
-                "https:// is unsupported in v0.1.0 (requires TLS / cryptographic verification)"
-                    .into(),
-            ));
-        }
         if input.starts_with("javascript:") {
             return Err(EngineError::SecurityViolation(
                 "javascript: URLs are rejected by security policy (no script execution in v0.1.0)"
@@ -115,24 +128,12 @@ impl Url {
             });
         }
 
-        // 4. Parse "http://" scheme
+        // 4. Parse "http://" and "https://" schemes
         if let Some(rest) = input.strip_prefix("http://") {
-            let (authority_and_path, query) = split_query(rest);
-            let (authority, path) = match authority_and_path.find('/') {
-                Some(idx) => (&authority_and_path[..idx], &authority_and_path[idx..]),
-                None => (authority_and_path, "/"),
-            };
-
-            let (host, port) = parse_authority(authority)?;
-            let normalized_path = normalize_path(path)?;
-
-            return Ok(Self {
-                scheme: UrlScheme::Http,
-                host: Some(host),
-                port,
-                path: normalized_path,
-                query,
-            });
+            return Self::parse_http_like(rest, UrlScheme::Http);
+        }
+        if let Some(rest) = input.strip_prefix("https://") {
+            return Self::parse_http_like(rest, UrlScheme::Https);
         }
 
         // 5. Fallback: treat absolute local paths (e.g. `/disk/test.html` or `C:/...`) as file URLs
@@ -414,12 +415,10 @@ mod tests {
 
     #[test]
     fn test_rejection_of_unsupported_and_dangerous_schemes() {
-        // HTTPS rejection (TLS requirement)
-        let err_https = Url::parse("https://example.com").unwrap_err();
-        match err_https {
-            EngineError::UnsupportedScheme(_) => {}
-            other => panic!("Expected UnsupportedScheme, got {:?}", other),
-        }
+        // HTTPS acceptance
+        let ok_https = Url::parse("https://example.com").unwrap();
+        assert_eq!(ok_https.scheme, UrlScheme::Https);
+        assert_eq!(ok_https.host.as_deref(), Some("example.com"));
 
         // JavaScript injection rejection
         let err_js = Url::parse("javascript:alert(1)").unwrap_err();

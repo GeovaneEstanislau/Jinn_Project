@@ -136,9 +136,9 @@ fn test_security_unsupported_schemes() {
     let js_res = session.navigate("javascript:alert('malicious')");
     assert!(matches!(js_res, Err(EngineError::SecurityViolation(_))));
 
-    // Reject unverified HTTPS (requires TLS)
-    let https_res = session.navigate("https://secure.example.com");
-    assert!(matches!(https_res, Err(EngineError::UnsupportedScheme(_))));
+    // Reject ftp: scheme
+    let ftp_res = session.navigate("ftp://files.example.com");
+    assert!(matches!(ftp_res, Err(EngineError::UnsupportedScheme(_))));
 
     // Reject data: scheme
     let data_res = session.navigate("data:text/html,<h1>evil</h1>");
@@ -148,7 +148,7 @@ fn test_security_unsupported_schemes() {
 #[test]
 fn test_resource_limits_enforced() {
     let mut loader = MockLoader::new();
-    let huge_content = vec![b'A'; 600 * 1024]; // 600 KiB > 512 KiB limit
+    let huge_content = vec![b'A'; 5 * 1024 * 1024]; // 5 MiB > 4 MiB limit
     loader.insert("file:///huge.html", huge_content, "text/html");
 
     let mut session = BrowserSession::new(400, 300, Box::new(loader));

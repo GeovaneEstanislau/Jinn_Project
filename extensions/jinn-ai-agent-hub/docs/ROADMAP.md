@@ -67,6 +67,6 @@ Status markers represent implemented and tested repository behavior, not planned
 
 - [x] Initial compliance, privacy, release-process, and distribution planning documents.
 - [x] Validation-only GitHub Actions workflow and local VSIX packaging plan.
-- [ ] Final license selection and `LICENSE` file.
+- [x] Final license selection and `LICENSE` file (`GPL-3.0-or-later`).
 - [ ] Approved publisher/namespace, repository metadata, PNG icon, screenshots, and asset provenance.
 - [ ] Public repository, registry publication, and website deployment authorization.
