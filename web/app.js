@@ -18,18 +18,11 @@ try {
   console.warn('[Supabase] Inicializado em modo cliente seguro:', e);
 }
 
-function jinnTrack(eventName, parameters = {}) {
-  if (typeof gtag !== 'function') return;
-  gtag('event', eventName, {
-    event_category: 'Engagement',
-    ...parameters
-  });
+function jinnTrack(eventName, parameters = {}, conversionAction) {
+  if (typeof window.jinnTrackEvent === 'function') {
+    window.jinnTrackEvent(eventName, parameters, conversionAction);
+  }
 }
-
-window.trackConversion = function trackConversion(actionName) {
-  console.warn('[Analytics] Conversion label not configured; dispatching a named event only:', actionName);
-  jinnTrack(actionName, { source: 'jinn_web' });
-};
 
 // ── 2. Gerenciador de Janelas do Sistema (Window Manager) ─────────────────────
 
@@ -234,6 +227,11 @@ const TERMINAL_HELP = `JINN OS Shell v0.0.3 — Ajuda de Comandos:
   uptime   - Exibe o tempo de atividade e preempção do APIC timer
   ps       - Lista os processos ativos e níveis de privilégio (Ring 0 / Ring 3)
   ls       - Lista arquivos na partição virtual /disk
+  jinn     - Informações gerais do microkernel Jinn
+  mem      - Detalhes de memória física (JAHA 1.2)
+  net      - Status da rede do kernel e firewall
+  drivers  - Lista de drivers Ring 3 e supervisor
+  mon      - Abre a janela do Monitor de Recursos
   reboot   - Reinicia a sessão simulada do sistema`;
 
 const GITHUB_ROUTING_MAP = {
@@ -343,7 +341,7 @@ function handleTerminalCommand(cmd, output, historyEl) {
     output(`[sys] Redirecionando navegador em 750ms...`, '#38bdf8');
     output(`<a href="${route.url}" target="_blank" style="color: #67e8f9; text-decoration: underline;">[Clique aqui caso o redirecionamento automático não inicie]</a>`, '#67e8f9', true);
 
-    trackConversion('github_redirect_' + command);
+    jinnTrack('github_redirect', { source: 'terminal', destination: command }, 'github_click');
 
     setTimeout(() => {
       window.location.href = route.url;
@@ -403,6 +401,48 @@ sem dependência de FPU e com controle estrito de memória.`, '#f8fafc');
         historyEl.innerHTML = '';
         output('Jinn Microkernel v0.0.3-userspace inicializado. Digite "help" para instrucoes.', '#10b981');
       }, 700);
+      break;
+    case 'jinn':
+      output(`Jinn Microkernel v0.0.3-alpha (userspace)
+  Arquitetura : x86_64 bare-metal, #![no_std]
+  Bootloader  : Limine Protocol v2
+  Scheduler   : Preemptivo Round-Robin (APIC/LAPIC One-Shot)
+  Paginação   : PML4 4 níveis, W^X estrito
+  VFS         : FAT32 (/disk) + Ext2 (/ext2)
+  Rede        : IPv4/TCP/UDP, DNS 3 camadas, TLS 1.3 (no_std)
+  Drivers     : Ring 3 isolados com Supervisor JAHA 1.2
+  Grafico     : Compositor Aladdin, Zero-GPU, SIMD
+  JAHA 1.2    : Δ = 0 B (invariante de contabilidade física)`, '#cbd5e1');
+      break;
+    case 'mem':
+      output(`Memória Física (JAHA 1.2):
+  Total         : 64 MiB (teto de projeto)
+  Kernel        : ~21 MiB (páginas, PML4, heap)
+  Serviços      : ~4 MiB (device manager, net, fs)
+  Compositor    : ~4.3 MiB (Aladdin, buffers compartilhados)
+  Livre         : ~34 MiB
+  Discrepância  : 0 bytes (invariante validada)`, '#cbd5e1');
+      break;
+    case 'net':
+      output(`Rede do Kernel:
+  NIC           : Intel e1000 / VirtIO-Net
+  Pilha         : IPv4, TCP (RFC 793), UDP, ARP, DNS
+  DNS           : Hosts estáticos → Cache TTL → Upstream
+  Firewall      : JinnWall SPI (conntrack, perfil PublicSecure)
+  TLS           : TLS 1.3 (RFC 8446), ChaCha20-Poly1305 (RFC 8439)
+  HotRoute      : Tabela de rotas quentes L2/L3 (fast-path)`, '#cbd5e1');
+      break;
+    case 'drivers':
+      output(`Drivers Ring 3 (Supervisor JAHA):
+  driver_manager: Gerenciador unificado de dispositivos
+  jinnwall      : Firewall estatal SPI
+  aladdin-server: Compositor gráfico e display server
+  jhcs-daemon   : Computação heterogênea (CPU/SIMD/GPU)
+  todos         : Isolados, com circuit-breaker e reinício supervisionado`, '#cbd5e1');
+      break;
+    case 'mon':
+      openWindow('win-monitor');
+      output('Janela do Monitor de Recursos (JAHA 1.2) aberta.', '#38bdf8');
       break;
     default:
       output(`Comando '${cmd}' não reconhecido. Digite 'help' para ver os comandos disponíveis.`, '#f87171');
@@ -469,7 +509,7 @@ function initContactForm() {
       localStorage.setItem(LAST_SUBMIT_KEY, Date.now().toString());
       statusEl.innerHTML = '<span style="color:#10b981;">✓ Mensagem enviada com sucesso.</span>';
       form.reset();
-      jinnTrack('contact_submit', { interest_category: 'contact' });
+      jinnTrack('contact_submit', { interest_category: 'contact' }, 'contact_submit');
     } catch (err) {
       console.error('[Supabase Error]', err);
       statusEl.innerHTML = '<span style="color:#f59e0b;">Não foi possível enviar agora. Nenhum dado foi confirmado como recebido. Tente novamente mais tarde ou use o GitHub.</span>';
@@ -496,6 +536,53 @@ function initTelemetry() {
   update();
 }
 
+// ── Monitor de Recursos (JAHA 1.2 Simulado) ─────────────────────────────────
+
+function initMonitor() {
+  const taskListEl = document.getElementById('mon-task-list');
+  const cpuEl = document.getElementById('mon-cpu');
+  const memEl = document.getElementById('mon-mem');
+  const tasksEl = document.getElementById('mon-tasks');
+  const uptimeEl = document.getElementById('mon-uptime');
+
+  const mockTasks = [
+    { pid: 0, ring: 'Ring 0', name: 'idle_task', state: 'RUNNING', cpu: '0.0%', mem: '4 KiB' },
+    { pid: 1, ring: 'Ring 0', name: 'driver_manager', state: 'BLOCKED', cpu: '1.2%', mem: '16 KiB' },
+    { pid: 2, ring: 'Ring 3', name: 'aladdin-server', state: 'RUNNING', cpu: '12.5%', mem: '4.2 MiB' },
+    { pid: 3, ring: 'Ring 3', name: 'jinnwall', state: 'READY', cpu: '0.3%', mem: '64 KiB' },
+    { pid: 4, ring: 'Ring 3', name: 'browser.elf', state: 'READY', cpu: '3.1%', mem: '2.1 MiB' },
+    { pid: 5, ring: 'Ring 3', name: 'jhcs-daemon', state: 'BLOCKED', cpu: '0.0%', mem: '1.8 MiB' }
+  ];
+
+  let simUptime = 147;
+
+  function update() {
+    if (!cpuEl || !memEl || !tasksEl || !uptimeEl || !taskListEl) return;
+
+    simUptime += 1;
+    const cpu = (Math.random() * 15).toFixed(1);
+    const mem = (4 + Math.random() * 8).toFixed(1);
+
+    cpuEl.textContent = cpu + ' %';
+    memEl.textContent = mem + ' MB';
+    tasksEl.textContent = mockTasks.length;
+    uptimeEl.textContent = simUptime + ' s';
+
+    taskListEl.innerHTML = mockTasks.map(t => `
+      <div class="flex justify-between px-2 py-1 border-b border-slate-800/50 last:border-0">
+        <span class="text-cyan-400">${t.pid}</span>
+        <span class="text-slate-400 text-right">${t.ring}</span>
+        <span class="${t.state === 'RUNNING' ? 'text-emerald-400' : t.state === 'BLOCKED' ? 'text-amber-400' : 'text-cyan-400'} text-right">${t.state}</span>
+        <span class="text-slate-400 text-right">${t.cpu}</span>
+        <span class="text-slate-400 text-right">${t.mem}</span>
+      </div>
+    `).join('');
+  }
+
+  setInterval(update, 1000);
+  update();
+}
+
 // ── 7. Inicialização Global do DOM ───────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -504,6 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTerminal();
   initContactForm();
   initTelemetry();
+  initMonitor();
 
   // Ativação dos ícones da Doca e Desktop
   document.querySelectorAll('[data-open-window]').forEach(el => {
@@ -515,13 +603,6 @@ document.addEventListener('DOMContentLoaded', () => {
       // Fecha o menu se estava aberto
       const menu = document.getElementById('whisker-menu');
       if (menu) menu.classList.add('hidden');
-    });
-  });
-
-  // Botões de Download da ISO com Conversão Google Ads
-  document.querySelectorAll('.btn-download-iso').forEach(btn => {
-    btn.addEventListener('click', () => {
-      jinnTrack('download_iso_intent', { file: 'jinn.iso' });
     });
   });
 

@@ -20,7 +20,7 @@ on:
       platforms:
         description: "Plataformas separadas por vírgula"
         required: false
-        default: "discord,telegram,mastodon,bluesky,websub"
+        default: "discord,telegram,mastodon,bluesky,devto,websub"
         type: string
 
 permissions:
@@ -63,8 +63,9 @@ jobs:
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
           BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
         run: |
-          for value in "$DISCORD_WEBHOOK_URL" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$MASTODON_BASE_URL" "$MASTODON_ACCESS_TOKEN" "$BLUESKY_HANDLE" "$BLUESKY_APP_PASSWORD"; do
+          for value in "$DISCORD_WEBHOOK_URL" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$MASTODON_BASE_URL" "$MASTODON_ACCESS_TOKEN" "$BLUESKY_HANDLE" "$BLUESKY_APP_PASSWORD" "$DEVTO_API_KEY"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
 
@@ -99,7 +100,7 @@ jobs:
           while IFS= read -r article; do
             [ -n "$article" ] || continue
             python scripts/check_claims.py "$article" --validate-sitemap
-            url=$(python -c "import sys,re; from pathlib import Path; t=Path(sys.argv[1]).read_text(encoding='utf-8'); print(re.search(r'<link\\s+rel=[\"'\"']canonical[\"'\"']\\s+href=[\"'\"']([^\"'\"']+)[\"'\"']', t, re.I).group(1))" "$article")
+            url=$(python scripts/syndicate_broadcast.py --print-canonical "$article")
             ok=0
             for attempt in 1 2 3 4 5 6; do
               code=$(curl -L --retry 2 --retry-delay 2 --max-time 20 -s -o /dev/null -w "%{http_code}" "$url" || true)
@@ -121,9 +122,10 @@ jobs:
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
           BLUESKY_HANDLE: ${{ vars.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
           BROADCAST_DRY_RUN: ${{ vars.BROADCAST_DRY_RUN || 'true' }}
         run: |
-          platforms="${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'discord,telegram,mastodon,bluesky,websub' }}"
+          platforms="${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'discord,telegram,mastodon,bluesky,devto,websub' }}"
           dry=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             if [ "${{ inputs.dry_run }}" = "true" ]; then

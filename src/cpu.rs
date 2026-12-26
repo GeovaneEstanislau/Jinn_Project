@@ -47,6 +47,8 @@ pub struct CpuInfo {
     pub has_smep: bool,
     pub has_smap: bool,
     pub has_fsgsbase: bool,
+    pub has_xsave: bool,
+    pub has_osxsave: bool,
 
     // Hardware Registers
     pub cr0: u64,
@@ -93,6 +95,8 @@ impl CpuInfo {
             has_smep: false,
             has_smap: false,
             has_fsgsbase: false,
+            has_xsave: false,
+            has_osxsave: false,
 
             cr0: 0,
             cr4: 0,
@@ -165,6 +169,8 @@ impl CpuInfo {
             info.has_x2apic = (ecx & (1 << 21)) != 0;
             info.has_aes = (ecx & (1 << 25)) != 0;
             info.has_avx = (ecx & (1 << 28)) != 0;
+            info.has_xsave = (ecx & (1 << 26)) != 0;
+            info.has_osxsave = (ecx & (1 << 27)) != 0;
             info.has_rdrand = (ecx & (1 << 30)) != 0;
             info.has_hypervisor = (ecx & (1 << 31)) != 0;
         }
@@ -307,6 +313,49 @@ pub unsafe fn enable_sse() {
     cr4 |= 1 << 9;    // Define bit 9 (OSFXSR - Suporte a FXSAVE/FXRSTOR e instruções SSE)
     cr4 |= 1 << 10;   // Define bit 10 (OSXMMEXCPT - Suporte a exceções SIMD unmasked)
     core::arch::asm!("mov cr4, {}", in(reg) cr4, options(nomem, nostack, preserves_flags));
+}
+
+pub const XSAVE_MASK_X87_SSE_AVX: u64 = 0x7;
+
+/// Habilita os estados estendidos X87/SSE/AVX em CR4 e XCR0.
+/// Retorna o numero da mask XSAVE ativa; 0 significa fallback seguro a FXSAVE/FXRSTOR.
+pub unsafe fn enable_xsave() -> u64 {
+    let info = CpuInfo::probe();
+    if !info.has_xsave {
+        crate::serial_write(b"[XSAVE] unavailable; fallback=FXSAVE64\n");
+        crate::fpu::disable_xsave();
+        return 0;
+    }
+
+    let mask = if info.has_avx { XSAVE_MASK_X87_SSE_AVX } else { 0x3 };
+
+    let mut cr4 = read_cr4();
+    cr4 |= 1 << 18; // CR4.OSXSAVE
+    core::arch::asm!("mov cr4, {}", in(reg) cr4, options(nomem, nostack, preserves_flags));
+
+    core::arch::x86_64::_xsetbv(0, mask);
+    let xcr0 = core::arch::x86_64::_xgetbv(0);
+    let verified = CpuInfo::probe();
+    if !verified.has_osxsave || xcr0 & mask != mask {
+        crate::serial_write(b"[XSAVE] XCR0 verification failed; fallback=FXSAVE64\n");
+        crate::fpu::disable_xsave();
+        return 0;
+    }
+
+    crate::fpu::enable_xsave(mask);
+    crate::serial_write(if mask == XSAVE_MASK_X87_SSE_AVX {
+        b"[XSAVE] active mask=0x0000000000000007 xcr0=verified avx="
+    } else {
+        b"[XSAVE] active mask=0x0000000000000003 xcr0=verified backend="
+    });
+    crate::serial_write(if info.has_avx2 {
+        b"avx2\n"
+    } else if info.has_avx {
+        b"avx\n"
+    } else {
+        b"sse2\n"
+    });
+    mask
 }
 
 #[inline]

@@ -36,7 +36,7 @@ Jinn addresses these foundational bottlenecks cleanly from bare metal while pres
 * **Minimalist Microkernel Architecture:** Jinn's Ring 0 kernel limits privileges to preemptive SMP per-CPU thread scheduling (`Zero-Idle` event-driven `HLT` gating), 4-level x86_64 PML4 `W^X` paging, `IrqSafeSpinLock` synchronization, unconditional PIC 8259A EOI signaling, and static `.bss` IPC mailboxes.
 * **Complete Ring 3 Driver & Service Isolation:** Hardware drivers (PS/2, ATA/IDE, PCI, Intel E1000, VirtIO-Net), VFS layers (FAT32/Ext2 with `.TMP -> .BAK` transactional safety), the 3-layer DNS resolver + `HotRouteTable`, and the **TLS 1.3** (RFC 8446) / browser stack execute as unprivileged Ring 3 processes.
 * **Aladdin & `AladdinSharedRings`:** An out-of-kernel compositor operating via lock-free zero-copy SPSC shared memory rings (`sdk/aladdin-sdk/`), dirty rectangle compositing, and CPU SIMD frosted glass, validated even within **64 MiB physical RAM** constraints on QEMU (`-m 64M`).
-* **JHCS-RS (`jhcs-rs`):** A standalone Rust heterogeneous compute broker (portable across Linux, Windows, and Jinn Ring 3) that evaluates DAG workloads and selects Scalar CPU, SIMD (`AVX2`/`FMA`), or `wgpu` GPU backends using empirical breakeven cost models.
+* **JHCS-RS (`jhcs-rs`):** A standalone Rust heterogeneous compute broker. On host platforms (`std` on Linux and Windows), it evaluates DAG workloads and selects Scalar CPU, SIMD (`AVX2`/`FMA`), or `wgpu` GPU backends using breakeven cost models calibrated on a single Windows host (`NVIDIA GeForce GTX 1650`). On Jinn OS Ring 3 (`#![no_std]`), it currently dispatches Scalar CPU and `SSE2` SIMD (pending kernel `XSAVE`/`IMP-06` for `AVX2`), without `wgpu`.
 
 ---
 

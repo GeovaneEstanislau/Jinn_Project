@@ -1,0 +1,33 @@
+ M ../../jinn.iso
+ M ../../src/drivers/block.rs
+ M ../../src/drivers/ide.rs
+ M ../../src/syscall.rs
+ M ../../src/vfs/fat32.rs
+ M ../../web/artigos/jinn-continuity-architecture-investigation.html
+?? ../../Aladdin/
+?? ../../JINN_KERNEL_001.md
+?? ../../JINN_PRIVACY_001.md
+?? ../../Jinn-JHCS-Publication/
+?? ../../Jinn-browser-google-fix/
+?? ../../Jinn-browser-persistence/
+?? ../../Jinn-entity-seo/
+?? ../../Jinn-fix-aladdin-ci/
+?? ../../Jinn-obs-crates/
+?? ../../Jinn-syndication/
+?? ../../build_gnu.bat
+?? ../../build_kernel.bat
+?? ../../build_kernel_lld.bat
+?? ../../docs/JINN-IMPLEMENTATION-001.md
+?? ../
+?? ../../jhcs-rs-crates-prep/
+?? ../../jhcs-rs-edge-mcu/
+?? ../../jhcs-rs-publish-check/
+?? ../../jhcs-rs-simd-integration/
+?? ../../jhcs-rs/
+?? ../../rustup_fix.bat
+?? ../../rustup_install.bat
+?? ../../rustup_retry.bat
+?? ../../src_files.txt
+?? ../../web/assets/jinn-os-campaign-1200x1200.png
+?? ../../web/assets/jinn-os-campaign-1200x628.png
+?? ../../web/privacy.js

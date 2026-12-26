@@ -198,6 +198,9 @@ impl DnsCacheTable {
                 if entry.expires_at_tick == 0 || current_tick < entry.expires_at_tick {
                     entry.hits = entry.hits.saturating_add(1);
                     entry.last_used_tick = current_tick;
+                    if entry.ttl_secs > 0 {
+                        entry.expires_at_tick = current_tick.saturating_add((entry.ttl_secs as u64).saturating_mul(100));
+                    }
                     return Some(entry.ipv4);
                 }
                 return None;
@@ -1704,6 +1707,7 @@ pub fn resolve(name: &str) -> Result<[u8; 4], DnsResolveError> {
     let start_tick = crate::timer::ticks();
     let mut last_tx = start_tick;
     let mut stage = 0u8;
+    let mut dns_retries = 0u32;
 
     while crate::timer::ticks().saturating_sub(start_tick) < 200 {
         crate::net::poll_if_needed();
@@ -1728,6 +1732,7 @@ pub fn resolve(name: &str) -> Result<[u8; 4], DnsResolveError> {
                     );
                     save_dns_cache_to_vfs();
                     log_dns_resolved(name, ip);
+                    log_net_resilience(dns_retries);
                     return Ok(ip);
                 }
                 DnsQueryStatus::NxDomain => {
@@ -1773,20 +1778,24 @@ pub fn resolve(name: &str) -> Result<[u8; 4], DnsResolveError> {
 
         let elapsed = crate::timer::ticks().saturating_sub(start_tick);
         let since_last = crate::timer::ticks().saturating_sub(last_tx);
+        let retry_backoff = if dns_retries == 0 { 15 } else { 40 }; // 150 ms -> 400 ms backoff exponencial curto
 
-        if elapsed >= 40 && stage < 2 {
+        if elapsed >= 55 && stage < 2 {
             stage = 2;
+            dns_retries = dns_retries.saturating_add(1);
             last_tx = crate::timer::ticks();
             log_dns_switch("fallback", fallback);
             unsafe { PENDING_DNS_TABLE.set_target_server(tx_id, fallback); }
             let _ = send_query_to(name, tx_id, Some(fallback));
-        } else if elapsed >= 20 && stage < 1 {
+        } else if elapsed >= 15 && stage < 1 {
             stage = 1;
+            dns_retries = dns_retries.saturating_add(1);
             last_tx = crate::timer::ticks();
             log_dns_switch("secundario", secondary);
             unsafe { PENDING_DNS_TABLE.set_target_server(tx_id, secondary); }
             let _ = send_query_to(name, tx_id, Some(secondary));
-        } else if since_last >= 15 {
+        } else if since_last >= retry_backoff && dns_retries < 2 {
+            dns_retries = dns_retries.saturating_add(1);
             last_tx = crate::timer::ticks();
             let target_server = match stage {
                 0 => primary,
@@ -1797,14 +1806,16 @@ pub fn resolve(name: &str) -> Result<[u8; 4], DnsResolveError> {
             let _ = send_query_to(name, tx_id, Some(target_server));
         }
         let next_stage = if stage == 0 {
-            20u64.saturating_sub(elapsed).max(1)
+            15u64.saturating_sub(elapsed).max(1)
         } else if stage == 1 {
-            40u64.saturating_sub(elapsed).max(1)
+            55u64.saturating_sub(elapsed).max(1)
         } else {
-            15u64.saturating_sub(since_last).max(1)
+            retry_backoff.saturating_sub(since_last).max(1)
         };
         crate::net::wait_for_rx_or_tick(next_stage.min(10));
     }
+
+    log_net_resilience(dns_retries);
 
     unsafe {
         PENDING_QUERY = None;
@@ -2052,4 +2063,45 @@ pub fn run_dns_selftests() -> (usize, usize) {
     }
 
     (passed, total)
+}
+
+/// Registra telemetria `[NET-RESILIENCE] nic=<e1000|virtio> gw_mac_resolved=<bool> dns_retries=<N>`.
+pub fn log_net_resilience(dns_retries: u32) {
+    let nic_str = crate::drivers::net::active_nic_name();
+    let nic_label: &[u8] = if nic_str.contains("VirtIO") {
+        b"virtio"
+    } else if nic_str.contains("82540") || nic_str.contains("e1000") {
+        b"e1000"
+    } else if nic_str.contains("PCnet") {
+        b"pcnet"
+    } else {
+        b"none"
+    };
+    let gw_ip = unsafe {
+        let g = crate::net::dhcp::DHCP_CLIENT.gateway;
+        if g != [0, 0, 0, 0] { g } else { [10, 0, 2, 2] }
+    };
+    // SAFETY: Leitura pontual do cache ARP estático após inicialização do driver de rede.
+    let gw_resolved = unsafe { crate::net::arp::ARP_CACHE.lookup_confirmed(gw_ip).is_some() };
+
+    crate::serial_write(b"[NET-RESILIENCE] nic=");
+    crate::serial_write(nic_label);
+    crate::serial_write(b" gw_mac_resolved=");
+    crate::serial_write(if gw_resolved { b"true" } else { b"false" });
+    crate::serial_write(b" dns_retries=");
+    let mut num = [0u8; 12];
+    let mut idx = num.len();
+    let mut v = dns_retries;
+    if v == 0 {
+        idx -= 1;
+        num[idx] = b'0';
+    } else {
+        while v > 0 && idx > 0 {
+            idx -= 1;
+            num[idx] = b'0' + (v % 10) as u8;
+            v /= 10;
+        }
+    }
+    crate::serial_write(&num[idx..]);
+    crate::serial_write(b"\n");
 }

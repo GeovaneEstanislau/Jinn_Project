@@ -18,7 +18,7 @@ pub const FLAG_STALE_ALLOWED: u8 = 1 << 2;
 pub const MIN_HOT_TTL_SECS: u32 = 120;
 pub const MAX_HOT_TTL_SECS: u32 = 86_400;
 
-pub const HOT_ROUTES_DB_PATH: &str = "/disk/hot_routes.db";
+pub const HOT_ROUTES_DB_PATH: &str = "/disk/system/hot_routes.db";
 const HOT_DB_MAGIC: [u8; 8] = *b"JHRTE1\0\0";
 const HOT_DB_VERSION: u32 = 1;
 // Record layout: len(1) + host(96) + dst_ip(4) + nh_ip(4) + nh_mac(6) + hits(4) + rtt(4) + exp_unix(8) + rem_secs(8) + flags(1) = 136 bytes
@@ -918,25 +918,17 @@ pub fn save_hot_routes_to_vfs() {
     out[pos..pos + 8].copy_from_slice(&csum.to_le_bytes());
     pos += 8;
 
-    let _ = crate::vfs::create(HOT_ROUTES_DB_PATH);
-    if let Ok(handle) = crate::vfs::open(HOT_ROUTES_DB_PATH, crate::vfs::O_WRONLY | crate::vfs::O_TRUNC) {
-        let _ = crate::vfs::write(HOT_ROUTES_DB_PATH, handle, 0, &out[..pos]);
-        let _ = crate::vfs::close(HOT_ROUTES_DB_PATH, handle);
-        let _ = crate::vfs::sync_all();
-    }
+    let _ = crate::vfs::atomic::atomic_write_with_crc32(HOT_ROUTES_DB_PATH, &out[..pos]);
 }
 
-/// Carrega `/disk/hot_routes.db` na inicialização, restaurando hits, RTT, IPv4, MAC e TTL válidos.
+/// Carrega `/disk/system/hot_routes.db` na inicialização com recuperação `.bak` via CRC32.
 pub fn load_hot_routes_from_vfs() -> bool {
     let _io_guard = HotIoGuard::acquire();
     let buf = unsafe { &mut *core::ptr::addr_of_mut!(HOT_ROUTES_IO_BUF) };
     let mut read_len = 0usize;
 
-    if let Ok(handle) = crate::vfs::open(HOT_ROUTES_DB_PATH, crate::vfs::O_RDONLY) {
-        if let Ok(n) = crate::vfs::read(HOT_ROUTES_DB_PATH, handle, 0, buf) {
-            read_len = n;
-        }
-        let _ = crate::vfs::close(HOT_ROUTES_DB_PATH, handle);
+    if let Ok(n) = crate::vfs::atomic::atomic_read_with_recovery(HOT_ROUTES_DB_PATH, buf) {
+        read_len = n;
     }
 
     if read_len < 24 || &buf[0..8] != &HOT_DB_MAGIC {

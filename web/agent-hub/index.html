@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jinn AI Agent Hub — Extensão Local-First para VS Code</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .agent-hub-hero { background: linear-gradient(135deg, #0d1117 0%, #161b22 100%); padding: 60px 20px; border-bottom: 1px solid #30363d; text-align: center; }
+        .agent-hub-container { max-width: 900px; margin: 0 auto; padding: 40px 20px; font-family: var(--vscode-font-family, sans-serif); color: #c9d1d9; line-height: 1.6; }
+        .badge { display: inline-block; background: #238636; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: bold; margin-bottom: 15px; }
+        .card-feature { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .card-feature h3 { color: #58a6ff; margin-top: 0; }
+        .cta-buttons { display: flex; gap: 15px; justify-content: center; margin: 30px 0; flex-wrap: wrap; }
+        .btn { background: #238636; color: #fff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold; transition: background 0.2s; }
+        .btn:hover { background: #2ea043; }
+        .btn-secondary { background: #21262d; border: 1px solid #30363d; color: #c9d1d9; }
+        .btn-secondary:hover { background: #30363d; }
+    </style>
+</head>
+<body>
+    <header class="agent-hub-hero">
+        <span class="badge">Public Preview (v0.1.0) • Licença GPL-3.0-or-later</span>
+        <h1>Jinn AI Agent Hub</h1>
+        <p style="font-size: 1.2em; color: #8b949e; max-width: 700px; margin: 10px auto;">
+            Um agente de engenharia local-first, zero-idle e com edição cirúrgica de código, integrado nativamente ao ecossistema Jinn OS e empacotado para o VS Code.
+        </p>
+        <div class="cta-buttons">
+            <a href="https://github.com/GeovaneEstanislau/Jinn_Project/tree/main/extensions/jinn-ai-agent-hub" class="btn btn-secondary" target="_blank">Repositório no GitHub</a>
+            <a href="https://marketplace.visualstudio.com/items?itemName=jinn-os.jinn-ai-agent-hub" class="btn" target="_blank">Visual Studio Marketplace</a>
+        </div>
+    </header>
+
+    <main class="agent-hub-container">
+        <section>
+            <h2>Por que o Jinn AI Agent Hub faz parte do Repositório Main do Jinn OS?</h2>
+            <p>
+                O <strong>Jinn AI Agent Hub</strong> nasceu da mesma filosofia de engenharia do nosso microkernel x86_64: <strong>zero desperdício e controle determinístico</strong>. Embora o núcleo do sistema operacional seja escrito em Rust, a extensão para o VS Code foi pensada exclusivamente para se integrar ao fluxo de desenvolvimento do ecossistema, permitindo orquestrar múltiplos provedores de IA (Ollama local, OpenAI, Anthropic Claude, Google Gemini) diretamente na máquina do desenvolvedor.
+            </p>
+            <p>
+                Optamos por mantê-lo integrado ao repositório principal (`main`) para garantir auditoria pública total, compartilhamento de padrões de confiabilidade e transparência radical sob a licença livre <strong>GPL-3.0-or-later</strong>.
+            </p>
+        </section>
+
+        <section>
+            <h2>Pilares Arquiteturais</h2>
+
+            <div class="card-feature">
+                <h3>1. Filosofia Zero-Idle</h3>
+                <p>Nenhum processo roda em background enquanto a sidebar estiver ociosa. Sem polling de rede, sem temporizadores periódicos (`setInterval`) e com pausa automática de renderização quando a Webview estiver oculta.</p>
+            </div>
+
+            <div class="card-feature">
+                <h3>2. Edição Cirúrgica de Código (Estilo Cline)</h3>
+                <p>O agente utiliza a ferramenta <code>replace_in_file</code> com blocos exatos <code>SEARCH -&gt; REPLACE</code>. Esqueça reescritas destrutivas de arquivos inteiros que gastam tokens à toa e apagam lógica fora do escopo.</p>
+            </div>
+
+            <div class="card-feature">
+                <h3>3. Aprovação Humana e Diffs Nativos</h3>
+                <p>Nenhuma mutação em disco ou comando de terminal ocorre sem aprovação explícita. O orquestrador gera um diff virtual (<code>jinn-diff:</code>) para auditoria linha a linha antes da gravação.</p>
+            </div>
+
+            <div class="card-feature">
+                <h3>4. Roteamento Multi-Provedor com Fallback Automático</h3>
+                <p>Suporte nativo a Ollama Local (sem chave obrigatória em <code>http://127.0.0.1:11434/v1</code>), OpenAI, OpenRouter, Groq, Anthropic Claude e Google Gemini, com retry exponencial para erros 429 e fallback ordenado.</p>
+            </div>
+        </section>
+
+        <section style="text-align: center; margin-top: 50px; border-top: 1px solid #30363d; padding-top: 30px;">
+            <p><a href="../index.html" style="color: #58a6ff; text-decoration: none;">← Voltar à página inicial do Jinn OS</a></p>
+        </section>
+    </main>
+</body>
+</html>

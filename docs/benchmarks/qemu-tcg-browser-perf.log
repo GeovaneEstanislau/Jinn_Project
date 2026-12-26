@@ -1,0 +1,301 @@
+JINN
+VGA writer
+VGA clear
+VGA ready
+================================================================================
+  Jinn Microkernel v0.0.3-alpha-userspace
+================================================================================
+[+] GDT e TSS (Ring 3 Ready)...GDT start
+GDT done
+ OK
+[+] IDT (48 vetores)...IDT start
+IDT done
+ OK
+[+] PIC legado + PIT Timer (100Hz)... OK
+[+] RTC / CMOS Clock & UNIX Timestamp... OK
+[+] PS/2 Keyboard (IRQ 1)... OK
+[+] PS/2 Mouse (IRQ 12)...[PS2-MOUSE] Init ACK 0xF6: Y
+[PS2-MOUSE] Init ACK 0xF4: Y
+ OK
+[+] Barramento PCI...[audio] Inicializando subsistema de audio e isolamento de falhas...
+[audio] Nenhum dispositivo PCI de audio detectado (Modo Silencioso).
+ OK
+    Dispositivos PCI   : 6 encontrados
+[+] IDE / ATA Controller e Cache LRU... OK
+[+] Alocador Fisico... OK
+    Memoria Utilizavel : 486.3 MB
+[+] Kernel Heap (4 MiB inicial / 128 MiB dinamico)... OK
+[+] Criptografia & Entropia (CSPRNG)... OK (Jitter Pool ChaCha20 DRBG)
+[+] Hardware Profiler & Resource Manager (JAHA 1.0)... OK (COMPACT)
+    Perfil Ativo       : Perfil B - Jinn Compact (512 MB)
+    Modo Sistema       : Aladdin (Desktop OS)
+[+] VFS + ramfs /dev... OK
+    Auto-montado FAT32 em /disk (Drive 0, LBA 2048)
+    Auto-montado Ext2 em /ext2 (Drive 0, LBA 65536)
+[+] VFS Block Cache LRU (32 KiB)... OK (10/10 aprovados)
+[+] Permiss��es POSIX DAC & Flags VFS... OK (10/10 aprovados)
+[+] FAT32 mkdir & Gravacao Persistente... OK (5/5 aprovados)
+[+] Ext2 escrita bloqueada por padrão... OK
+[+] IPC... OK
+[+] JDA Engine & IoRing (Dataflow Architecture)... OK (3/3 aprovados)
+[+] Pilha de Rede & Firewall JinnWall...[NET-IRQ] Registered PCI IRQ 11
+[NET-INIT] Driver ativo detectado: Intel 82540EM (MAC 52:54:00:12:34:56)
+[NET-FASTROUTE] Sementes iniciais configuradas (PINNED_SEED x8)
+ OK (Intel e1000 ativo)
+[+] Unified Device Manager (L1)... OK (9 dispositivos ativos)
+[+] Driver Manager & User-Space Drivers (Etapa 1)...[DRIVER-MGR] Processo de driver encerrou; fallback Ring 0 restaurado
+[DRIVER-MGR] Processo de driver encerrou; fallback Ring 0 restaurado
+ OK (12/12 aprovados)
+[+] Driver Supervisor & Fault Isolation (JAHA 1.0)... OK (5/5 aprovados)
+[+] Testes de Seguranca do ELF Loader... OK (16/16 aprovados)
+[+] Validacao de Memoria e Syscalls EFAULT... OK (NULL, Kernel-Space e Unmapped rejeitados)
+[+] Testes RFC 1035 e Cache DNS... OK (16/16 aprovados)
+[+] Testes Fast-Path HotRouteTable... OK (10/10 aprovados)
+[+] Testes de Politicas e SPI JinnWall... OK (13/13 aprovados)
+[+] Testes RFC 793 e Protocolo TCP... OK (13/13 aprovados)
+[+] TLS 1.3 Key Schedule & AEAD (RFC 8446/8439)... OK (HKDF/Transcript/AEAD)
+[TLS13] Key Schedule & ChaCha20-Poly1305 AEAD: OK
+[+] Kernel DMA Manager (KDM Fases 1, 2 e 3)... OK (23/23 aprovados)
+[KDM] Fases 1, 2 e 3 Selftests: OK (23/23 aprovados)
+[+] Subsistema Grafico (Limine Framebuffer)... OK (1024x768x32 bpp)
+[+] Auditoria JAHA 1.2 (Reconciliacao de Memoria)...[JAHA-AUDIT-MEM] Total: 13156410368 bytes | Usable: 255090688 bytes | Kernel: 21181235 bytes | Services: 4194304 bytes | Compositor: 4299161 bytes | Free: 225415988 bytes | Discrepancy: 0 bytes
+[JAHA-AUDIT-MEM] Status: INVARIANT PASSED (0 bytes discrepancy)
+ OK (0 bytes discrepancia)
+[+] Multiprocessamento Simetrico (SMP)...[APIC-CAL] one_shot=1 pit_irq0_masked=1 cal=PIT_CH2 lapic_ticks_ms=62376 tsc_ticks_ms=3595176
+[SMP] AP CPU [SMP] AP CPU 2[SMP1] AP CPU 3 online (LAPIC  onl3ine (LAPIC 1)
+ online (LAPIC 2)
+ )
+OK (4 nucleos ativos)
+[+] Escalonador e Processos...
+    Modulos Limine: 5
+[MAIN] aladdin[U3] spawned successfully with PID: 2
+    Processo Ring 3 criado: PID 2 (Aladdin Desktop Display Server)
+    Modo Desktop Aladdin: Inicializacao e supervisao via launch_ring3_desktop.
+[aladdin-server] Inicializando servidor grafico Ring 3...[aladdin-server] Inicializando servidor grafico Ring 3...
+
+[aladdin-server] Heap disponivel: [aladdin-server] Heap disponivel: 1616 MiB MiB
+
+[GUI] Servidor Grafico Ring 3 registrado com sucesso! GRAPHICS_SERVER_PID ativo.
+[GUI] AladdinSharedRings registrado com sucesso (SPSC Zero-Copy Ativo)!
+[aladdin-server] [RINGS] AladdinSharedRings registrado com sucesso!
+[aladdin-server] Heap usado apos backbuffer: 3072 KiB / 16384 KiB total
+    Processo Ring 3 criado: PID[jhcs-daemon] ==================================================
+3[jhcs-daemon] Jinn Heterogeneous Compute Service (JHCS) Daemon (JHCS Compute Daemon)
+
+[jhcs-daemon] PID do Daemon Ring 3: 3
+[aladdin-server] [OK] Servidor grafico em execucao![jhcs-daemon] ComputeBroker inicializado com sucesso.
+
+[jhcs-daemon] Politica de Despacho: ZeroGpuOptimized (SIMD / Custo-Zero Ativo)
+[jhcs-daemon] Suporte Vetorial: SSE2 Ativo (128-bit seguro via fxsave64)
+[jhcs-daemon] Modo Zero-Idle Ativado: Aguardando requisicoes IPC...
+[TASK-LIST] SYS_TASK_LIST=100 Selftests: OK (13/13)
+[SHELL] task_entry() iniciado
+[PS-UID-AUDIT] pid=[1+] Inicializando compositor grafico Aladdin Desktop (Ring 3)... uid=
+0 name=[SHELL] Perfil Desktop e GUI disponivel -> Invocando launch_ring3_desktop()
+idle[K-0][GUI] launch_ring3_desktop() chamado
+
+[PS-UID-AUDIT] pid=2 uid=[GUI] Processo Aladdin Ring 3 ativo detectado!
+1000 name=aladdin[U3]
+[GUI] Aguardando execucao do compositor Ring 3 (Zero-Idle wait_on)...
+[PS-UID-AUDIT] pid=3 uid=1000 name=jhcs-daemon[U3]
+[PS-UID-AUDIT] pid=4 uid=0 name=shell[K]
+[PS-UID-AUDIT] pid=61 uid=0 name=idle[K-3]
+[PS-UID-AUDIT] pid=62 uid=0 name=idle[K-2]
+[PS-UID-AUDIT] pid=63 uid=0 name=idle[K-1]
+[PS-UID-AUDIT] OK: todas as tarefas Ring 3 visiveis ao ps.
+ OK
+[SUCCESS] Jinn OS pronto - entregando controle ao Escalonador.
+[NET-ARP] Gateway 10.0.2.2 resolvido para MAC 52:55:0a:00:02:02
+[aladdin-server] execute_command: 'browser'
+[aladdin-server] Invocando SYS_SPAWN_PROCESS para: /disk/browser.elf
+[BROWSER] Iniciando processo...
+
+==================================================================
+  JINN BROWSER 0.5.0 - SESSAO INTERATIVA NATIVA (RING 3)
+==================================================================
+[aladdin-server] SYS_SPAWN_PROCESS retornou: 5
+[BROWSER-MEM] session_bytes=901904 dom_bytes=758864 layout_bytes=101728 css_bytes=8344 window_buf_bytes=216000 frames_used=8520 frames_total=124512
+[BROWSER-STORAGE] Inicializando infraestrutura de persistencia local...
+[BROWSER-STORAGE] Persistencia pronta em /disk/browser/ (cache, cookies, history, bookmark)!
+[BROWSER] Buffer alocado com sucesso (216 KiB BSS Surface)...
+[BROWSER] Carregando /disk/INDEX.HTM...
+[BROWSER] Documento lido com sucesso (812 bytes).
+[BROWSER-LAYOUT] Documento carregado. Linhas=8 Regioes clicaveis=5
+  -> [CLICK-REGION 0] x=27 y=96 w=112 h=12 target=js:action
+  -> [CLICK-REGION 1] x=20 y=94 w=128 h=16 target=js:action
+  -> [CLICK-REGION 2] x=27 y=116 w=128 h=12 target=js:action
+  -> [CLICK-REGION 3] x=20 y=114 w=144 h=16 target=js:action
+  -> [CLICK-REGION 4] x=6 y=154 w=120 h=10 target=about.htm
+[BROWSER] Janela solicitada ao compositor (300x180)...
+[sys_window_create] Janela criada com sucesso no compositor: win_id=01
+[BROWSER] Janela criada com sucesso no Compositor! win_id=1
+[BROWSER-INTERACTION] WINDOW_CREATED win_id=1
+[BROWSER] Primeiro frame renderizado.
+[aladdin-server] Mapeada janela cliente: kernel_win_id=1 -> wm_win_id=7
+[BROWSER-INTERACTION] KEY_DOWN code=47 focused=0
+[BROWSER-INTERACTION] ACTION KeyFocusAddress
+[BROWSER-INTERACTION] KEY_DOWN code=106 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=105 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=110 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=110 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=45 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=111 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=115 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=46 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=100 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=101 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=118 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=46 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=98 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=114 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=10 focused=1
+[BROWSER-INTERACTION] ACTION AddressBar Navigate target=jinn-os.dev.br
+[BROWSER-MEM] session_bytes=901904 dom_bytes=758864 layout_bytes=101728 css_bytes=8344 window_buf_bytes=216000 frames_used=8520 frames_total=124512
+[BROWSER] Requisitando recurso externo: https://jinn-os.dev.br
+[DIAG-FLOW] URL: https://jinn-os.dev.br
+[DIAG-FLOW] DNS: Resolvendo host: jinn-os.dev.br
+[NET-DNS] Resolvendo 'jinn-os.dev.br' via upstream 1.1.1.1...
+[NET-DNS] Timeout/falha no secundario. Chaveando para fallback 10.0.2.3...
+[NET-FASTROUTE] LEARNED 'jinn-os.dev.br' -> 185.199.108.153 (MAC 52:55:0a:00:02:02, hits=1, rtt=590ms)
+[NET-DNS] 'jinn-os.dev.br' resolvido com sucesso para 185.199.108.153
+[DIAG-FLOW] IP: 185.199.108.153:443
+[DIAG-FLOW] TCP: Estabelecendo 3-way handshake com servidor remoto...
+[DIAG-FLOW] TCP: Conexao estabelecida com sucesso!
+[DIAG-FLOW] TLS: Inicializando sessao TLS 1.3 (RFC 8446)...
+[DIAG-FLOW] TLS: Transmitindo ClientHello (X25519 + ChaCha20-Poly1305)...
+[DIAG-FLOW] TLS: Aguardando fluxo de Handshake do servidor...
+[DIAG-FLOW] TLS: ServerHello aceito! Segredos de handshake derivados.
+[DIAG-FLOW] TLS: ChangeCipherSpec recebido (Middlebox compat).
+[DIAG-FLOW] TLS: Finished do servidor autenticado! Enviando Client Finished...
+[DIAG-FLOW] TLS: Handshake TLS 1.3 concluido com sucesso! Canal seguro ativo.
+[DIAG-FLOW] HTTP: Transmitindo requisicao GET...
+[DIAG-FLOW] TLS: Criptografando requisicao HTTP GET via ChaCha20-Poly1305...
+[DIAG-FLOW] HTTP: Requisicao enviada. Aguardando resposta...
+[TLS-HTTP-RX] Recebidos 22592 bytes cifrados (acumulado cifrado: 22592, decifrado: 0)
+[TLS-HTTP-RX] Recebidos 14120 bytes cifrados (acumulado cifrado: 14471, decifrado: 21867)
+[TLS-HTTP-RX] Recebidos 12708 bytes cifrados (acumulado cifrado: 13179, decifrado: 35647)
+[TLS-HTTP-RX] Recebidos 14120 bytes cifrados (acumulado cifrado: 14699, decifrado: 48049)
+[TLS-HTTP-RX] Recebidos 260 bytes cifrados (acumulado cifrado: 959, decifrado: 61829)
+[TLS-HTTP-RX] Alerta TLS cifrado (level=1, desc=0)
+[BROWSER-NET] HTTP Status: 200, Header-Len: 681, Content-Length: 62061
+[BROWSER-NET] Corpo HTTP entregue ao renderizador: 62061 bytes
+[DIAG-FLOW] HTML: Extraindo corpo do documento HTML (bytes=62061)
+[DIAG-FLOW] DOM: Convertendo HTML para arvore de elementos DOM...
+[HTML-INTEGRITY] Validacao de integridade OK: tags HTML detectadas no payload.
+[BROWSER-CSS] Baixando stylesheet remota: https://jinn-os.dev.br/style.css
+[DIAG-FLOW] URL: https://jinn-os.dev.br/style.css
+[DIAG-FLOW] DNS: Resolvendo host: jinn-os.dev.br
+[NET-FASTROUTE] HIT 'jinn-os.dev.br' -> 185.199.108.153 (hits=2)
+[DIAG-FLOW] IP: 185.199.108.153:443
+[DIAG-FLOW] TCP: Estabelecendo 3-way handshake com servidor remoto...
+[DIAG-FLOW] TCP: Conexao estabelecida com sucesso!
+[DIAG-FLOW] TLS: Inicializando sessao TLS 1.3 (RFC 8446)...
+[DIAG-FLOW] TLS: Transmitindo ClientHello (X25519 + ChaCha20-Poly1305)...
+[DIAG-FLOW] TLS: Aguardando fluxo de Handshake do servidor...
+[DIAG-FLOW] TLS: ServerHello aceito! Segredos de handshake derivados.
+[DIAG-FLOW] TLS: ChangeCipherSpec recebido (Middlebox compat).
+[DIAG-FLOW] TLS: Finished do servidor autenticado! Enviando Client Finished...
+[DIAG-FLOW] TLS: Handshake TLS 1.3 concluido com sucesso! Canal seguro ativo.
+[DIAG-FLOW] HTTP: Transmitindo requisicao GET...
+[DIAG-FLOW] TLS: Criptografando requisicao HTTP GET via ChaCha20-Poly1305...
+[DIAG-FLOW] HTTP: Requisicao enviada. Aguardando resposta...
+[TLS-HTTP-RX] Recebidos 11056 bytes cifrados (acumulado cifrado: 11056, decifrado: 0)
+[TLS-HTTP-RX] Alerta TLS cifrado (level=1, desc=0)
+[BROWSER-NET] HTTP Status: 200, Header-Len: 680, Content-Length: 10154
+[BROWSER-NET] Corpo HTTP entregue ao renderizador: 10154 bytes
+[BROWSER-CSS] Stylesheet aplicada via buffer 24 KiB (10154 bytes)
+[BROWSER-LAYOUT] Documento carregado. Linhas=25 Regioes clicaveis=16
+  -> [CLICK-REGION 0] x=6 y=60 w=80 h=88 target=js:action
+  -> [CLICK-REGION 1] x=106 y=60 w=80 h=76 target=js:action
+  -> [CLICK-REGION 2] x=6 y=168 w=80 h=88 target=js:action
+  -> [CLICK-REGION 3] x=106 y=168 w=80 h=88 target=js:action
+  -> [CLICK-REGION 4] x=6 y=276 w=80 h=88 target=js:action
+  -> [CLICK-REGION 5] x=106 y=276 w=80 h=88 target=js:action
+  -> [CLICK-REGION 6] x=24 y=454 w=188 h=66 target=js:action
+  -> [CLICK-REGION 7] x=24 y=530 w=236 h=66 target=js:action
+  -> [CLICK-REGION 8] x=24 y=606 w=228 h=66 target=js:action
+  -> [CLICK-REGION 9] x=24 y=682 w=236 h=66 target=js:action
+  -> [CLICK-REGION 10] x=24 y=758 w=196 h=66 target=js:action
+  -> [CLICK-REGION 11] x=24 y=834 w=236 h=66 target=js:action
+  -> [CLICK-REGION 12] x=24 y=910 w=236 h=66 target=js:action
+  -> [CLICK-REGION 13] x=24 y=986 w=188 h=66 target=js:action
+  -> [CLICK-REGION 14] x=24 y=1062 w=236 h=66 target=js:action
+  -> [CLICK-REGION 15] x=24 y=1138 w=180 h=66 target=https://github.com/GeovaneEstanislau/Jinn_Project
+[BROWSER-IMG] Baixando imagem remota: https://jinn-os.dev.br/valid-rss-rogers.png
+[DIAG-FLOW] URL: https://jinn-os.dev.br/valid-rss-rogers.png
+[DIAG-FLOW] DNS: Resolvendo host: jinn-os.dev.br
+[NET-FASTROUTE] HIT 'jinn-os.dev.br' -> 185.199.108.153 (hits=3)
+[DIAG-FLOW] IP: 185.199.108.153:443
+[DIAG-FLOW] TCP: Estabelecendo 3-way handshake com servidor remoto...
+[DIAG-FLOW] TCP: Conexao estabelecida com sucesso!
+[DIAG-FLOW] TLS: Inicializando sessao TLS 1.3 (RFC 8446)...
+[DIAG-FLOW] TLS: Transmitindo ClientHello (X25519 + ChaCha20-Poly1305)...
+[DIAG-FLOW] TLS: Aguardando fluxo de Handshake do servidor...
+[DIAG-FLOW] TLS: ServerHello aceito! Segredos de handshake derivados.
+[DIAG-FLOW] TLS: ChangeCipherSpec recebido (Middlebox compat).
+[DIAG-FLOW] TLS: Finished do servidor autenticado! Enviando Client Finished...
+[DIAG-FLOW] TLS: Handshake TLS 1.3 concluido com sucesso! Canal seguro ativo.
+[DIAG-FLOW] HTTP: Transmitindo requisicao GET...
+[DIAG-FLOW] TLS: Criptografando requisicao HTTP GET via ChaCha20-Poly1305...
+[DIAG-FLOW] HTTP: Requisicao enviada. Aguardando resposta...
+[TLS-HTTP-RX] Recebidos 687 bytes cifrados (acumulado cifrado: 687, decifrado: 0)
+[TLS-HTTP-RX] Recebidos 2112 bytes cifrados (acumulado cifrado: 2112, decifrado: 665)
+[TLS-HTTP-RX] Alerta TLS cifrado (level=1, desc=0)
+[BROWSER-NET] HTTP Status: 200, Header-Len: 665, Content-Length: 2044
+[BROWSER-NET] Corpo HTTP entregue ao renderizador: 2044 bytes
+[BROWSER-IMG] Imagem armazenada em cache (2044 bytes)
+[DIAG-FLOW] RENDER: Desenhando documento na janela do Aladdin...
+[BROWSER-PERF] url=https://jinn-os.dev.br status=200 cache=cold dns_ms=713 tcp_ms=56 tls_ms=229 ttfb_ms=26 recv_ms=67 parse_ms=75 layout_ms=2 paint_ms=3 total_ms=1650 bytes=62061
+[BROWSER-TRUNC] kind=node_text limit=192 url=https://jinn-os.dev.br
+[BROWSER-MEM] session_bytes=901904 dom_bytes=758864 layout_bytes=101728 css_bytes=8344 window_buf_bytes=216000 frames_used=8520 frames_total=124512
+[DIAG-FLOW] SUCESSO: Pagina externa renderizada com exito na tela!
+[BROWSER-INTERACTION] PAGE_LOADED target=https://jinn-os.dev.br (bytes=62061)
+[BROWSER-INTERACTION] KEY_DOWN code=47 focused=0
+[BROWSER-INTERACTION] ACTION KeyFocusAddress
+[BROWSER-INTERACTION] KEY_DOWN code=101 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=120 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=97 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=109 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=112 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=108 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=101 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=46 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=99 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=111 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=109 focused=1
+[BROWSER-INTERACTION] KEY_DOWN code=10 focused=1
+[BROWSER-INTERACTION] ACTION AddressBar Navigate target=example.com
+[BROWSER-MEM] session_bytes=901904 dom_bytes=758864 layout_bytes=101728 css_bytes=8344 window_buf_bytes=216000 frames_used=8520 frames_total=124512
+[BROWSER] Requisitando recurso externo: https://example.com
+[DIAG-FLOW] URL: https://example.com
+[DIAG-FLOW] DNS: Resolvendo host: example.com
+[NET-DNS] Resolvendo 'example.com' via upstream 1.1.1.1...
+[NET-FASTROUTE] LEARNED 'example.com' -> 104.20.23.154 (MAC 52:55:0a:00:02:02, hits=1, rtt=150ms)
+[NET-DNS] 'example.com' resolvido com sucesso para 104.20.23.154
+[DIAG-FLOW] IP: 104.20.23.154:443
+[DIAG-FLOW] TCP: Estabelecendo 3-way handshake com servidor remoto...
+[DIAG-FLOW] TCP: Conexao estabelecida com sucesso!
+[DIAG-FLOW] TLS: Inicializando sessao TLS 1.3 (RFC 8446)...
+[DIAG-FLOW] TLS: Transmitindo ClientHello (X25519 + ChaCha20-Poly1305)...
+[DIAG-FLOW] TLS: Aguardando fluxo de Handshake do servidor...
+[DIAG-FLOW] TLS: ServerHello aceito! Segredos de handshake derivados.
+[DIAG-FLOW] TLS: ChangeCipherSpec recebido (Middlebox compat).
+[DIAG-FLOW] TLS: Finished do servidor autenticado! Enviando Client Finished...
+[DIAG-FLOW] TLS: Handshake TLS 1.3 concluido com sucesso! Canal seguro ativo.
+[DIAG-FLOW] HTTP: Transmitindo requisicao GET...
+[DIAG-FLOW] TLS: Criptografando requisicao HTTP GET via ChaCha20-Poly1305...
+[DIAG-FLOW] HTTP: Requisicao enviada. Aguardando resposta...
+[TLS-HTTP-RX] Recebidos 996 bytes cifrados (acumulado cifrado: 996, decifrado: 0)
+[TLS-HTTP-RX] Alerta TLS cifrado (level=1, desc=0)
+[BROWSER-NET] HTTP Status: 200, Header-Len: 339, Transfer-Encoding: chunked
+[BROWSER-NET] Decodificando Transfer-Encoding: chunked (raw 589 bytes)...
+[BROWSER-NET] Chunked decodificado: 577 bytes
+[DIAG-FLOW] HTML: Extraindo corpo do documento HTML (bytes=577)
+[DIAG-FLOW] DOM: Convertendo HTML para arvore de elementos DOM...
+[HTML-INTEGRITY] Validacao de integridade OK: tags HTML detectadas no payload.
+[BROWSER-LAYOUT] Documento carregado. Linhas=5 Regioes clicaveis=0
+[DIAG-FLOW] RENDER: Desenhando documento na janela do Aladdin...
+[BROWSER-PERF] url=https://example.com status=200 cache=cold dns_ms=149 tcp_ms=11 tls_ms=443 ttfb_ms=16 recv_ms=2 parse_ms=1 layout_ms=0 paint_ms=2 total_ms=673 bytes=577
+[BROWSER-MEM] session_bytes=901904 dom_bytes=758864 layout_bytes=101728 css_bytes=8344 window_buf_bytes=216000 frames_used=8520 frames_total=124512
+[DIAG-FLOW] SUCESSO: Pagina externa renderizada com exito na tela!
+[BROWSER-INTERACTION] PAGE_LOADED target=https://example.com (bytes=577)

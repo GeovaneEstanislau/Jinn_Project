@@ -191,6 +191,7 @@ pub fn log_gateway_mac(ip: [u8; 4], mac: [u8; 6]) {
             crate::serial_write(&[hex[(b >> 4) as usize], hex[(b & 0x0F) as usize]]);
         }
         crate::serial_write(b"\n");
+        crate::net::dns::log_net_resilience(0);
     }
 }
 

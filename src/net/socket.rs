@@ -329,7 +329,7 @@ pub fn connect_socket(pid: usize, sockfd: usize, remote_ip: [u8; 4], remote_port
             s.tcb.local_seq = (crate::timer::ticks() as u32).wrapping_mul(1000).wrapping_add(local_port as u32);
             s.tcb.last_tx_tick = crate::timer::ticks();
             s.tcb.retransmit_count = 0;
-            s.tcb.rto_ticks = 100; // 1,0s base RTO RFC 6298
+            s.tcb.rto_ticks = 15; // 150 ms 1a retentativa -> 400 ms -> backoff exponencial
         }
     }
 
@@ -401,7 +401,11 @@ pub fn connect_socket(pid: usize, sockfd: usize, remote_ip: [u8; 4], remote_port
                     && now.saturating_sub(s.tcb.last_tx_tick) >= s.tcb.rto_ticks
                 {
                     if s.tcb.retransmit_count < 4 {
-                        s.tcb.rto_ticks = (s.tcb.rto_ticks * 2).min(800);
+                        s.tcb.rto_ticks = if s.tcb.retransmit_count == 0 {
+                            40 // 400 ms na 2a tentativa
+                        } else {
+                            (s.tcb.rto_ticks * 2).min(800)
+                        };
                         crate::net::NET_DIAGNOSTICS.record_tcp_retransmit();
                         s.tcb.retransmit_count += 1;
                         s.tcb.last_tx_tick = now;

@@ -1,0 +1,20 @@
+﻿[+] Barramento PCI...[audio] Inicializando subsistema de audio e isolamento de falhas...
+[+] Hardware Profiler & Resource Manager (JAHA 1.0)... OK (COMPACT)
+[+] VFS + ramfs /dev... OK
+[+] VFS Transacional CRC32 & Recuperacao .bak...[VFS-PERF] op=atomic_write path=/disk/system/selftest_tx.db bytes=36 open_us=11477 write_us=14249 sync_us=1914 rename_us=27194 verify_crc_us=0
+[VFS-PERF] op=atomic_write path=/disk/system/selftest_tx.db bytes=36 open_us=1150 write_us=6815 sync_us=20 rename_us=19121 verify_crc_us=0
+[VFS-PERF] op=atomic_read path=/disk/system/selftest_tx.db bytes=36 open_us=363 write_us=0 sync_us=0 rename_us=0 verify_crc_us=197
+[VFS-RECOVERY] Corrupted state file discarded (invalid CRC32/header): /disk/system/selftest_tx.db
+[VFS-RECOVERY] Restored from valid .bak: /disk/system/selftest_tx.db bytes=20
+[VFS-PERF] op=atomic_recover path=/disk/system/selftest_tx.db bytes=36 open_us=53 write_us=0 sync_us=0 rename_us=0 verify_crc_us=2
+[VFS-SEC] path_traversal_blocked raw=/disk/browser/../private/secret.txt canon=/disk/private/secret.txt
+[+] VFS Block Cache LRU (32 KiB)... OK (10/10 aprovados)
+[+] Permissþþes POSIX DAC & Flags VFS... OK (10/10 aprovados)
+[+] Driver Supervisor & Fault Isolation (JAHA 1.0)... OK (5/5 aprovados)
+[+] Subsistema Grafico (Limine Framebuffer)... OK (1024x768x32 bpp)
+[+] Auditoria JAHA 1.2 (Reconciliacao de Memoria)...[JAHA-AUDIT-MEM] Total: 13156410368 bytes | Usable: 255090688 bytes | Kernel: 21181235 bytes | Services: 4194304 bytes | Compositor: 4299161 bytes | Free: 225415988 bytes | Discrepancy: 0 bytes
+[JAHA-AUDIT-MEM] Status: INVARIANT PASSED (0 bytes discrepancy)
+[+] Multiprocessamento Simetrico (SMP)...[APIC-CAL] one_shot=1 pit_irq0_masked=1 cal=PIT_CH2 lapic_ticks_ms=63488 tsc_ticks_ms=2233360
+[SMP] AP CPU [SMP] AP 2CPU 1 online (LAPIC  O2[SMP] AP CPU 3 online (LAPIC 3)
+[jhcs-daemon] Modo Zero-Idle Ativado: Aguardando requisicoes IPC...
+[GUI] Aguardando execucao do compositor Ring 3 (Zero-Idle wait_on)...

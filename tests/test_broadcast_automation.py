@@ -1,3 +1,6 @@
+import contextlib
+import io
+import json
 import sys
 import tempfile
 import unittest
@@ -5,6 +8,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -12,8 +16,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from check_claims import check_article
 from syndicate_broadcast import (
     PLATFORM_LIMITS,
+    build_devto_payload,
     bluesky_link_facets,
+    dispatch_devto,
     detect_added_articles,
+    extract_article_metadata,
+    extract_canonical_url,
+    format_discord_embed,
+    format_microblog,
+    format_release_notes,
+    format_telegram_message,
     format_broadcast_texts,
     is_announced,
     mark_announced,
@@ -44,6 +56,102 @@ class BroadcastTextTests(unittest.TestCase):
         self.assertEqual(facets[0]["index"]["byteStart"], len(prefix.encode("utf-8")))
         self.assertEqual(facets[0]["index"]["byteEnd"], len(text.encode("utf-8")))
 
+    def test_empty_measurable_gain_is_omitted_from_platform_texts(self):
+        microblog = format_microblog(
+            self.title, "v1", self.summary, "", ["compute-simd"], ["performance-lab"], self.url
+        )
+        telegram = format_telegram_message(
+            self.title, "v1", self.summary, "", ["compute-simd"], self.url
+        )
+        discord = format_discord_embed(
+            self.title, "v1", self.summary, "", ["compute-simd"], self.url, "abc123"
+        )
+        release_notes = format_release_notes(
+            self.title, "v1", self.summary, "", ["compute-simd"], ["performance-lab"],
+            self.url, "abc123"
+        )
+
+        self.assertNotIn("Metricas:", microblog)
+        self.assertNotIn("Ganho Mensurável", telegram)
+        self.assertFalse(any("Ganho Técnico Mensurável" == field["name"] for field in discord["embeds"][0]["fields"]))
+        self.assertNotIn("Ganho Mensurável", release_notes)
+        self.assertNotIn("- \n", release_notes)
+
+    def test_declared_measurable_gain_is_included(self):
+        gain = "0,00% de CPU em repouso"
+        microblog = format_microblog(
+            self.title, "v1", self.summary, gain, ["compute-simd"], ["performance-lab"], self.url
+        )
+        telegram = format_telegram_message(
+            self.title, "v1", self.summary, gain, ["compute-simd"], self.url
+        )
+        discord = format_discord_embed(
+            self.title, "v1", self.summary, gain, ["compute-simd"], self.url, "abc123"
+        )
+
+        self.assertIn(f"Metricas: {gain}", microblog)
+        self.assertIn(f"Ganho Mensurável:</b> {gain}", telegram)
+        self.assertTrue(any(field["name"] == "Ganho Técnico Mensurável" and field["value"] == gain
+                            for field in discord["embeds"][0]["fields"]))
+
+
+class DevtoTests(unittest.TestCase):
+    def test_payload_canonical_markdown_tags_and_dry_run(self):
+        url = "https://jinn-os.dev.br/artigos/teste.html"
+        article_html = (
+            "<html><body><article><h2>Resumo técnico</h2>"
+            "<p>Texto <strong>importante</strong> com "
+            '<a href="https://example.com">referência</a>.</p>'
+            "<script>não incluir</script><ul><li><p>primeiro item</p></li></ul>"
+            "</article></body></html>"
+        )
+        payload = build_devto_payload(
+            "Artigo Jinn", "Resumo breve", url, article_html,
+            ["Rust", "Operating Systems", "Bare Metal", "Systems", "extra"],
+        )
+
+        self.assertEqual(payload["canonical_url"], url)
+        self.assertTrue(payload["published"])
+        self.assertEqual(payload["tags"], ["rust", "operatingsystems", "baremetal", "systems"])
+        self.assertIn("## Resumo técnico", payload["body_markdown"])
+        self.assertIn("**importante**", payload["body_markdown"])
+        self.assertIn("[referência](https://example.com)", payload["body_markdown"])
+        self.assertIn("- primeiro item", payload["body_markdown"])
+        self.assertIn(f"Artigo original: [Jinn Engineering Observatory]({url})", payload["body_markdown"])
+        self.assertNotIn("não incluir", payload["body_markdown"])
+
+        output = io.StringIO()
+        with mock.patch("syndicate_broadcast.http_json_request") as request, contextlib.redirect_stdout(output):
+            dispatch_devto("dummy-key", payload, dry_run=True)
+        request.assert_not_called()
+        self.assertIn(url, output.getvalue())
+        self.assertIn("body_markdown_chars=", output.getvalue())
+
+    def test_dispatch_uses_devto_api_headers_and_nested_article_payload(self):
+        url = "https://jinn-os.dev.br/artigos/teste.html"
+        payload = build_devto_payload("Artigo", "Resumo", url, "<article><p>Texto</p></article>")
+        with mock.patch("syndicate_broadcast.http_json_request", return_value=(True, "201")) as request:
+            self.assertTrue(dispatch_devto("dummy-key", payload))
+
+        api_request = request.call_args.args[0]
+        self.assertEqual(api_request.full_url, "https://dev.to/api/articles")
+        headers = {key.lower(): value for key, value in api_request.headers.items()}
+        self.assertEqual(headers["api-key"], "dummy-key")
+        self.assertEqual(headers["content-type"], "application/json")
+        self.assertIn("user-agent", headers)
+        self.assertEqual(json.loads(api_request.data.decode("utf-8")), {"article": payload})
+
+    def test_missing_devto_key_skips_without_request(self):
+        payload = build_devto_payload(
+            "Artigo", "Resumo", "https://jinn-os.dev.br/artigos/teste.html",
+            "<article><p>Texto</p></article>",
+        )
+        output = io.StringIO()
+        with mock.patch("syndicate_broadcast.http_json_request") as request, contextlib.redirect_stdout(output):
+            self.assertFalse(dispatch_devto("", payload))
+        request.assert_not_called()
+        self.assertIn("[SKIP] DEVTO_API_KEY não configurada.", output.getvalue())
+
 
 class ClaimGateTests(unittest.TestCase):
     def make_article(self, body: str, extra: str = "") -> Path:
@@ -56,11 +164,36 @@ class ClaimGateTests(unittest.TestCase):
 {extra}
 </head><body><article>{body}</article></body></html>""")
         temp.close()
-        return Path(temp.name)
+        path = Path(temp.name)
+        self.addCleanup(path.unlink)
+        return path
 
     def test_passes_without_validation_claim(self):
         article = self.make_article("Implementação em Ring 3.")
         self.assertEqual(check_article(article), [])
+
+    def test_article_metadata_extracts_optional_measurable_gain(self):
+        article = self.make_article(
+            "Implementação em Ring 3.",
+            '<meta name="measurable_gain" content="0.00% CPU idle">',
+        )
+        self.assertEqual(extract_article_metadata(article)["gain"], "0.00% CPU idle")
+
+        article_without_gain = self.make_article("Implementação em Ring 3.")
+        self.assertEqual(extract_article_metadata(article_without_gain)["gain"], "")
+
+    def test_canonical_url_cli_prints_article_url(self):
+        article = self.make_article("Implementação em Ring 3.")
+        script = ROOT / "scripts" / "syndicate_broadcast.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--print-canonical", str(article)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        canonical_url = "https://jinn-os.dev.br/artigos/teste.html"
+        self.assertEqual(result.stdout.strip(), canonical_url)
+        self.assertEqual(extract_canonical_url(article), canonical_url)
 
     def test_rejects_validation_claim_without_evidence(self):
         article = self.make_article("Validado em QEMU.")

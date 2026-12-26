@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps — Jinn OS</title>
-  <meta name="description" content="Resumo técnico dos itens 0 a 3: template de artigos, versão 0.0.3-alpha via Cargo, Ext2 somente leitura por padrão e branch wip para SYS_TASK_LIST.">
+  <title>Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2</title>
+  <meta name="description" content="Diagnostico do autoteste SYS_TASK_LIST, restauracao do CI principal e teste de escrita Ext2 no kernel; novas validacoes QEMU continuam pendentes.">
   <link rel="canonical" href="https://jinn-os.dev.br/artigos/sprint-layout-versao-unica-ps-ext2-jinn-os.html">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — Devlog &amp; Releases" href="https://jinn-os.dev.br/feed.xml">
   <link rel="alternate" type="application/rss+xml" title="Jinn OS — RSS Feed" href="https://jinn-os.dev.br/rss.xml">
@@ -12,25 +12,25 @@
   <!-- Open Graph -->
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://jinn-os.dev.br/artigos/sprint-layout-versao-unica-ps-ext2-jinn-os.html">
-  <meta property="og:title" content="Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps">
-  <meta property="og:description" content="Itens 0, 1 e 3 integrados à main após gate QEMU A-D verde; Item 2 (SYS_TASK_LIST=100) permanece em wip/item2-sys-task-list após falha de boot no CI.">
+  <meta property="og:title" content="Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2">
+  <meta property="og:description" content="O boot chegava ao marcador pronto; a falha estava no autoteste SYS_TASK_LIST. A correcao e o novo teste Ext2 aguardam validacao CI.">
   <meta property="og:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps">
-  <meta name="twitter:description" content="Itens 0, 1 e 3 integrados à main após gate QEMU A-D verde; Item 2 (SYS_TASK_LIST=100) permanece em wip/item2-sys-task-list após falha de boot no CI.">
+  <meta name="twitter:title" content="Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2">
+  <meta name="twitter:description" content="O boot chegava ao marcador pronto; a falha estava no autoteste SYS_TASK_LIST. A correcao e o novo teste Ext2 aguardam validacao CI.">
   <meta name="twitter:image" content="https://jinn-os.dev.br/assets/wallpaper.jpg">
 
   <!-- Artigo Meta (Indexação Google News / RSS / Feed) -->
-  <meta name="article:tag" content="MICROKERNEL, VERSIONAMENTO, EXT2, RING 3, CI/CD">
+  <meta name="article:tag" content="MICROKERNEL, SYS_TASK_LIST, EXT2, QEMU, TESTES">
   <meta name="article:published_time" content="2026-12-03T10:45:00-03:00">
   <meta name="status" content="parcial">
   <meta name="publish" content="true">
-  <meta name="summary_short" content="Itens 0, 1 e 3 verdes no CI e integrados à main; SYS_TASK_LIST=100 e ps em Ring 3 seguem em wip/item2-sys-task-list após falha de boot.">
-  <meta name="evidence" content="docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md,docs/devlog/2026-12-03.md,docs/AUDITORIA_COERENCIA_2026-12.md,web/templates/artigo.html,scripts/check_article_layout.py">
+  <meta name="summary_short" content="Diagnostico de SYS_TASK_LIST e teste real de Ext2 no kernel; build e novos boots QEMU aguardam CI.">
+  <meta name="evidence" content="src/scheduler.rs,src/syscall.rs,src/vfs/ext2.rs,scripts/ci_qemu_boot.py,tests/test_ci_qemu_boot.py,docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md,docs/devlog/2026-12-03.md,docs/AUDITORIA_COERENCIA_2026-12.md">
   <!-- broadcast:
   publish: true
-  summary_short: "Itens 0, 1 e 3 verdes no CI e integrados à main; SYS_TASK_LIST=100 e ps em Ring 3 seguem em wip/item2-sys-task-list após falha de boot."
-  evidence: [docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md, docs/devlog/2026-12-03.md, docs/AUDITORIA_COERENCIA_2026-12.md, web/templates/artigo.html, scripts/check_article_layout.py]
+  summary_short: "Diagnostico de SYS_TASK_LIST e teste real de Ext2 no kernel; build e novos boots QEMU aguardam CI."
+  evidence: [src/scheduler.rs, src/syscall.rs, src/vfs/ext2.rs, scripts/ci_qemu_boot.py, tests/test_ci_qemu_boot.py, docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md, docs/devlog/2026-12-03.md, docs/AUDITORIA_COERENCIA_2026-12.md]
   status: parcial
   -->
 
@@ -68,8 +68,8 @@
     "TechArticle",
     "NewsArticle"
   ],
-  "headline": "Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps",
-  "description": "Resumo técnico dos itens 0 a 3: template de artigos, versão 0.0.3-alpha via Cargo, Ext2 somente leitura por padrão e branch wip para SYS_TASK_LIST.",
+  "headline": "Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2",
+  "description": "Diagnostico do autoteste SYS_TASK_LIST, restauracao do CI principal e teste de escrita Ext2 no kernel; novas validacoes QEMU continuam pendentes.",
   "image": [
     "https://jinn-os.dev.br/assets/wallpaper.jpg"
   ],
@@ -77,7 +77,6 @@
   "dateModified": "2026-12-03T10:45:00-03:00",
   "inLanguage": "pt-BR",
   "articleSection": [
-    "Security Lab",
     "Architecture & RFCs"
   ],
   "author": {
@@ -105,23 +104,11 @@
     },
     {
       "@type": "Thing",
-      "name": "Deterministic Scheduling"
-    },
-    {
-      "@type": "Thing",
-      "name": "Heterogeneous Compute Scheduling"
-    },
-    {
-      "@type": "Thing",
-      "name": "Zero-GPU 2D Compositing"
+      "name": "W^X Memory Enforcement"
     },
     {
       "@type": "Thing",
       "name": "Fault-Tolerant VFS Persistence"
-    },
-    {
-      "@type": "Thing",
-      "name": "W^X Memory Enforcement"
     },
     {
       "@type": "Thing",
@@ -130,32 +117,28 @@
     {
       "@type": "Thing",
       "name": "Supply-Chain Integrity"
+    },
+    {
+      "@type": "Thing",
+      "name": "TLS 1.3 Cryptography"
     }
   ],
   "mentions": [
+    {
+      "@type": "Organization",
+      "name": "Red Hat"
+    },
     {
       "@type": "Thing",
       "name": "Academic Systems Research Labs"
     },
     {
       "@type": "Organization",
-      "name": "Red Hat"
-    },
-    {
-      "@type": "Organization",
-      "name": "AMD"
-    },
-    {
-      "@type": "Organization",
-      "name": "Arm"
-    },
-    {
-      "@type": "Organization",
       "name": "RISC-V International"
     },
     {
-      "@type": "Organization",
-      "name": "Tenstorrent"
+      "@type": "Thing",
+      "name": "Industrial Automation Integrators"
     },
     {
       "@type": "Organization",
@@ -179,10 +162,10 @@
     },
     {
       "@type": "Thing",
-      "name": "Industrial Automation Integrators"
+      "name": "Sovereign Public Infrastructure"
     }
   ],
-  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, VERSIONAMENTO, EXT2, RING 3, CI/CD, Microkernel Architecture, Deterministic Scheduling, Heterogeneous Compute Scheduling, Zero-GPU 2D Compositing, Fault-Tolerant VFS Persistence, Ring 3 Drivers, W^X, Zero-Trust Syscalls, JAHA 1.2, JinnWall SPI"
+  "keywords": "Jinn OS, Microkernel, Rust no_std, x86_64, SYS_TASK_LIST, EXT2, QEMU, TESTES, Microkernel Architecture, W^X Memory Enforcement, Fault-Tolerant VFS Persistence, Ring 3 Driver Isolation, Supply-Chain Integrity, Ring 3 Drivers, W^X, Zero-Trust Syscalls, JAHA 1.2, JinnWall SPI"
 }
   </script>
   <!-- /Jinn Engineering Observatory: Schema.org TechArticle -->
@@ -209,80 +192,91 @@
     <article class="prose prose-invert prose-cyan max-w-none">
       <div class="space-y-3 border-b border-slate-800 pb-6">
         <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
-          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">DEVLOG • CI GATE</span>
-          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">VERSÃO ÚNICA • EXT2 • RING 3</span>
+          <span class="bg-amber-950 border border-amber-800 text-amber-300 px-2.5 py-0.5 rounded-full">DEVLOG &bull; CI GATE</span>
+          <span class="bg-cyan-950 border border-cyan-800 text-cyan-300 px-2.5 py-0.5 rounded-full">SYS_TASK_LIST &bull; EXT2</span>
           <span class="text-slate-500">&bull;</span>
           <time datetime="2026-12-03">3 Dez 2026</time>
         </div>
         <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-          Jinn OS: template padrão, versão canônica, Ext2 read-only e pendência em ps
+          Jinn OS: diagnostico de SYS_TASK_LIST e autoteste real de Ext2
         </h1>
         <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
-          Registro factual da execução dos itens 0 a 3 no Jinn OS: três entregas integradas à main após aprovação em QEMU TCG e uma entrega retida em branch wip para depuração do boot.
+          Registro do diagnostico do boot, da recuperacao do CI principal e dos testes ainda pendentes na branch de trabalho.
         </p>
       </div>
 
-            <div class="bg-slate-900/80 border-l-4 border-amber-500 p-5 rounded-r-lg my-8 text-sm">
-        <div class="font-bold text-amber-300 mb-1">Status desta entrega: Parcial (3 de 4 itens na main)</div>
+      <div class="bg-slate-900/80 border-l-4 border-amber-500 p-5 rounded-r-lg my-8 text-sm">
+        <div class="font-bold text-amber-300 mb-1">Status: Parcial; novas alteracoes aguardam CI</div>
         <p class="text-slate-300 m-0">
-          Os itens 0 (layout e validador de artigos), 1 (versão única <code>0.0.3-alpha</code>) e 3 (Ext2 somente leitura por padrão) passaram no gate QEMU A–D do CI e foram integrados à <code>main</code>. O item 2 (<code>SYS_TASK_LIST = 100</code> e <code>ps</code> em Ring 3) compilou no CI, mas falhou no boot QEMU A–D e permanece isolado na branch <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/tree/wip/item2-sys-task-list"><code>wip/item2-sys-task-list</code></a>.
+          A main foi restaurada em <code>46345e7</code> e os runs <code>47209928796</code> e <code>47209928912</code> passaram. As alteracoes atuais permanecem em <code>wip/item2-sys-task-list</code>; build Rust, boots novos e captura interativa ainda nao foram validados.
         </p>
       </div>
 
       <section class="space-y-4">
-        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
-          1. Finalidade, importância e expectativa
-        </h2>
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">1. Tarefa e importancia</h2>
         <p class="text-slate-300 leading-relaxed">
-          Após a auditoria de coerência documentada em <code>docs/AUDITORIA_COERENCIA_2026-12.md</code>, esta rodada teve quatro metas objetivas: corrigir o layout quebrado do artigo de gate CI e extrair um template único com validador automático (Item 0), unificar a versão canônica do sistema em <code>Cargo.toml</code> (Item 1), expor listagem de tarefas filtrada por UID via <code>SYS_TASK_LIST = 100</code> para o comando <code>ps</code> em Ring 3 (Item 2) e alinhar o comportamento padrão de escrita no driver Ext2 com a documentação (Item 3).
-        </p>
-        <p class="text-slate-300 leading-relaxed">
-          Esperava-se validar cada item em um commit separado no gate QEMU TCG do GitHub Actions (<code>.github/workflows/boot-qemu.yml</code>, cenários A–D) antes de integrar na <code>main</code> por fast-forward.
+          A tarefa corrige o diagnostico do teste de <code>SYS_TASK_LIST = 100</code>, que lista tarefas visiveis ao comando <code>ps</code> em Ring 3, e acrescenta uma verificacao executada pelo kernel de que a escrita em Ext2 continua bloqueada por padrao. Isso ajuda a distinguir falhas do proprio boot de falhas de um autoteste e a verificar o driver real, em vez de depender apenas de um modelo host.
         </p>
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
-          2. Como foi feito
-        </h2>
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">2. Expectativa</h2>
+        <p class="text-slate-300 leading-relaxed">
+          Esperava-se obter casos de autoteste individualmente diagnosticaveis, comprovar a recusa de escrita no Ext2 montado, exercitar <code>ps</code> pelo monitor do QEMU e manter os cenarios de boot e os checks host verdes. A integracao na <code>main</code> depende do CI sobre o commit exato.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">3. Como foi feito</h2>
         <ul class="text-slate-300 space-y-2 list-disc list-inside">
-          <li><strong>Item 0 (<code>c6efc19</code>):</strong> extraído o template <code>web/templates/artigo.html</code> e a função <code>render_article_from_template</code> em <code>web/build_feed.py</code>; reconstruído <code>web/artigos/gate-ci-qemu-boot-jinn-os.html</code> no lugar; criado <code>scripts/check_article_layout.py</code> e integrado aos workflows de boot e broadcast.</li>
-          <li><strong>Item 1 (<code>d7f814a</code>):</strong> alterada a versão em <code>Cargo.toml</code> para <code>0.0.3-alpha</code>; <code>src/main.rs</code> e <code>src/shell.rs</code> passaram a consumir <code>env!("CARGO_PKG_VERSION")</code> junto à constante separada <code>KERNEL_CODENAME = "userspace"</code>.</li>
-          <li><strong>Item 2 (<code>23a2835</code> em <code>wip/item2-sys-task-list</code>):</strong> adicionada <code>SYS_TASK_LIST = 100</code> em <code>src/syscall.rs</code> e <code>src/scheduler.rs</code> com struct <code>TaskInfoUser</code> (<code>#[repr(C)]</code>, 48 bytes), coleta sob <code>SCHED_LOCK</code> antes de <code>copy_to_user</code>, validação prévia de ponteiros e filtro por UID; comando <code>ps [offset]</code> adicionado ao host Ring 3 em <code>apps/aladdin-server/src/main.rs</code>.</li>
-          <li><strong>Item 3 (<code>b8012d1</code>):</strong> verificada ausência de dependência em tempo de execução para escrita em <code>/ext2/</code> (<code>keystore</code>, navegador e <code>jhcs</code> não escrevem em Ext2); adicionada trava <code>write_enabled: false</code> por padrão em <code>src/vfs/ext2.rs</code> com opt-in explícito via <code>set_write_enabled(true)</code> e atualização de <code>README.md</code>, <code>README.en.md</code> e <code>docs/JINN_STORAGE_AUDIT_REPORT.md</code>.</li>
+          <li>O autoteste de <code>SYS_TASK_LIST</code> usa buffers separados para UID 1000, UID 2000 e root, mostra total aprovado e informa caso, esperado e obtido quando falha.</li>
+          <li>Foi revisada estaticamente a syscall: copia fora de <code>SCHED_LOCK</code>, validacao previa dos buffers, registro zerado com tamanho fixo, filtro UID antes do offset, UID corrente, teto de capacidade, <code>checked_mul</code> e documentacao.</li>
+          <li>O autoteste Ext2 le <code>/ext2/SERVER.TXT</code>, tenta escrever enquanto o FS informa read-only e compara o conteudo antes/depois. O gate agora exige o marcador nos cenarios com disco.</li>
+          <li>O cenario B envia <code>ps</code> pelo monitor e guarda screenshot; o log serial, a imagem e o JSON sao anexados como evidencia. A captura ainda precisa ser inspecionada.</li>
         </ul>
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
-          3. O que aconteceu (medido) e onde deu errado
-        </h2>
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">4. O que aconteceu</h2>
         <ul class="text-slate-300 space-y-2 list-disc list-inside">
-          <li><strong>Item 0:</strong> <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47110117051">Run 47110117051</a> aprovado em todos os cenários; <code>check_article_layout.py --all</code> identificou 9 artigos legados anteriores fora do padrão completo.</li>
-          <li><strong>Item 1:</strong> <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47110843494">Run 47110843494</a> aprovado nos cenários A (512 MiB sem disco), B (512 MiB com disco), C (128 MiB com disco) e D (64 MiB com disco).</li>
-          <li><strong>Item 3:</strong> <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47117477836">Run 47117477836</a> aprovado nos cenários A–D com escrita Ext2 desabilitada por padrão.</li>
-          <li><strong>Onde deu errado (Item 2):</strong> nos runs <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47112327659">47112327659</a>, <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47113082868">47113082868</a>, <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47114293904">47114293904</a> e <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47115684402">47115684402</a>, o build compilou com sucesso, porém o passo <code>Run boot scenario</code> falhou nos cenários A–D entre 40 s e 54 s. Como os logs detalhados do runner exigem autenticação (<code>HTTP 403</code>), a linha exata da falha no serial permanece pendente de inspeção e a branch não foi mesclada na <code>main</code>.</li>
+          <li>O diagnostico fornecido para o run <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47115684402">47115684402</a> indica que os cenarios A-D chegaram ao marcador de boot pronto, mas o serial registrou <code>[TASK-LIST] SYS_TASK_LIST=100 Selftests: FALHA</code>.</li>
+          <li>A main ficou vermelha apos <code>fa43bda</code>: o run <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47122821036">47122821036</a> apontou E0609 em <code>SimulatedFat32</code> e pulou a etapa da ISO. <code>ed6029f</code> removeu a alteracao incompleta e <code>46345e7</code> reativou os checks nas branches WIP.</li>
+          <li>Na main corrigida, CI <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47209928796">47209928796</a> e QEMU <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/actions/runs/47209928912">47209928912</a> passaram; o run QEMU validou A-D.</li>
+          <li>Nesta continuacao, os testes Python locais passaram <code>6/6</code> e <code>py_compile</code> passou. Cargo/Rust nao estao instalados neste Windows; os novos testes do kernel e o boot QEMU ainda nao rodaram.</li>
         </ul>
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
-          4. Onde pode dar certo e limitações
-        </h2>
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">5. Falha e causa provavel</h2>
         <p class="text-slate-300 leading-relaxed">
-          A separação por branches <code>wip/*</code> com gate bloqueante impediu que uma regressão de boot no Item 2 entrasse na <code>main</code>, mantendo estáveis o template único, a versão derivada do <code>Cargo.toml</code> e o modo somente leitura padrão do Ext2. Todas as validações ocorreram em QEMU TCG; não houve execução em hardware real nem com aceleração KVM.
+          A causa provavel do resultado falso do autoteste e a reutilizacao de uma pagina de saida: chamadas sucessivas para UID 2000 e root sobrescreviam a pagina consultada depois para validar UID 1000. E uma hipotese baseada na leitura do codigo; a nova execucao deve confirmar. A revisao estatica das oito condicoes da syscall nao encontrou defeito real nela, mas isso nao equivale a prova dinamica.
+        </p>
+        <p class="text-slate-300 leading-relaxed">
+          Os testes host <code>SimulatedExt2</code> exercitam um modelo, nao <code>src/vfs/ext2.rs</code>. O novo autoteste no kernel ainda precisa confirmar a recusa e a preservacao dos bytes no sistema real montado.
         </p>
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">
-          5. Quem pode se beneficiar e como participar
-        </h2>
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">6. Proximos passos e limites</h2>
         <p class="text-slate-300 leading-relaxed">
-          Pessoas que mantêm microkernels, sistemas embarcados com imagens dual-partition FAT32/Ext2 e pipelines de documentação técnica podem reutilizar a separação entre validação de layout/claims em CI e o padrão de opt-in explícito para escrita experimental em sistemas de arquivos sem journaling.
+          Proximos passos: publicar a branch WIP, aguardar os checks host e os cenarios A-D, baixar os logs e screenshots, verificar o resultado visual do comando <code>ps</code> e atualizar este registro com os resultados medidos. Ainda nao houve validacao em hardware real nem com KVM; nenhum orcamento de memoria foi medido nesta continuacao.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">7. Quem pode se beneficiar</h2>
+        <p class="text-slate-300 leading-relaxed">
+          Desenvolvedores de kernels, mantenedores de sistemas de arquivos e pessoas que criam gates de boot podem usar os casos como referencia para separar falhas de autoteste, verificar isolamento por UID e exercitar o driver Ext2 em vez de somente uma simulacao.
+        </p>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="text-2xl font-bold text-white border-b border-slate-800 pb-2 mt-10 mb-4">8. Como participar e reproduzir</h2>
+        <p class="text-slate-300 leading-relaxed">
+          Os arquivos relevantes sao <code>src/scheduler.rs</code>, <code>src/syscall.rs</code>, <code>src/vfs/ext2.rs</code>, <code>scripts/ci_qemu_boot.py</code> e <code>tests/test_ci_qemu_boot.py</code>. Na branch <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/tree/wip/item2-sys-task-list"><code>wip/item2-sys-task-list</code></a>, reproduza com <code>bash scripts/ci_build.sh</code> e <code>python3 scripts/ci_qemu_boot.py --scenario B --memory 512M --iso jinn.iso --disk disk.img --commit SHA --run-url local --test-ps</code>.
         </p>
         <p class="text-slate-300 leading-relaxed">
-          Para inspecionar os detalhes completos por item, consulte o relatório técnico em <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md"><code>docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md</code></a> ou reproduza o boot da branch <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/tree/wip/item2-sys-task-list"><code>wip/item2-sys-task-list</code></a> via <code>scripts/ci_build.sh</code>.
+          O relatorio tecnico esta em <a class="text-cyan-400 underline" href="https://github.com/GeovaneEstanislau/Jinn_Project/blob/main/docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md"><code>docs/relatorios/RELATORIO_IMPLEMENTACAO_2026-12-03.md</code></a>; o devlog esta em <code>docs/devlog/2026-12-03.md</code>.
         </p>
       </section>
     </article>
@@ -299,7 +293,6 @@
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <a href="/artigos/?lab=security-lab" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Security Lab</span></a>
           <a href="/artigos/?lab=architecture-rfcs" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-indigo-950/80 border-indigo-700/70 text-indigo-300 hover:border-indigo-400"><span>Architecture &amp; RFCs</span></a>
           <a href="/artigos/?eco=microkernel-security" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-colors bg-amber-950/80 border-amber-700/70 text-amber-300 hover:border-amber-400"><span>Microkernel &amp; Segurança</span><span class="opacity-70">&bull; Zero-Trust Isolation, W^X Enforcement &amp; Supply-Chain Integrity</span></a>
         </div>
@@ -307,18 +300,16 @@
         <div class="pt-1">
           <div class="text-[11px] font-mono text-slate-400 mb-2">Ecossistemas, Padrões &amp; Radar Expandido (clique para filtrar o acervo):</div>
           <div class="flex flex-wrap gap-1.5">
-            <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
-          <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
-          <a href="/artigos/?q=AMD" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">AMD</a>
-          <a href="/artigos/?q=Arm" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Arm</a>
+            <a href="/artigos/?q=Red+Hat" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Red Hat</a>
+          <a href="/artigos/?q=Academic+Systems+Research+Labs" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Academic Systems Research Labs</a>
           <a href="/artigos/?q=RISC-V+International" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">RISC-V International</a>
-          <a href="/artigos/?q=Tenstorrent" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Tenstorrent</a>
+          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
           <a href="/artigos/?q=Canonical" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Canonical</a>
           <a href="/artigos/?q=Google" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Google</a>
           <a href="/artigos/?q=Siemens" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Siemens</a>
           <a href="/artigos/?q=Bosch" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">Bosch</a>
           <a href="/artigos/?q=STMicroelectronics" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-200">STMicroelectronics</a>
-          <a href="/artigos/?q=Industrial+Automation+Integrators" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Industrial Automation Integrators</a>
+          <a href="/artigos/?q=Sovereign+Public+Infrastructure" class="px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors bg-emerald-950/60 border-emerald-700/70 text-emerald-200 hover:border-emerald-400">Sovereign Public Infrastructure</a>
           </div>
         </div>
 

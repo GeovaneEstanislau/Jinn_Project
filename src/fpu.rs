@@ -1,13 +1,13 @@
 //! Jinn OS — FPU / SIMD Context Management & Safe Assembly Primitives
 //!
-//! Provides strict 16-byte aligned FXSAVE64/FXRSTOR64 state management,
+//! Provides strict 64-byte aligned XSAVE64/XRSTOR64 state management,
 //! MXCSR sanitization, and deterministic architectural defaults.
 
 #![allow(dead_code)]
 
-/// Estado arquitetural da FPU x87, MMX e SSE (512 bytes alinhados a 16 bytes).
+/// Estado arquitetural da FPU x87, MMX, SSE e AVX (4096 bytes alinhados a 64 bytes).
 /// Definido conforme Intel SDM Vol. 1, Seção 10.5.1 (Layout do FXSAVE de 64 bits).
-#[repr(C, align(16))]
+#[repr(C, align(64))]
 #[derive(Clone, Copy)]
 pub struct FpuState {
     /// FPU Control Word (FCW) — offset 0x00
@@ -33,11 +33,26 @@ pub struct FpuState {
     /// Registradores XMM0..XMM15 (16 x 16 bytes = 256 bytes) — offset 0xA0
     pub xmm_space: [u8; 256],
     /// Área reservada para extensões de arquitetura — offset 0x1A0 (96 bytes)
-    pub padding: [u8; 96],
+    pub xsave_padding: [u8; 3680],
 }
 
 // Asserção estática em tempo de compilação exigida pelas especificações de hardware:
-const _: () = assert!(core::mem::size_of::<FpuState>() == 512 && core::mem::align_of::<FpuState>() == 16);
+const _: () = assert!(core::mem::size_of::<FpuState>() == 4096 && core::mem::align_of::<FpuState>() == 64);
+
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+static XSAVE_ENABLED: AtomicBool = AtomicBool::new(false);
+static XSAVE_MASK: AtomicU64 = AtomicU64::new(0);
+
+pub fn enable_xsave(mask: u64) {
+    XSAVE_MASK.store(mask, Ordering::SeqCst);
+    XSAVE_ENABLED.store(true, Ordering::SeqCst);
+}
+
+pub fn disable_xsave() {
+    XSAVE_ENABLED.store(false, Ordering::SeqCst);
+    XSAVE_MASK.store(0, Ordering::SeqCst);
+}
 
 pub const FCW_DEFAULT: u16 = 0x037F; // Round to nearest, 64-bit extended precision, all exceptions masked
 pub const MXCSR_DEFAULT: u32 = 0x1F80; // All SIMD exceptions masked, round to nearest, flags clear
@@ -58,7 +73,7 @@ impl FpuState {
             mxcsr_mask: 0,
             st_space: [0u8; 128],
             xmm_space: [0u8; 256],
-            padding: [0u8; 96],
+            xsave_padding: [0u8; 3680],
         }
     }
 }
@@ -75,6 +90,56 @@ pub unsafe fn fxsave64(state: *mut FpuState) {
         in(reg) state,
         options(nostack, preserves_flags)
     );
+}
+
+/// Salva o estado estendido X87/SSE/AVX da CPU na area XSAVE.
+///
+/// # Safety
+/// `state` deve apontar para um FpuState valido e alinhado a 64 bytes.
+#[inline(always)]
+pub unsafe fn xsave64(state: *mut FpuState) {
+    debug_assert_eq!(state as usize & 0x3F, 0, "FpuState must be 64-byte aligned for XSAVE64");
+    let mask = XSAVE_MASK.load(Ordering::SeqCst);
+    debug_assert_ne!(mask, 0);
+    core::arch::x86_64::_xsave64(state as *mut u8, mask);
+}
+
+/// Restaura o estado estendido X87/SSE/AVX da area XSAVE.
+///
+/// # Safety
+/// `state` deve apontar para um FpuState valido e alinhado a 64 bytes.
+#[inline(always)]
+pub unsafe fn xrstor64(state: *const FpuState) {
+    debug_assert_eq!(state as usize & 0x3F, 0, "FpuState must be 64-byte aligned for XRSTOR64");
+    let raw_mxcsr = (*state).mxcsr;
+    let mut safe_mxcsr = raw_mxcsr & MXCSR_VALID_MASK;
+    if safe_mxcsr == 0 {
+        safe_mxcsr = MXCSR_DEFAULT;
+    }
+    if safe_mxcsr != raw_mxcsr {
+        (*(state as *mut FpuState)).mxcsr = safe_mxcsr;
+    }
+    let mask = XSAVE_MASK.load(Ordering::SeqCst);
+    debug_assert_ne!(mask, 0);
+    core::arch::x86_64::_xrstor64(state as *const u8, mask);
+}
+
+#[inline(always)]
+pub unsafe fn save_state(state: *mut FpuState) {
+    if XSAVE_ENABLED.load(Ordering::SeqCst) {
+        xsave64(state);
+    } else {
+        fxsave64(state);
+    }
+}
+
+#[inline(always)]
+pub unsafe fn restore_state(state: *const FpuState) {
+    if XSAVE_ENABLED.load(Ordering::SeqCst) {
+        xrstor64(state);
+    } else {
+        fxrstor64(state);
+    }
 }
 
 /// Restaura o estado da FPU/SSE a partir da estrutura em memória para a CPU física.

@@ -16,6 +16,7 @@ import os
 import sys
 import argparse
 import html as html_lib
+from html.parser import HTMLParser
 import json
 import urllib.request
 import urllib.error
@@ -25,6 +26,7 @@ import re
 import time
 import urllib.parse
 import hashlib
+import unicodedata
 from pathlib import Path
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -47,6 +49,7 @@ from build_feed import (
 DEFAULT_PORTAL_URL = "https://jinn-os.dev.br"
 DEFAULT_REPO_URL = "https://github.com/GeovaneEstanislau/Jinn_Project"
 DEFAULT_HUB_URL = "https://pubsubhubbub.appspot.com/"
+DEVTO_API_URL = "https://dev.to/api/articles"
 ASSETS_DIR = WEB_DIR / "assets"
 ARTIGOS_DIR = WEB_DIR / "artigos"
 
@@ -117,6 +120,215 @@ def validate_syndication_payload(title: str, summary: str, url: str) -> list[str
     return errors
 
 
+class ArticleMarkdownParser(HTMLParser):
+    """Converte o conteúdo do primeiro elemento <article> para Markdown básico."""
+
+    _SKIP_TAGS = {"script", "style", "noscript", "svg", "iframe"}
+    _HEADING_TAGS = {"h1": "# ", "h2": "## ", "h3": "### ", "h4": "#### ", "h5": "##### ", "h6": "###### "}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks = []
+        self.current = ""
+        self.in_article = False
+        self.article_depth = 0
+        self.skip_depth = 0
+        self.pre_depth = 0
+        self.pre_text = []
+        self.list_stack = []
+        self.list_item_depth = 0
+        self.blockquote_depth = 0
+        self.links = []
+
+    def _flush(self):
+        text = self.current.rstrip()
+        if text.strip():
+            if not re.match(r"^\s*(?:[-*+]|\d+\.)\s", text):
+                text = text.strip()
+            if self.blockquote_depth:
+                prefix = "> " * self.blockquote_depth
+                text = prefix + text.replace("\n", "\n" + prefix)
+            self.blocks.append(text)
+        self.current = ""
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if not self.in_article:
+            if tag == "article":
+                self.in_article = True
+                self.article_depth = 1
+            return
+        if self.skip_depth:
+            if tag in self._SKIP_TAGS:
+                self.skip_depth += 1
+            return
+        if tag in self._SKIP_TAGS:
+            self.skip_depth = 1
+            return
+        if tag == "article":
+            self.article_depth += 1
+            return
+        if self.pre_depth:
+            if tag == "pre":
+                self.pre_depth += 1
+            return
+        if tag == "pre":
+            self._flush()
+            self.pre_depth = 1
+            self.pre_text = []
+        elif tag in self._HEADING_TAGS:
+            self._flush()
+            self.current = self._HEADING_TAGS[tag]
+        elif tag == "p":
+            if not self.list_item_depth:
+                self._flush()
+        elif tag in {"div", "section", "figure", "figcaption", "tr"}:
+            self._flush()
+        elif tag == "li":
+            self._flush()
+            depth = max(0, len(self.list_stack) - 1)
+            if self.list_stack and self.list_stack[-1]["type"] == "ol":
+                self.list_stack[-1]["index"] += 1
+                marker = f"{self.list_stack[-1]['index']}. "
+            else:
+                marker = "- "
+            self.current = "  " * depth + marker
+            self.list_item_depth += 1
+        elif tag in {"ul", "ol"}:
+            self._flush()
+            self.list_stack.append({"type": tag, "index": 0})
+        elif tag == "blockquote":
+            self._flush()
+            self.blockquote_depth += 1
+        elif tag == "a":
+            self.links.append(attrs.get("href", ""))
+            self.current += "["
+        elif tag in {"strong", "b"}:
+            self.current += "**"
+        elif tag in {"em", "i"}:
+            self.current += "*"
+        elif tag == "code":
+            self.current += "`"
+        elif tag == "br":
+            self.current += "  \n"
+        elif tag == "img":
+            alt = attrs.get("alt", "").strip()
+            src = attrs.get("src", "").strip()
+            if src:
+                self.current += f"![{alt}]({src})"
+        elif tag in {"td", "th"}:
+            self.current += " | "
+        elif tag == "hr":
+            self._flush()
+            self.blocks.append("---")
+
+    def handle_endtag(self, tag):
+        if self.skip_depth:
+            if tag in self._SKIP_TAGS:
+                self.skip_depth -= 1
+            return
+        if not self.in_article:
+            return
+        if self.pre_depth:
+            if tag == "pre":
+                self.pre_depth -= 1
+                if not self.pre_depth:
+                    code = "".join(self.pre_text).strip("\n")
+                    self.blocks.append(f"```\n{code}\n```" if code else "```\n```")
+                    self.pre_text = []
+            return
+        if tag == "article":
+            self.article_depth -= 1
+            if not self.article_depth:
+                self._flush()
+                self.in_article = False
+        elif tag == "p":
+            if not self.list_item_depth:
+                self._flush()
+        elif tag in self._HEADING_TAGS or tag in {"div", "section", "figure", "figcaption", "tr", "li"}:
+            self._flush()
+            if tag == "li":
+                self.list_item_depth = max(0, self.list_item_depth - 1)
+        elif tag in {"ul", "ol"}:
+            self._flush()
+            if self.list_stack:
+                self.list_stack.pop()
+        elif tag == "blockquote":
+            self._flush()
+            self.blockquote_depth = max(0, self.blockquote_depth - 1)
+        elif tag == "a":
+            href = self.links.pop() if self.links else ""
+            self.current += f"]({href})" if href else "]"
+        elif tag in {"strong", "b"}:
+            self.current += "**"
+        elif tag in {"em", "i"}:
+            self.current += "*"
+        elif tag == "code":
+            self.current += "`"
+        elif tag in {"td", "th"}:
+            self.current += " | "
+
+    def handle_data(self, data):
+        if not self.in_article or self.skip_depth:
+            return
+        if self.pre_depth:
+            self.pre_text.append(data)
+            return
+        normalized = re.sub(r"\s+", " ", data)
+        if not normalized.strip():
+            if self.current and not self.current.endswith(" "):
+                self.current += " "
+            return
+        if data[:1].isspace() and self.current and not self.current.endswith((" ", "\n")):
+            self.current += " "
+        self.current += normalized.strip()
+        if data[-1:].isspace():
+            self.current += " "
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
+    def markdown(self):
+        self._flush()
+        return re.sub(r"\n{3,}", "\n\n", "\n\n".join(self.blocks)).strip()
+
+
+def convert_article_html_to_markdown(article_html: str, canonical_url: str) -> str:
+    parser = ArticleMarkdownParser()
+    parser.feed(article_html)
+    body = parser.markdown()
+    if not body:
+        raise ValueError("Conteúdo principal <article> ausente ou vazio")
+    return f"{body}\n\n---\n\nArtigo original: [Jinn Engineering Observatory]({canonical_url})"
+
+
+def normalize_devto_tags(tags=None) -> list[str]:
+    candidates = tags or ["rust", "operatingsystems", "baremetal", "systems"]
+    normalized = []
+    for candidate in candidates:
+        tag = unicodedata.normalize("NFKD", str(candidate)).encode("ascii", "ignore").decode("ascii").lower()
+        tag = re.sub(r"[^a-z0-9]", "", tag)
+        if tag and tag not in normalized:
+            normalized.append(tag)
+        if len(normalized) == 4:
+            break
+    return normalized or ["systems"]
+
+
+def build_devto_payload(title: str, summary: str, canonical_url: str, article_html: str, tags=None) -> dict:
+    if not validate_canonical_url(canonical_url):
+        raise ValueError("URL canônica deve pertencer a https://jinn-os.dev.br/")
+    return {
+        "title": title.strip(),
+        "published": True,
+        "canonical_url": canonical_url,
+        "description": truncate_utf8(summary.strip(), 200),
+        "tags": normalize_devto_tags(tags),
+        "body_markdown": convert_article_html_to_markdown(article_html, canonical_url),
+    }
+
+
 def extract_article_metadata(article_path: Path) -> dict:
     """Lê título, resumo, publicação e evidências apenas dos metadados do artigo."""
     article_path = Path(article_path)
@@ -138,7 +350,8 @@ def extract_article_metadata(article_path: Path) -> dict:
     title = og_title or title
     summary = meta("summary_short") or meta("description")
     canonical = re.search(r'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)["\']', text, re.I)
-    url = canonical.group(1).strip() if canonical else ""
+    url = html_lib.unescape(canonical.group(1)).strip() if canonical else ""
+    gain = meta("measurable_gain") or meta("article:measurable_gain")
 
     publish = meta("publish").lower() == "true"
     evidence_raw = meta("evidence")
@@ -164,9 +377,14 @@ def extract_article_metadata(article_path: Path) -> dict:
         "title": title,
         "summary": summary,
         "url": url,
+        "gain": gain,
         "publish": publish,
         "evidence": evidence,
     }
+
+
+def extract_canonical_url(article_path: Path) -> str:
+    return extract_article_metadata(article_path)["url"]
 
 
 def detect_added_articles(before: str, sha: str, repo_root: Path, articles_dir: Path) -> list[Path]:
@@ -347,13 +565,15 @@ def format_release_notes(
         f"- [{ev.get('caption', 'Evidência visual')}]({ev.get('url', DEFAULT_IMAGE_URL)})"
         for ev in (visual_evidences or [])[:4]
     ) or f"- [Portal Observatory]({DEFAULT_IMAGE_URL})"
+    gain_heading = " & Ganho Mensurável" if gain.strip() else ""
+    gain_line = f"- {gain}\n" if gain.strip() else ""
     return (
         f"## Jinn OS {version} — {title}\n\n"
         f"{summary}\n\n"
-        f"### Bancada Observatory & Ganho Mensurável\n"
+        f"### Bancada Observatory{gain_heading}\n"
         f"- Bancada(s): **{lab_bullets}**\n"
         f"- Conceitos Semânticos (`about`): {about_line}\n"
-        f"- {gain}\n"
+        f"{gain_line}"
         f"- Commit de referência: `{commit}`\n\n"
         f"### Tags de Ecossistemas & Menções Contextuais (`mentions`)\n"
         f"{eco_bullets}\n"
@@ -376,9 +596,10 @@ def format_microblog(title, version, summary, gain, eco_ids, lab_ids, link, sear
     eco_short = " · ".join(ECOSYSTEM_DOMAINS[e]["short_label"] for e in eco_ids if e in ECOSYSTEM_DOMAINS)
     t = title[:64].rstrip()
     g = gain.replace("Indicadores citados no relatório: ", "")[:54].rstrip()
+    gain_line = f"Metricas: {g}\n" if g else ""
     text = (
         f"Jinn [{lab_short[:28]}]: {t}\n\n"
-        f"Metricas: {g}\n"
+        f"{gain_line}"
         f"Ecossistemas: {eco_short[:56]}\n"
         f"{link}\n"
         f"#RustLang #OSDev #Microkernel #NoStd"
@@ -388,7 +609,7 @@ def format_microblog(title, version, summary, gain, eco_ids, lab_ids, link, sear
         t = t[:avail].rstrip()
         text = (
             f"Jinn [{lab_short[:24]}]: {t}\n\n"
-            f"Metricas: {g}\n"
+            f"{gain_line}"
             f"Ecossistemas: {eco_short[:50]}\n"
             f"{link}\n"
             f"#RustLang #OSDev #Microkernel #NoStd"
@@ -415,6 +636,35 @@ def format_discord_embed(
         for ev in (visual_evidences or [])[:3]
     ) or f"• [Observatory Preview]({DEFAULT_IMAGE_URL})"
     thumb_url = (visual_evidences[0]["url"] if visual_evidences else f"{DEFAULT_PORTAL_URL}/assets/wallpaper.jpg")
+    fields = []
+    if gain.strip():
+        fields.append({
+            "name": "Ganho Técnico Mensurável",
+            "value": gain,
+            "inline": False
+        })
+    fields.extend([
+        {
+            "name": "Ecossistemas & Setores Aplicáveis",
+            "value": eco_text,
+            "inline": False
+        },
+        {
+            "name": "Palavras-Chave Técnicas de Busca",
+            "value": kw_text,
+            "inline": False
+        },
+        {
+            "name": "Evidências Visuais",
+            "value": ev_text,
+            "inline": False
+        },
+        {
+            "name": "Chamada Aberta para Pilotos (Indústria Local, Academia & Setor Público Ético)",
+            "value": f"[Observatory]({DEFAULT_PORTAL_URL}) | [GitHub ({commit})]({DEFAULT_REPO_URL}) | [Contato/Pilotos]({DEFAULT_PORTAL_URL}/#win-contact) | [RSS Feed]({DEFAULT_PORTAL_URL}/feed.xml)",
+            "inline": False
+        }
+    ])
     payload = {
         "username": "Jinn Engineering Observatory Bot",
         "avatar_url": f"{DEFAULT_PORTAL_URL}/assets/wallpaper.jpg",
@@ -425,33 +675,7 @@ def format_discord_embed(
                 "description": summary,
                 "color": 0x00E5FF,
                 "image": {"url": thumb_url},
-                "fields": [
-                    {
-                        "name": "Ganho Técnico Mensurável",
-                        "value": gain,
-                        "inline": False
-                    },
-                    {
-                        "name": "Ecossistemas & Setores Aplicáveis",
-                        "value": eco_text,
-                        "inline": False
-                    },
-                    {
-                        "name": "Palavras-Chave Técnicas de Busca",
-                        "value": kw_text,
-                        "inline": False
-                    },
-                    {
-                        "name": "Evidências Visuais",
-                        "value": ev_text,
-                        "inline": False
-                    },
-                    {
-                        "name": "Chamada Aberta para Pilotos (Indústria Local, Academia & Setor Público Ético)",
-                        "value": f"[Observatory]({DEFAULT_PORTAL_URL}) | [GitHub ({commit})]({DEFAULT_REPO_URL}) | [Contato/Pilotos]({DEFAULT_PORTAL_URL}/#win-contact) | [RSS Feed]({DEFAULT_PORTAL_URL}/feed.xml)",
-                        "inline": False
-                    }
-                ],
+                "fields": fields,
                 "footer": {
                     "text": "Jinn Engineering Observatory — Research. Engineering. Outreach. Collaboration.",
                     "icon_url": f"{DEFAULT_PORTAL_URL}/assets/wallpaper.jpg"
@@ -477,18 +701,23 @@ def format_telegram_message(
     eco_str = html_lib.escape(", ".join(ECOSYSTEM_DOMAINS[e]["short_label"] for e in eco_ids if e in ECOSYSTEM_DOMAINS))
     kw_str = html_lib.escape(", ".join((search_keywords or [])[:6]) or "Jinn OS, Microkernel")
     ev_url = visual_evidences[0]["url"] if visual_evidences else DEFAULT_IMAGE_URL
-    text = (
-        f"<b>Jinn OS {html_lib.escape(version)}: {html_lib.escape(title)}</b>\n\n"
-        f"{html_lib.escape(summary)}\n\n"
-        f"<b>Ganho Mensurável:</b> {html_lib.escape(gain)}\n"
+    sections = [
+        f"<b>Jinn OS {html_lib.escape(version)}: {html_lib.escape(title)}</b>",
+        html_lib.escape(summary),
+    ]
+    if gain.strip():
+        sections.append(f"<b>Ganho Mensurável:</b> {html_lib.escape(gain)}")
+    sections.append(
         f"<b>Ecossistemas:</b> {eco_str}\n"
-        f"<b>Palavras-chave:</b> {kw_str}\n\n"
+        f"<b>Palavras-chave:</b> {kw_str}"
+    )
+    sections.append(
         f"<a href=\"{DEFAULT_PORTAL_URL}\">Observatory</a> | "
         f"<a href=\"{link}\">Relatório</a> | "
         f"<a href=\"{html_lib.escape(ev_url)}\">Evidência Visual</a> | "
         f"<a href=\"{DEFAULT_PORTAL_URL}/#win-contact\">Pilotos &amp; Colaboração</a>"
     )
-    return text
+    return "\n\n".join(sections)
 
 
 def update_rss_feed(
@@ -761,21 +990,57 @@ def dispatch_websub(feed_urls=None, hub_url="https://pubsubhubbub.appspot.com/",
         except Exception as e:
             print(f"  [FAIL] Falha no WebSub Hub Ping ({feed_url}): {e}")
 
+
+def dispatch_devto(api_key: str, payload: dict, dry_run: bool = False) -> bool:
+    if not api_key:
+        print("  [SKIP] DEVTO_API_KEY não configurada.")
+        return False
+    if dry_run:
+        print(
+            "  [DRY-RUN] Dev.to payload preparado: "
+            f"title={payload['title']!r}, canonical_url={payload['canonical_url']}, "
+            f"tags={payload['tags']}, body_markdown_chars={len(payload['body_markdown'])} "
+            "(nenhuma chamada à API)."
+        )
+        return False
+
+    req = urllib.request.Request(
+        DEVTO_API_URL,
+        data=json.dumps({"article": payload}).encode("utf-8"),
+        headers={
+            "api-key": api_key,
+            "Content-Type": "application/json",
+            "User-Agent": "Jinn-Engineering-Observatory/1.0 (+https://jinn-os.dev.br)",
+        },
+    )
+    ok, status = http_json_request(req)
+    print(f"  [{'PASS' if ok else 'FAIL'}] Dev.to Status: {status}")
+    return ok
+
+
 def main():
     parser = argparse.ArgumentParser(description="Pipeline de Sindicação e Difusão de Engenharia do Jinn Engineering Observatory")
+    parser.add_argument("--print-canonical", metavar="ARTICLE", help="Imprime a URL canônica do artigo HTML")
     parser.add_argument("--article", type=str, help="Caminho do artigo HTML")
     parser.add_argument("--title", type=str, help="Titulo tecnico do release / devlog")
     parser.add_argument("--version", type=str, help="Versao do release (ex: v0.4.3-alpha)")
     parser.add_argument("--summary", type=str, help="Sumario executivo de engenharia")
     parser.add_argument("--gain", type=str, help="Ganho tecnico mensuravel (ex: 0.00%% CPU idle, 54 KB TLS 1.3)")
     parser.add_argument("--link", type=str, help="URL de destino para o post completo / release")
-    parser.add_argument("--platforms", type=str, default="discord,telegram,mastodon,bluesky,websub", help="Plataformas separadas por vírgula")
+    parser.add_argument("--platforms", type=str, default="discord,telegram,mastodon,bluesky,devto,websub", help="Plataformas separadas por vírgula")
     parser.add_argument("--commit", type=str, help="Hash ou referencia do commit a inspecionar (HEAD por padrão fora de --dry-run)")
     parser.add_argument("--update-feed", action="store_true", help="Atualiza web/feed.xml e web/rss.xml com a nova entrada")
     parser.add_argument("--dry-run", action="store_true", help="Exige dados explícitos, imprime destinos/payloads e não envia nem atualiza feeds")
     parser.add_argument("--state-file", type=str, default=".jinn-broadcast-state.json", help="Arquivo local de estado de idempotencia")
 
     args = parser.parse_args()
+    if args.print_canonical:
+        try:
+            print(extract_canonical_url(Path(args.print_canonical)))
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
+
     article_meta = None
     if args.article:
         article_meta = extract_article_metadata(Path(args.article))
@@ -824,7 +1089,12 @@ def main():
         "RELEASE", lab_ids, title.lower(), title, body_all, eco_ids
     )
     visual_evidences = discover_visual_evidences(link, eco_ids, lab_ids, title, body_all)
-    gain = args.gain or extract_measurable_gain(title, body_all)
+    if args.gain is not None:
+        gain = args.gain.strip()
+    elif article_meta is not None:
+        gain = article_meta["gain"]
+    else:
+        gain = extract_measurable_gain(title, body_all)
 
     print("================================================================================")
     print("  JINN ENGINEERING OBSERVATORY — SINDICAÇÃO DE ENGENHARIA & OUTREACH")
@@ -835,7 +1105,7 @@ def main():
     print(f"Ecossistemas: {', '.join(eco_ids)}")
     print(f"Keywords    : {', '.join(search_keywords[:8])}")
     print(f"Evidências  : {len(visual_evidences)} arquivo(s)")
-    print(f"Ganho       : {gain}")
+    print(f"Ganho       : {gain if gain else 'não declarado'}")
     print(f"Link        : {link}")
     print(f"Dry-Run     : {args.dry_run}")
     print("================================================================================\n")
@@ -873,6 +1143,7 @@ def main():
         mastodon_instance = os.environ.get("MASTODON_BASE_URL", mastodon_instance).rstrip("/")
         mastodon_configured = bool(mastodon_instance and os.environ.get("MASTODON_ACCESS_TOKEN"))
         bluesky_configured = bool(os.environ.get("BLUESKY_HANDLE") and os.environ.get("BLUESKY_APP_PASSWORD"))
+        devto_configured = bool(os.environ.get("DEVTO_API_KEY"))
 
         print("\n--- Destinos e payloads simulados (credenciais omitidas) ---")
         import urllib.parse
@@ -888,6 +1159,7 @@ def main():
         print(f"Bluesky: {'configurado (credenciais ocultas)' if bluesky_configured else 'não configurado'}; "
               "endpoints=https://bsky.social/xrpc/com.atproto.server.createSession, "
               "https://bsky.social/xrpc/com.atproto.repo.createRecord")
+        print(f"Dev.to: {'configurado (chave oculta)' if devto_configured else 'não configurado'}")
         print("Discord JSON: " + json.dumps(discord_payload, ensure_ascii=False, indent=2))
         print("Telegram text: " + telegram_text)
         print("Mastodon/Bluesky text: " + microblog_text)
@@ -930,6 +1202,18 @@ def main():
             sent = dispatch_bluesky(os.environ.get("BLUESKY_HANDLE"), os.environ.get("BLUESKY_APP_PASSWORD"), platform_texts["bluesky"], args.dry_run)
             if sent:
                 mark_announced(state_file, link, "bluesky")
+    if "devto" in platforms:
+        if not article_meta or not args.article:
+            print("  [SKIP] Dev.to requer --article para incluir o conteúdo HTML.")
+        else:
+            article_html = Path(args.article).read_text(encoding="utf-8")
+            devto_payload = build_devto_payload(
+                title,
+                summary,
+                link,
+                article_html,
+            )
+            dispatch_devto(os.environ.get("DEVTO_API_KEY", ""), devto_payload, args.dry_run)
 
     if args.dry_run:
         print("\n[DRY-RUN] Simulação concluída; nenhum despacho foi enviado.")

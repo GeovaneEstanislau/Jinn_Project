@@ -155,6 +155,21 @@ Offset 48..63  : fs_type ([u8; 16])  -> String identificadora ("fat32", "ext2")
 ================================================================================
 ```
 
+### Syscall 100 (`sys_task_list` / `SYS_TASK_LIST`)
+
+- **Assinatura ABI:** `sys_task_list(out_ptr: *mut TaskInfoUser, capacity: usize, offset: usize, total_out_ptr: *mut usize) -> isize`
+- **Limite por chamada:** `TASK_LIST_MAX_CAPACITY = 64` (valores maiores retornam `-EINVAL`). `capacity == 0` com `total_out_ptr` válido retorna `0` e preenche `*total_out_ptr` (consulta de contagem).
+- **Validação & Concorrência:** valida `total_out_ptr` e `out_ptr` via `validate_user_buffer` antes de qualquer escrita (`-EFAULT` em NULL, kernel-space ou página não mapeada, sem escrita parcial). A coleta é feita em buffer de kernel sob `SCHED_LOCK`, o lock é liberado e só então ocorre `copy_to_user`.
+- **Filtro por UID & Ordenação:** UID `0` enxerga todas as tarefas; demais UIDs enxergam apenas tarefas do mesmo UID obtido da tarefa corrente no kernel. Slots são iterados em ordem crescente de PID, incluindo `Zombie` e `Completed` enquanto ocuparem slot. `total_out` e `offset` aplicam-se à lista já filtrada.
+- **Layout `TaskInfoUser` (`#[repr(C)]`, 48 bytes, zerado antes do preenchimento):**
+  - `0..3`: `pid: u32`
+  - `4`: `state: u8` (`0=Ready, 1=Running, 2=Blocked, 3=Sleeping, 4=WaitingOn, 5=Zombie, 6=Completed`)
+  - `5`: `name_len: u8` (`0..=32`)
+  - `6..7`: `_pad0: [u8; 2]` (padding explícito zerado)
+  - `8..11`: `uid: u32`
+  - `12..15`: `_pad1: u32` (padding explícito zerado)
+  - `16..47`: `name: [u8; 32]`
+
 ---
 
 ## 5. Resultados dos Testes de Contrato Automatizados

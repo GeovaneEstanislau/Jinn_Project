@@ -1,0 +1,10 @@
+{
+  "name": "01-duplicate-op-loop",
+  "goal": "Read README.md and summarize",
+  "turns": [
+    { "toolCalls": [{ "id": "c1", "name": "read_file", "arguments": { "path": "README.md" } }] },
+    { "toolCalls": [{ "id": "c2", "name": "read_file", "arguments": { "path": "README.md" } }] },
+    { "toolCalls": [{ "id": "c3", "name": "read_file", "arguments": { "path": "README.md" } }] },
+    { "content": "Summary from README.md." }
+  ]
+}

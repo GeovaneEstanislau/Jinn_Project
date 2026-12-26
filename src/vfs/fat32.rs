@@ -538,7 +538,13 @@ impl Fat32Fs {
     /// Encontra um cluster livre na FAT, marca-o como EOF (0x0FFF_FFFF) e limpa seus setores de dados com zeros.
     fn alloc_cluster(&self) -> Result<u32, VfsError> {
         let mut fat_sector_buf = [0u8; 512];
-        let max_sec = if self.sectors_per_fat > 0 { self.sectors_per_fat.min(512) } else { 64 };
+        // Varre a FAT real do BPB, sem o teto artificial de 512 setores.
+        // Cada setor FAT32 mapeia 128 entradas; volumes >256 MiB exigem
+        // sectors_per_fat maior que 512 para não retornar NoSpace prematuro.
+        let max_sec = self.sectors_per_fat;
+        if max_sec == 0 {
+            return Err(VfsError::NoSpace);
+        }
 
         let total_data_sectors = self.partition_sectors.saturating_sub(
             (self.data_start_lba.saturating_sub(self.partition_lba)) as u64,

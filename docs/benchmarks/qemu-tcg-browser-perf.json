@@ -1,0 +1,186 @@
+{
+  "summary": {
+    "https://example.com": {
+      "cold": {
+        "dns_ms": {
+          "minimum": 149,
+          "median": 149,
+          "maximum": 149,
+          "count": 1
+        },
+        "tcp_ms": {
+          "minimum": 11,
+          "median": 11,
+          "maximum": 11,
+          "count": 1
+        },
+        "tls_ms": {
+          "minimum": 443,
+          "median": 443,
+          "maximum": 443,
+          "count": 1
+        },
+        "ttfb_ms": {
+          "minimum": 16,
+          "median": 16,
+          "maximum": 16,
+          "count": 1
+        },
+        "recv_ms": {
+          "minimum": 2,
+          "median": 2,
+          "maximum": 2,
+          "count": 1
+        },
+        "parse_ms": {
+          "minimum": 1,
+          "median": 1,
+          "maximum": 1,
+          "count": 1
+        },
+        "layout_ms": {
+          "minimum": 0,
+          "median": 0,
+          "maximum": 0,
+          "count": 1
+        },
+        "paint_ms": {
+          "minimum": 2,
+          "median": 2,
+          "maximum": 2,
+          "count": 1
+        },
+        "total_ms": {
+          "minimum": 673,
+          "median": 673,
+          "maximum": 673,
+          "count": 1
+        },
+        "bytes": {
+          "minimum": 577,
+          "median": 577,
+          "maximum": 577,
+          "count": 1
+        }
+      }
+    },
+    "https://jinn-os.dev.br": {
+      "cold": {
+        "dns_ms": {
+          "minimum": 713,
+          "median": 713,
+          "maximum": 713,
+          "count": 1
+        },
+        "tcp_ms": {
+          "minimum": 56,
+          "median": 56,
+          "maximum": 56,
+          "count": 1
+        },
+        "tls_ms": {
+          "minimum": 229,
+          "median": 229,
+          "maximum": 229,
+          "count": 1
+        },
+        "ttfb_ms": {
+          "minimum": 26,
+          "median": 26,
+          "maximum": 26,
+          "count": 1
+        },
+        "recv_ms": {
+          "minimum": 67,
+          "median": 67,
+          "maximum": 67,
+          "count": 1
+        },
+        "parse_ms": {
+          "minimum": 75,
+          "median": 75,
+          "maximum": 75,
+          "count": 1
+        },
+        "layout_ms": {
+          "minimum": 2,
+          "median": 2,
+          "maximum": 2,
+          "count": 1
+        },
+        "paint_ms": {
+          "minimum": 3,
+          "median": 3,
+          "maximum": 3,
+          "count": 1
+        },
+        "total_ms": {
+          "minimum": 1650,
+          "median": 1650,
+          "maximum": 1650,
+          "count": 1
+        },
+        "bytes": {
+          "minimum": 62061,
+          "median": 62061,
+          "maximum": 62061,
+          "count": 1
+        }
+      }
+    }
+  },
+  "memory": [
+    {
+      "session": 901904,
+      "dom": 758864,
+      "layout": 101728,
+      "css": 8344,
+      "window": 216000,
+      "frames_used": 8520,
+      "frames_total": 124512
+    },
+    {
+      "session": 901904,
+      "dom": 758864,
+      "layout": 101728,
+      "css": 8344,
+      "window": 216000,
+      "frames_used": 8520,
+      "frames_total": 124512
+    },
+    {
+      "session": 901904,
+      "dom": 758864,
+      "layout": 101728,
+      "css": 8344,
+      "window": 216000,
+      "frames_used": 8520,
+      "frames_total": 124512
+    },
+    {
+      "session": 901904,
+      "dom": 758864,
+      "layout": 101728,
+      "css": 8344,
+      "window": 216000,
+      "frames_used": 8520,
+      "frames_total": 124512
+    },
+    {
+      "session": 901904,
+      "dom": 758864,
+      "layout": 101728,
+      "css": 8344,
+      "window": 216000,
+      "frames_used": 8520,
+      "frames_total": 124512
+    }
+  ],
+  "truncation": [
+    {
+      "kind": "node_text",
+      "limit": 192,
+      "url": "https://jinn-os.dev.br"
+    }
+  ]
+}

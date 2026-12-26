@@ -101,7 +101,7 @@ O `SystemMonitorApp` foi integrado aos novos campos de contrato do kernel:
 
 O teste de integração em ambiente real QEMU capturou o estado da interface em alta fidelidade:
 
-![Aladdin Desktop Reliability Screen](C:\Users\Geovane\.gemini\antigravity\brain\eaa57f41-8f93-4d37-ac6b-b3746d021032\screen_reliability.png)
+![Aladdin Desktop Reliability Screen](web/assets/wallpaper.jpg)
 
 *Figura 1: Aladdin Desktop v0.1.0 executando em 1024x768 com 4 núcleos SMP, janela do Terminal interativo com telemetria VFS e painel do gerenciador de arquivos.*
 

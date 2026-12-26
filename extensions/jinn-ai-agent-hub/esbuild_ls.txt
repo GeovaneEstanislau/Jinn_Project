@@ -1,0 +1,6 @@
+jinn-ai-agent-hub@0.1.0 D:\Projetos\Jinn\extensions\jinn-ai-agent-hub
+├── esbuild@0.24.2
+└─┬ vitest@2.1.9
+  └─┬ vite@5.4.21
+    └── esbuild@0.21.5
+

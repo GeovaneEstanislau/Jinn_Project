@@ -260,33 +260,16 @@ $mkisoArgs = @(
 )
 
 if ((Split-Path $mkiso -Leaf) -eq "xorriso.exe" -or $mkiso -eq "xorriso") {
-    $mkisoDir = Split-Path $mkiso -Parent
-    $isCygwinXorriso = if ($mkisoDir) { Test-Path (Join-Path $mkisoDir "cygwin1.dll") } else { $false }
-    if ($isCygwinXorriso) {
-        $toCyg = {
-            param($p)
-            $full = [System.IO.Path]::GetFullPath($p)
-            $drive = (Split-Path $full -Qualifier).TrimEnd(':').ToLower()
-            $rest = (Split-Path $full -NoQualifier) -replace '\\', '/'
-            "/cygdrive/$drive$rest"
-        }
-        $isoPathUnix = & $toCyg $isoPath
-        $bootStageUnix = & $toCyg $bootStage
-    } elseif (Get-Command cygpath -ErrorAction SilentlyContinue) {
-        $isoPathUnix = (& cygpath -u $isoPath).Trim()
-        $bootStageUnix = (& cygpath -u $bootStage).Trim()
-    } elseif (Test-Path "C:\msys64\usr\bin\cygpath.exe") {
-        $isoPathUnix = (& "C:\msys64\usr\bin\cygpath.exe" -u $isoPath).Trim()
+    $rootPrefix = [System.IO.Path]::GetFullPath($projectRoot).TrimEnd('\') + '\'
+    $isoFullPath = [System.IO.Path]::GetFullPath($isoPath)
+    $stageFullPath = [System.IO.Path]::GetFullPath($bootStage)
+    if ($isoFullPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -and
+        $stageFullPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        $isoPathUnix = $isoFullPath.Substring($rootPrefix.Length) -replace '\\', '/'
+        $bootStageUnix = $stageFullPath.Substring($rootPrefix.Length) -replace '\\', '/'
     } else {
-        $toCyg = {
-            param($p)
-            $full = [System.IO.Path]::GetFullPath($p)
-            $drive = (Split-Path $full -Qualifier).TrimEnd(':').ToLower()
-            $rest = (Split-Path $full -NoQualifier) -replace '\\', '/'
-            "/cygdrive/$drive$rest"
-        }
-        $isoPathUnix = & $toCyg $isoPath
-        $bootStageUnix = & $toCyg $bootStage
+        $isoPathUnix = $isoFullPath -replace '\\', '/'
+        $bootStageUnix = $stageFullPath -replace '\\', '/'
     }
     $env:MSYS_NO_PATHCONV = "1"
     
@@ -317,7 +300,16 @@ if ((Split-Path $mkiso -Leaf) -eq "xorriso.exe" -or $mkiso -eq "xorriso") {
 }
 
 Write-Host "Gerando ISO em $isoPath ..."
-& $mkiso @mkisoArgs
+if ((Split-Path $mkiso -Leaf) -eq "xorriso.exe" -or $mkiso -eq "xorriso") {
+    Push-Location $projectRoot
+    try {
+        & $mkiso @mkisoArgs
+    } finally {
+        Pop-Location
+    }
+} else {
+    & $mkiso @mkisoArgs
+}
 
 if (-not (Test-Path $isoPath)) {
     Write-Error "Geração da ISO falhou."

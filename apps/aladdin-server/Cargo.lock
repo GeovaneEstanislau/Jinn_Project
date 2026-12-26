@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "aladdin"
 version = "0.1.0"
+dependencies = [
+ "jhcs-backend-simd",
+]
 
 [[package]]
 name = "aladdin-sdk"
@@ -17,3 +20,14 @@ dependencies = [
  "aladdin",
  "aladdin-sdk",
 ]
+
+[[package]]
+name = "jhcs-backend-simd"
+version = "0.1.0"
+dependencies = [
+ "jhcs-core",
+]
+
+[[package]]
+name = "jhcs-core"
+version = "0.1.0"

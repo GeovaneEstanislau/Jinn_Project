@@ -70,8 +70,9 @@
 ///   58 — driver_restart(dev_id)       Restart Ring 3 driver with new generation
 ///   59 — driver_telemetry(dev_id, out) Query Ring 3 driver telemetry
 ///   60..=68 — dma_*                   Kernel DMA Manager (KDM) syscalls
-///   69 — getrandom(buf, len, flags)   Fill buffer with cryptographically secure random bytes
-///   70 — clock_gettime(clk_id, ts)    Get current UNIX timestamp from RTC
+///   97..=99 — net_hot_route_*         HotRouteTable Fast-Path control
+///   100 — task_list(out, cap, off, total) List visible tasks (UID-filtered, max 64)
+///   102/104/107/108 — getuid/getgid/geteuid/getegid POSIX identity queries
 
 use crate::ipc::{self, Message};
 use crate::memory;
@@ -273,6 +274,11 @@ pub const USER_SPACE_MAX: usize = 0x0000_8000_0000_0000; // Limite canônico de 
 
 /// Verifica se a tarefa atual executa em modo de usuário (Ring 3).
 fn is_current_task_user() -> bool {
+    if scheduler::current_task_index() < 0
+        && crate::smp::get_current_pid(crate::smp::current_cpu_id()).is_none()
+    {
+        return false;
+    }
     let pid = scheduler::current_pid();
     if let Some(Some(task)) = scheduler::get().tasks.get(pid) {
         task.ring == scheduler::Ring::User
@@ -614,8 +620,15 @@ pub extern "C" fn syscall_dispatch(
         97 => sys_net_hot_route_list(arg0 as *mut crate::net::hot_routes::HotRouteEntryUser, arg1),
         98 => sys_net_hot_route_pin(arg0 as *const u8, arg1, arg2 as *const u8),
         99 => sys_net_hot_route_flush(),
+        100 => sys_task_list(
+            arg0 as *mut crate::scheduler::TaskInfoUser,
+            arg1,
+            arg2,
+            arg3 as *mut usize,
+        ),
         102 => sys_getuid(),
         104 => sys_getgid(),
+        105 => sys_vfs_session_op(arg0, arg1 as *mut u8, arg2),
         107 => sys_geteuid(),
         108 => sys_getegid(),
         _  => ENOSYS,
@@ -780,6 +793,7 @@ fn sys_read(fd: usize, buf: *mut u8, len: usize) -> isize {
 
 /// `open(path_ptr, path_len, flags)` — Open a file from VFS and assign a task FD.
 fn sys_open(path_ptr: *const u8, path_len: usize, flags: u32) -> isize {
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
     let mut path_buf = [0u8; crate::vfs::MAX_PATH_LEN];
     let path_str = match get_user_path(path_ptr, path_len, &mut path_buf) {
         Ok(s) => s,
@@ -942,6 +956,7 @@ fn map_vfs_stat_to_filestat(stat: &crate::vfs::Stat) -> FileStat {
 
 /// `stat(path_ptr, path_len, stat_ptr)` — Consulta metadados de arquivo ou diretório pelo caminho.
 fn sys_stat(path_ptr: *const u8, path_len: usize, stat_ptr: *mut FileStat) -> isize {
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
     if stat_ptr.is_null() {
         return EINVAL;
     }
@@ -1672,7 +1687,16 @@ fn sys_dma_buffer_map(handle: u64, user_vaddr_hint: u64) -> isize {
                 let p = entry.buffer.phys_addr + (i as u64 * 4096);
                 let v = vaddr + (i as u64 * 4096);
                 unsafe {
-                    crate::memory::paging::map_page(pml4, v, p, crate::memory::paging::USER_RW);
+                    // W^X: buffers DMA mapeados em Ring 3 são dados, nunca código.
+                    // Aplica NO_EXEC (NX) explicitamente para manter a proteção W^X.
+                    // `map_page` mascara NO_EXEC apenas quando EFER.NXE está desligado,
+                    // então solicitar o bit é seguro em CPUs sem NX.
+                    crate::memory::paging::map_page(
+                        pml4,
+                        v,
+                        p,
+                        crate::memory::paging::USER_RW | crate::memory::paging::NO_EXEC,
+                    );
                 }
             }
         }
@@ -3274,6 +3298,89 @@ fn sys_net_hot_route_pin(host_ptr: *const u8, host_len: usize, ip_ptr_opt: *cons
 }
 
 /// `sys_net_hot_route_flush()` — Limpa rotas dinâmicas preservando entradas `PINNED_SEED` (Syscall 99).
+/// `sys_task_list(out_ptr, capacity, offset, total_out_ptr)` — Lista tarefas visíveis (Syscall 100).
+fn sys_task_list(
+    out_ptr: *mut crate::scheduler::TaskInfoUser,
+    capacity: usize,
+    offset: usize,
+    total_out_ptr: *mut usize,
+) -> isize {
+    if capacity > crate::scheduler::TASK_LIST_MAX_CAPACITY {
+        return EINVAL;
+    }
+    if total_out_ptr.is_null() {
+        return EFAULT;
+    }
+    if capacity > 0 && out_ptr.is_null() {
+        return EFAULT;
+    }
+
+    let total_bytes = if capacity > 0 {
+        match capacity.checked_mul(core::mem::size_of::<crate::scheduler::TaskInfoUser>()) {
+            Some(b) => b,
+            None => return EINVAL,
+        }
+    } else {
+        0
+    };
+
+    if is_current_task_user() {
+        if let Err(e) = validate_user_buffer(
+            total_out_ptr as *const u8,
+            core::mem::size_of::<usize>(),
+            true,
+        ) {
+            return e;
+        }
+        if capacity > 0 {
+            if let Err(e) = validate_user_buffer(out_ptr as *const u8, total_bytes, true) {
+                return e;
+            }
+        }
+    }
+
+    let caller_uid = crate::scheduler::current_uid_gid().0;
+    let mut kbuf = alloc::vec![crate::scheduler::TaskInfoUser::zeroed(); capacity];
+    let (written, total_filtered) =
+        crate::scheduler::snapshot_task_list(caller_uid, offset, &mut kbuf[..capacity]);
+
+    if written > 0 {
+        let copy_bytes = match written.checked_mul(core::mem::size_of::<crate::scheduler::TaskInfoUser>()) {
+            Some(b) => b,
+            None => return EINVAL,
+        };
+        // SAFETY: `kbuf` é buffer local válido de kernel com `written <= capacity`;
+        // `out_ptr` foi validado previamente antes de qualquer escrita.
+        let src_bytes = unsafe {
+            core::slice::from_raw_parts(kbuf.as_ptr() as *const u8, copy_bytes)
+        };
+        if let Err(e) = copy_to_user(out_ptr as *mut u8, src_bytes, copy_bytes) {
+            return e;
+        }
+    }
+
+    let total_bytes_val = total_filtered.to_ne_bytes();
+    if let Err(e) = copy_to_user(
+        total_out_ptr as *mut u8,
+        &total_bytes_val,
+        core::mem::size_of::<usize>(),
+    ) {
+        return e;
+    }
+
+    written as isize
+}
+
+#[inline(never)]
+pub fn sys_task_list_for_test(
+    out_ptr: *mut crate::scheduler::TaskInfoUser,
+    capacity: usize,
+    offset: usize,
+    total_out_ptr: *mut usize,
+) -> isize {
+    sys_task_list(out_ptr, capacity, offset, total_out_ptr)
+}
+
 fn sys_net_hot_route_flush() -> isize {
     crate::net::hot_routes::flush_dynamic_routes() as isize
 }
@@ -4300,6 +4407,57 @@ fn sys_readdir(
     }
 
     count as isize
+}
+
+// ── VFS Transactional Session Op (Syscall 105) ───────────────────────────────
+
+static SESSION_IO_SCRATCH: crate::memory::IrqSafeSpinLock<[u8; 16384]> =
+    crate::memory::IrqSafeSpinLock::new([0u8; 16384]);
+
+/// Syscall 105: `sys_vfs_session_op(op, buf_ptr, buf_len)`
+/// `op == 0`: carrega `/disk/browser/last_session.db` (com recuperação `.bak` via CRC32).
+/// `op == 1`: persiste atomicamente `/disk/browser/last_session.db` (com CRC32 + `.bak`).
+fn sys_vfs_session_op(op: usize, buf_ptr: *mut u8, buf_len: usize) -> isize {
+    const SESSION_PATH: &str = "/disk/browser/last_session.db";
+    if buf_ptr.is_null() || buf_len == 0 || buf_len > 16384 {
+        return EINVAL;
+    }
+    let _io_guard = crate::vfs::InteractiveIoGuard::enter();
+    match op {
+        0 => {
+            if is_current_task_user() {
+                if let Err(e) = validate_user_buffer(buf_ptr as *const u8, buf_len, true) {
+                    return e;
+                }
+            }
+            let mut scratch = SESSION_IO_SCRATCH.lock();
+            match crate::vfs::atomic::atomic_read_with_recovery(SESSION_PATH, &mut *scratch) {
+                Ok(n) => {
+                    let copy_n = n.min(buf_len);
+                    let res = copy_to_user(buf_ptr, &scratch[..copy_n], copy_n);
+                    drop(scratch);
+                    match res {
+                        Ok(()) => copy_n as isize,
+                        Err(e) => e,
+                    }
+                }
+                Err(e) => vfs_error_to_errno(e),
+            }
+        }
+        1 => {
+            let mut scratch = SESSION_IO_SCRATCH.lock();
+            if let Err(e) = copy_from_user(&mut scratch[..buf_len], buf_ptr as *const u8, buf_len) {
+                return e;
+            }
+            let res = crate::vfs::atomic::atomic_write_with_crc32(SESSION_PATH, &scratch[..buf_len]);
+            drop(scratch);
+            match res {
+                Ok(()) => 0,
+                Err(e) => vfs_error_to_errno(e),
+            }
+        }
+        _ => EINVAL,
+    }
 }
 
 // ── Kernel-internal invoke ────────────────────────────────────────────────────

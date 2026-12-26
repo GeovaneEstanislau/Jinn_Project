@@ -1,0 +1,8 @@
+{
+  "name": "04-consecutive-503",
+  "goal": "Read README.md during 503",
+  "turns": [
+    { "error503": true },
+    { "content": "Recovered after 503." }
+  ]
+}
