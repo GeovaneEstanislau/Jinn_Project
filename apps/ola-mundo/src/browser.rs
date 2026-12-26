@@ -2574,6 +2574,42 @@ impl MiniJsRuntime {
                         self.bind_elem(lhs, target_idx);
                         continue;
                     }
+                } else if rhs.starts_with(b"document.createElement(") {
+                    let arg_part = &rhs[23..];
+                    if let Some(rp) = arg_part.iter().position(|&b| b == b')') {
+                        if let Some(tag_name) = extract_string_lit(&arg_part[..rp]) {
+                            if let Some(new_idx) = dom.alloc_node(DomNodeType::Element) {
+                                let len = tag_name.len().min(dom.nodes[new_idx].tag.len());
+                                dom.nodes[new_idx].tag[..len].copy_from_slice(&tag_name[..len]);
+                                dom.nodes[new_idx].tag_len = len as u8;
+                                self.bind_elem(lhs, new_idx);
+                                self.dom_dirty = true;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3.5. appendChild: `parent.appendChild(child)`
+            if let Some(pos) = find_subslice(clean_stmt, b".appendChild(") {
+                let parent_part = clean_stmt[..pos].trim_ascii();
+                let arg_part = &clean_stmt[pos + 13..];
+                if let Some(rp) = arg_part.iter().position(|&b| b == b')') {
+                    let child_part = arg_part[..rp].trim_ascii();
+                    if let (Some(parent_idx), Some(child_idx)) = (
+                        self.resolve_elem_target(dom, parent_part),
+                        self.resolve_elem_target(dom, child_part),
+                    ) {
+                        let c_count = dom.nodes[parent_idx].child_count as usize;
+                        if c_count < MAX_DOM_CHILDREN && parent_idx != child_idx {
+                            dom.nodes[parent_idx].children[c_count] = child_idx as u16;
+                            dom.nodes[parent_idx].child_count += 1;
+                            dom.nodes[child_idx].parent = parent_idx as u16;
+                            self.dom_dirty = true;
+                            continue;
+                        }
+                    }
                 }
             }
 
