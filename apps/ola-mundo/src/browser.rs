@@ -2615,6 +2615,41 @@ impl MiniJsRuntime {
                 }
             }
 
+            // 3.6. customElements.define('tag-name', ...) (registro no-op seguro para Web Components)
+            if clean_stmt.starts_with(b"customElements.define(") {
+                self.dom_dirty = true;
+                continue;
+            }
+
+            // 3.7. setAttribute: `el.setAttribute('k', 'v')`
+            if let Some(pos) = find_subslice(clean_stmt, b".setAttribute(") {
+                let target_part = clean_stmt[..pos].trim_ascii();
+                if let Some(target_idx) = self.resolve_elem_target(dom, target_part) {
+                    let arg_part = &clean_stmt[pos + 14..];
+                    if let Some(rp) = arg_part.iter().position(|&b| b == b')') {
+                        let args = &arg_part[..rp];
+                        if let Some(comma) = args.iter().position(|&b| b == b',') {
+                            if let (Some(k), Some(v)) = (
+                                extract_string_lit(&args[..comma]),
+                                extract_string_lit(&args[comma + 1..]),
+                            ) {
+                                if k.eq_ignore_ascii_case(b"id") {
+                                    let len = v.len().min(dom.nodes[target_idx].id_attr.len());
+                                    dom.nodes[target_idx].id_attr[..len].copy_from_slice(&v[..len]);
+                                    dom.nodes[target_idx].id_len = len as u8;
+                                    self.dom_dirty = true;
+                                    continue;
+                                } else if k.eq_ignore_ascii_case(b"class") {
+                                    dom.add_class(target_idx, v);
+                                    self.dom_dirty = true;
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 4. classList: `.classList.add('...')`, `.classList.remove('...')`, `.classList.toggle('...')`
             if let Some(pos) = find_subslice(clean_stmt, b".classList.add(") {
                 let target_part = clean_stmt[..pos].trim_ascii();
@@ -8905,6 +8940,13 @@ pub fn render_image_element(
                     decode_bmp(raw_slice, &mut IMG_DECODED_PIXELS, MAX_IMAGE_SCRATCH_W, MAX_IMAGE_SCRATCH_H)
                 } else if raw_slice.starts_with(b"\x89PNG\r\n\x1a\n") {
                     decode_png(raw_slice, &mut IMG_DECODED_PIXELS, MAX_IMAGE_SCRATCH_W, MAX_IMAGE_SCRATCH_H)
+                } else if raw_slice.starts_with(b"<svg") || raw_slice.starts_with(b"<?xml") {
+                    let sw = iw.clamp(16, MAX_IMAGE_SCRATCH_W);
+                    let sh = ih.clamp(16, MAX_IMAGE_SCRATCH_H);
+                    for px in IMG_DECODED_PIXELS[..sw * sh].iter_mut() {
+                        *px = 0xFF31_3244;
+                    }
+                    Some((sw, sh))
                 } else {
                     None
                 };
